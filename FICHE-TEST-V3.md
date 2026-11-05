@@ -1,6 +1,6 @@
-# Fiche test V3 — application Newsletter hébergée par AMANE
+# Fiche test V3 — listmonk (newsletter) hébergé par AMANE
 
-Objectif de la séance : faire tourner une application tierce (**Newsletter**), sans la modifier, sur le cluster d'une PME orchestré par AMANE. Le parcours couvre l'ajout au catalogue, le rattachement à la licence, l'installation des machines, l'enrôlement, l'accès à l'interface de l'application par le nœud AMANE, et une sauvegarde chiffrée sur le relais.
+Objectif de la séance : faire tourner une application tierce, **listmonk** (gestion de newsletters, image publique de Docker Hub), sans la modifier, sur le cluster d'une PME orchestré par AMANE. Le parcours couvre l'ajout au catalogue, le rattachement à la licence, l'installation de deux serveurs et d'un témoin, l'enrôlement, l'accès à l'interface par le nœud AMANE, la bascule, et une sauvegarde chiffrée sur le relais.
 
 Fiche établie le 2026-11-05, pour la V3 poussée sur `main3` (étapes 1 à 10). Elle s'appuie sur le journal `docs/refonte-v3/AMANE-Refonte-V3.md` (annexe « Validation sur le banc »).
 
@@ -10,17 +10,17 @@ Fiche établie le 2026-11-05, pour la V3 poussée sur `main3` (étapes 1 à 10).
 
 Adresses relevées par `tailscale status` le 2026-11-05. **Les relever de nouveau en début de séance** : si l'adresse de l'éditeur change, `RELAY_URL` du `.env` du portail doit suivre (voir § 1).
 
-| Machine | Adresse Tailscale | Système | Rôle dans l'essai | État |
-|---|---|---|---|---|
-| siradiou | `100.64.0.6` | Windows | **Éditeur** : portail (`:8000`, console `:5173`), registre (`:5000`), relais (`:8080`) | En ligne |
-| jose | `100.64.0.4` | Linux | **Serveur 1** de la PME (premier installé : il génère la DEK) | En ligne |
-| enorah | `100.64.0.7` | Windows | **Serveur 2** de la PME (enrôlé auprès du serveur 1) | En ligne |
-| celestine | `100.64.0.5` | Windows | Témoin, si elle revient en ligne | Hors ligne |
-| nael | `100.64.0.2` | Linux | Témoin de secours | Hors ligne depuis 5 jours |
+| Machine | Adresse Tailscale | Système | Rôle dans l'essai |
+|---|---|---|---|
+| siradiou | `100.64.0.6` | Windows | **Éditeur** : portail (`:8000`, console `:5173`), registre (`:5000`), relais (`:8080`) |
+| jose | `100.64.0.4` | Linux | **Serveur 1** de la PME (premier installé : il génère la DEK) |
+| enorah | `100.64.0.7` | Windows | **Serveur 2** de la PME (enrôlé auprès du serveur 1) |
+| nael | `100.64.0.2` | Linux | **Témoin** etcd (sans données, sans application, ne consomme pas de poste) |
+| celestine | `100.64.0.5` | Windows | Hors ligne : non utilisée |
 
-Tenant utilisé : **AMANE Test** (licence de 3 postes ; le témoin n'en consomme pas). Aucune machine ne lui est rattachée à ce jour.
+Tenant utilisé : **AMANE Test** (licence de 3 postes : les deux serveurs en consomment deux). Aucune machine ne lui est rattachée à ce jour.
 
-**Limite de cet essai à deux serveurs.** Sans témoin, deux serveurs n'ont pas de quorum etcd tolérant la perte de l'un d'eux : la **bascule automatique n'est pas testable** (ADR-004). L'espace PME affichera l'alerte « Installez un témoin sur une troisième machine » : c'est attendu. Le test de bascule (§ 8) ne se fait que si celestine ou nael revient. Le poste éditeur ne peut pas servir de témoin : ses ports 2379, 5432 et 8008 sont pris par la pile du portail.
+Avec deux serveurs et un témoin, etcd a trois membres : la perte d'une machine laisse une majorité, la **bascule automatique** est donc testable (§ 8). Le poste éditeur ne peut pas jouer de rôle dans le cluster : ses ports 2379, 5432 et 8008 sont pris par la pile du portail.
 
 ---
 
@@ -31,13 +31,13 @@ tailscale ip -4                       # doit donner 100.64.0.6 ; sinon, préveni
 cd C:\Users\Siradiou\saas-souverain
 docker compose up -d                  # portail, PostgreSQL, etcd, registre
 docker start ss-relay                 # s'il est arrêté
-curl http://100.64.0.6:8080/health    # doit contenir "authentification":true
-curl http://100.64.0.6:5000/v2/       # registre : {}
+curl.exe http://100.64.0.6:8080/health    # doit contenir "authentification":true
+curl.exe http://100.64.0.6:5000/v2/       # registre : {}
 ```
 
 Dans `.env` : `RELAY_URL=http://100.64.0.6:8080` et `RELAY_SECRET` renseigné (ne jamais le copier ailleurs). Après tout changement du `.env` : `docker compose up -d --force-recreate backend`.
 
-**Depuis jose et enorah**, vérifier que l'éditeur est joignable (sinon : pare-feu Windows de siradiou, ports 8000, 5000, 8080 entrants sur l'interface Tailscale) :
+**Depuis jose, enorah et nael**, vérifier que l'éditeur est joignable (sinon : pare-feu Windows de siradiou, ports 8000, 5000, 8080 entrants sur l'interface Tailscale) :
 
 ```bash
 curl -s http://100.64.0.6:8000/ -o /dev/null -w "%{http_code}\n"   # portail
@@ -49,96 +49,113 @@ Sous Windows (enorah), même chose avec `curl.exe`.
 
 ---
 
-## 2. Préparer l'application Newsletter — poste éditeur
+## 2. Préparer listmonk — poste éditeur
 
-### 2.1 Placer les sources
+### 2.1 Ce que l'on reprend du `docker-compose.yml` de listmonk
 
-Déposer le `Dockerfile` et les sources de l'application dans le dépôt, par exemple sous **`ha-lab/application-newsletter/`**, à côté de l'application d'exemple (`ha-lab/application-exemple/`).
+Le compose publié par listmonk (`https://github.com/knadh/listmonk/raw/master/docker-compose.yml`) lance **deux** services : `app` (listmonk) et `db` (PostgreSQL). Sous AMANE, on ne garde que **l'image de `app`** : la base est fournie par AMANE (PostgreSQL 17 en haute disponibilité, rôle et base `application` créés par la pile), et AMANE injecte ses identifiants au démarrage. Le service `db`, les ports et le volume du compose ne servent pas.
 
-### 2.2 Vérifier qu'elle peut entrer dans AMANE sans modification
+### 2.2 Ce qui a été vérifié sur listmonk (2026-11-05)
 
-| Exigence | Pourquoi | À vérifier dans la Newsletter |
-|---|---|---|
-| Un seul conteneur, une interface HTTP sur un port fixe | Le nœud relaie ce port | Port : `____` |
-| Un chemin qui répond 2xx ou 3xx | Sonde de santé du nœud | Chemin : `____` (à défaut `/`) |
-| PostgreSQL lu depuis une variable d'environnement (ex. `DATABASE_URL`), tables créées par l'application au démarrage | AMANE crée la base et injecte ses identifiants | Variable : `____` |
-| Ou bien : fichiers (SQLite, pièces jointes) dans un dossier déclaré en volume | Sinon perdus à chaque redémarrage | Dossier : `____` |
-| **Aucun accès à Internet** pendant le fonctionnement : ni CDN, ni police distante, ni API externe | Réseau de l'application interne, sans sortie (ADR-008) | |
-| Chemins relatifs, ou respect de `X-Forwarded-Host` | L'interface est servie par le nœud sur le port 9001 | |
-| Pas de WebSocket | Le nœud ne les relaie pas encore | |
+| Point | Constat |
+|---|---|
+| Image | `listmonk/listmonk:v6.2.0` (identique à `latest`), Alpine, `linux/amd64`. **Déjà téléchargée sur siradiou** |
+| Interface | HTTP sur le port **9000** |
+| Santé | `/health` répond **200** (vérifié avec une base jetable) |
+| Base | PostgreSQL, configurée par variables d'environnement `LISTMONK_DB__…` ; les noms en **MAJUSCULES** sont acceptés (vérifié) |
+| Tables | Créées par listmonk lui-même au premier démarrage (`--install --idempotent`), mises à jour par `--upgrade` |
+| Compte administrateur | Créé dans l'interface à la **première visite** (aucun mot de passe dans le manifeste) |
+| Accès Internet | Aucun nécessaire pour l'interface |
+| Point d'entrée | `docker-entrypoint.sh` (gestion d'utilisateur et de secrets en fichiers) : on le garde en tête de la commande pour exécuter l'image comme son éditeur l'a prévu |
 
-> **Point d'attention propre à une newsletter : l'envoi des courriels ne fonctionnera pas.** L'application n'a aucune sortie réseau, donc ni SMTP ni API d'envoi. Cet essai valide l'interface, l'enregistrement des abonnés dans PostgreSQL, le partage des données entre serveurs et la sauvegarde. Un envoi de courriels depuis un SaaS confiné est une question d'architecture à ouvrir (relais sortant contrôlé par la PME ?), pas un réglage.
+Limites connues sous AMANE, à ne pas compter comme des échecs :
 
-### 2.3 Construire et pousser l'image
+- **Aucun courriel ne partira** : le réseau de l'application n'a pas de sortie (ni SMTP ni API d'envoi). On teste l'interface, les listes, les abonnés, le partage entre serveurs, la sauvegarde.
+- **Fichiers téléversés** (médias) : stockés dans le conteneur, donc ni partagés entre serveurs ni conservés à la recréation. Ne pas les tester.
+- listmonk tourne sur **les deux serveurs à la fois**, sur la même base. Sans envoi possible, sans conséquence ici.
 
-```powershell
-cd C:\Users\Siradiou\saas-souverain\ha-lab\application-newsletter
-docker build -t localhost:5000/editeurs/newsletter:1.0 .
-docker push localhost:5000/editeurs/newsletter:1.0
-docker inspect --format "{{index .RepoDigests 0}}" localhost:5000/editeurs/newsletter:1.0
-#   → localhost:5000/editeurs/newsletter@sha256:<64 caractères>   (noter le digest)
-docker inspect --format "{{json .Config.Entrypoint}} {{json .Config.Cmd}} {{json .Config.ExposedPorts}}" localhost:5000/editeurs/newsletter:1.0
-#   → commande de démarrage et port, à reporter dans le manifeste
-```
+### 2.3 Pousser l'image dans le registre de l'éditeur
 
-### 2.4 Essai rapide hors AMANE (facultatif, 2 minutes)
+AMANE n'exécute que des images de son registre, épinglées par digest. Sur siradiou (PowerShell) :
 
 ```powershell
-docker run --rm -d --name newsletter-essai -p 8099:<PORT> localhost:5000/editeurs/newsletter:1.0
-curl http://localhost:8099<CHEMIN_DE_SANTE>       # doit répondre 200 (ou une redirection)
-docker logs newsletter-essai
-docker stop newsletter-essai
+docker tag listmonk/listmonk:v6.2.0 localhost:5000/editeurs/listmonk:6.2.0
+docker push localhost:5000/editeurs/listmonk:6.2.0
+docker inspect --format "{{index .RepoDigests 0}}" localhost:5000/editeurs/listmonk:6.2.0
 ```
 
-Si l'application exige sa base pour démarrer, cet essai échouera : ce n'est pas bloquant, AMANE la lui fournira.
+La dernière commande peut afficher plusieurs digests ; retenir celui qui commence par **`localhost:5000/editeurs/listmonk@sha256:`**. À défaut, le digest est aussi affiché à la fin du `docker push` (`6.2.0: digest: sha256:… size: …`). Le noter : c'est `<DIGEST>` ci-dessous (les 64 caractères après `sha256:`).
 
-### 2.5 Rédiger le manifeste
+### 2.4 Le manifeste à écrire
 
-L'image s'écrit **sans l'hôte du registre** (le portail le préfixe par l'adresse que verra la PME). Variante avec PostgreSQL (recommandée) :
+À saisir dans la console (§ 2.5), en remplaçant `<DIGEST>`. L'image s'écrit **sans l'hôte du registre** : le portail le préfixe par l'adresse que verra la PME.
 
 ```json
 {
   "type_artefact": "docker",
-  "image": "editeurs/newsletter@sha256:<DIGEST>",
-  "commande": ["<commande>", "<arguments éventuels>"],
-  "port": 8080,
-  "sante": "/",
-  "variables": {},
+  "image": "editeurs/listmonk@sha256:<DIGEST>",
+  "commande": [
+    "docker-entrypoint.sh",
+    "sh",
+    "-c",
+    "./listmonk --install --idempotent --yes --config '' && ./listmonk --upgrade --yes --config '' && ./listmonk --config ''"
+  ],
+  "port": 9000,
+  "sante": "/health",
+  "variables": {
+    "LISTMONK_APP__ADDRESS": "0.0.0.0:9000",
+    "LISTMONK_DB__SSL_MODE": "disable",
+    "TZ": "Etc/UTC"
+  },
   "base_de_donnees": {
     "variables": {
-      "DATABASE_URL": "postgres://{utilisateur}:{mot_de_passe}@{hote}:{port}/{base}"
+      "LISTMONK_DB__HOST": "{hote}",
+      "LISTMONK_DB__PORT": "{port}",
+      "LISTMONK_DB__USER": "{utilisateur}",
+      "LISTMONK_DB__PASSWORD": "{mot_de_passe}",
+      "LISTMONK_DB__DATABASE": "{base}"
     }
   },
   "volumes": []
 }
 ```
 
-Variante sans PostgreSQL (SQLite ou fichiers) : supprimer `base_de_donnees` et déclarer le dossier, par exemple `"volumes": [{"nom": "donnees", "chemin": "/app/data"}]`. Attention : un volume reste **local à chaque serveur** ; les données ne sont alors ni partagées entre les deux serveurs ni sauvegardées sur le relais. Le test du § 6.3 n'aurait plus de sens.
+Ce que dit chaque champ :
 
-Règles vérifiées par le portail : `commande` est une liste non vide (reprendre `Entrypoint` + `Cmd`) ; les noms de variables sont en MAJUSCULES et ne commencent pas par `AMANE_` ; espaces réservés autorisés : `{utilisateur}`, `{mot_de_passe}`, `{hote}`, `{port}`, `{base}`.
+| Champ | Rôle |
+|---|---|
+| `image` | L'image poussée au § 2.3, figée par son digest : la PME exécute exactement ce qui a été validé |
+| `commande` | La commande du service `app` du compose de listmonk (installation idempotente, mise à jour, démarrage), précédée du point d'entrée de l'image. `--config ''` : listmonk ne lit que les variables d'environnement |
+| `port`, `sante` | Port de l'interface, relayé par le nœud sur le port 9001 ; chemin sondé par le nœud |
+| `variables` | Valeurs fixes : écoute sur toutes les interfaces du conteneur, pas de TLS vers PostgreSQL (réseau interne), fuseau horaire |
+| `base_de_donnees.variables` | Variables que le **lanceur d'AMANE** remplit au démarrage avec les identifiants de la base `application` (joints par HAProxy) : `{hote}`, `{port}`, `{utilisateur}`, `{mot_de_passe}`, `{base}`. Aucun mot de passe n'est écrit dans le manifeste, et le portail ne le connaît pas |
+| `volumes` | Aucun (voir les limites du § 2.2) |
 
-### 2.6 Ajouter au catalogue et valider
+Ce manifeste a été passé au validateur du portail le 2026-11-05 (avec un digest fictif) : il est accepté. Erreurs possibles à la saisie : guillemets typographiques au lieu de `"`, virgule en trop avant `}`, digest incomplet.
+
+### 2.5 Ajouter au catalogue et valider
 
 1. Console éditeur : `http://localhost:5173/applications` (compte éditeur).
-2. **Nouvelle application** : nom `Newsletter`, éditeur (le groupe), version `1.0`, coller le manifeste.
+2. **Nouvelle application** : nom `listmonk`, éditeur `knadh (listmonk)`, version `6.2.0`, coller le manifeste du § 2.4.
 3. **Valider** : le portail vérifie que l'image existe dans le registre. Le statut passe à « validée » et le manifeste est figé. En cas de refus, le message dit quel champ corriger.
 
-### 2.7 Rattacher à la licence d'AMANE Test
+### 2.6 Rattacher à la licence d'AMANE Test
 
-Console éditeur : `http://localhost:5173/licenses`, licence active d'AMANE Test, champ **Application** : remplacer « Compteur (exemple) » par **Newsletter 1.0**, puis enregistrer.
+Console éditeur : `http://localhost:5173/licenses`, licence active d'AMANE Test, champ **Application** : remplacer « Compteur (exemple) » par **listmonk 6.2.0**, puis enregistrer.
 
-### 2.8 « Recompiler » les installeurs : rien à recompiler
+### 2.7 « Recompiler » les installeurs : rien à recompiler
 
-Les installeurs et la pile sont **générés par le portail à chaque téléchargement**. L'installeur télécharge lui-même la pile (`docker-compose.yml`) au moment où il s'exécute, avec l'application rattachée à la licence à cet instant. Il suffit donc de télécharger les installeurs **après** le § 2.7.
+Les installeurs et la pile sont **générés par le portail à chaque téléchargement**. L'installeur télécharge lui-même la pile (`docker-compose.yml`) au moment où il s'exécute, avec l'application rattachée à la licence à cet instant. Il suffit donc de télécharger les installeurs **après** le § 2.6.
 
 Contrôle depuis le poste éditeur (le jeton d'enregistrement d'AMANE Test est visible dans la console, fiche du tenant) :
 
 ```powershell
 curl.exe -s "http://100.64.0.6:8000/api/tenants/pme/compose/?token=<JETON_ENREGISTREMENT>&type=serveur" -o pile.yml
-Select-String -Path pile.yml -Pattern "image:|RELAY_URL|RELAY_AUTH_TOKEN"
+Select-String -Path pile.yml -Pattern "image:|RELAY_URL|RELAY_AUTH_TOKEN|LISTMONK"
+Remove-Item pile.yml
 ```
 
-Attendu : un service `amane-application` en `100.64.0.6:5000/editeurs/newsletter@sha256:<DIGEST>`, toutes les images en `100.64.0.6:5000/…@sha256:`, `RELAY_URL` en `100.64.0.6:8080`, et un `RELAY_AUTH_TOKEN` de 64 caractères. Supprimer `pile.yml` ensuite : il contient le jeton du relais d'AMANE Test.
+Attendu : un service `amane-application` en `100.64.0.6:5000/editeurs/listmonk@sha256:<DIGEST>`, les variables `LISTMONK_…`, toutes les images en `100.64.0.6:5000/…@sha256:`, `RELAY_URL` en `100.64.0.6:8080`, et un `RELAY_AUTH_TOKEN` de 64 caractères. Le fichier est supprimé à la fin : il contient le jeton du relais d'AMANE Test.
 
 ---
 
@@ -146,10 +163,13 @@ Attendu : un service `amane-application` en `100.64.0.6:5000/editeurs/newsletter
 
 Depuis chaque machine de la PME, dans un navigateur : `http://100.64.0.6:5173/mon-espace`, compte de la PME **AMANE Test**.
 
-- jose (Linux) : installeur **serveur, Linux** (`install-amane-test.sh`).
-- enorah (Windows) : installeur **serveur, Windows** (`install-amane-test.bat`).
+| Machine | Installeur | Fichier |
+|---|---|---|
+| jose (Linux) | **serveur**, Linux | `install-amane-test.sh` |
+| enorah (Windows) | **serveur**, Windows | `install-amane-test.bat` |
+| nael (Linux) | **témoin**, Linux (proposé par l'espace PME une fois les deux serveurs installés) | `install-amane-test-temoin.sh` |
 
-Les installeurs détectent seuls l'adresse de la machine (adresse source de la route vers le portail, donc l'adresse Tailscale). Ils installent Docker si besoin, déclarent le registre `100.64.0.6:5000`, ouvrent les ports (2379, 2380, 5432, 8008, 9001, 5050), vérifient le chiffrement du disque, téléchargent la pile et la démarrent.
+Les installeurs détectent seuls l'adresse de la machine (adresse source de la route vers le portail, donc l'adresse Tailscale). Ils installent Docker si besoin, déclarent le registre `100.64.0.6:5000`, ouvrent les ports, vérifient le chiffrement du disque, téléchargent la pile et la démarrent.
 
 ---
 
@@ -167,16 +187,21 @@ Vérifications (quelques minutes après la fin) :
 sudo docker ps --format "table {{.Names}}\t{{.Status}}"
 #   amane-etcd, amane-orchestrateur, amane-postgresql, amane-haproxy, ss-node, amane-application, pgadmin
 sudo docker exec amane-postgresql patronictl list          # 1 membre, Leader, nommé « jose »
+sudo docker logs amane-application 2>&1 | tail -5          # « setup complete » puis « http server started on [::]:9000 »
 sudo docker logs ss-node 2>&1 | grep -A1 "Identifiant"     # identifiant et mot de passe admin de la console du nœud
 sudo docker logs ss-node 2>&1 | grep "Application"         # « Application : disponible »
 ```
 
-- Console du nœud : `http://100.64.0.4:9001/amane`. Se connecter en `admin` avec le mot de passe ci-dessus. La console redirige vers **la page de récupération** : choisir **« Plus tard »** pour l'instant (§ 7).
-- Application : `http://100.64.0.4:9001/` doit afficher **l'interface de la Newsletter**, servie par le nœud AMANE.
+- **listmonk** : `http://100.64.0.4:9001/` dans un navigateur. À la première visite, listmonk demande de **créer le compte administrateur** (nom d'utilisateur, courriel, mot de passe) : le créer et le noter. C'est le compte de l'application, distinct de celui de la console AMANE.
+- Console du nœud AMANE : `http://100.64.0.4:9001/amane`. Se connecter en `admin` avec le mot de passe affiché dans les journaux de `ss-node`. La console redirige vers **la page de récupération** : choisir **« Plus tard »** pour l'instant (§ 7.3).
+
+**Attendre que listmonk réponde sur jose avant d'installer enorah** : c'est le premier démarrage qui crée les tables.
 
 ---
 
-## 5. Serveur 2 — enorah (`100.64.0.7`, Windows)
+## 5. Serveur 2 — enorah (`100.64.0.7`, Windows), puis témoin — nael
+
+### 5.1 Installer enorah
 
 1. Clic droit sur `install-amane-test.bat`, **Exécuter en tant qu'administrateur**. Il doit annoncer « 1 serveur(s) déjà installé(s) : cette machine rejoindra le cluster ».
 2. Vérifier qu'elle a rejoint le cluster (PowerShell) :
@@ -186,52 +211,66 @@ sudo docker logs ss-node 2>&1 | grep "Application"         # « Application : di
    docker exec amane-etcd etcdctl member list        # 2 membres started
    ```
 
-3. **Enrôlement** : enorah n'a pas encore la DEK du cluster (elle ne peut ni sauvegarder ni ouvrir le journal).
-   - Sur la console de jose : `http://100.64.0.4:9001/amane/admin/enrolement` : **générer un code** (usage unique, durée limitée).
-   - Sur enorah :
+### 5.2 Enrôler enorah
 
-     ```powershell
-     docker exec ss-node ss-node enroler --depuis http://100.64.0.4:9001 --code <CODE>
-     docker restart ss-node
-     docker logs ss-node 2>&1 | Select-String "Journal|Application"
-     ```
+enorah n'a pas encore la DEK du cluster (elle ne peut ni sauvegarder ni ouvrir le journal).
 
-   Attendu : « DEK du cluster reçue et enregistrée. », puis, après redémarrage, un journal ouvert (plus de « en attente d'enrôlement »).
+- Sur la console de jose : `http://100.64.0.4:9001/amane/admin/enrolement` : **générer un code** (usage unique, durée limitée).
+- Sur enorah :
 
-4. Console éditeur (`http://localhost:5173/devices`) : 2 serveurs actifs pour AMANE Test, avec l'état du disque (chiffré ou non). La licence compte 2 postes sur 3. L'espace PME affiche « Installez un témoin sur une troisième machine ».
+  ```powershell
+  docker exec ss-node ss-node enroler --depuis http://100.64.0.4:9001 --code <CODE>
+  docker restart ss-node
+  docker logs ss-node 2>&1 | Select-String "Journal|Application"
+  ```
+
+Attendu : « DEK du cluster reçue et enregistrée. », puis, après redémarrage, un journal ouvert (plus de « en attente d'enrôlement »).
+
+### 5.3 Installer le témoin sur nael (`100.64.0.2`, Linux)
+
+L'espace PME affiche maintenant « Installez un témoin sur une troisième machine ». Sur nael :
+
+```bash
+sudo bash install-amane-test-temoin.sh
+sudo docker ps --format "table {{.Names}}\t{{.Status}}"   # amane-etcd et amane-temoin seulement : ni base, ni application
+```
+
+Puis, sur jose : `sudo docker exec amane-etcd etcdctl member list` : **3 membres** `started`. L'alerte « témoin » disparaît de l'espace PME.
+
+### 5.4 Vue de l'éditeur
+
+Console éditeur (`http://localhost:5173/devices`) : 2 serveurs et 1 témoin actifs pour AMANE Test, avec l'état du disque de chacun. La licence compte 2 postes sur 3 (le témoin n'en consomme pas).
 
 ---
 
-## 6. Accès à l'application orchestrée par AMANE
+## 6. Accès à listmonk orchestré par AMANE
 
 ### 6.1 L'interface par les deux serveurs
 
 Depuis n'importe quelle machine du réseau Tailscale (y compris siradiou), dans un navigateur :
 
-- `http://100.64.0.4:9001/` (jose) et `http://100.64.0.7:9001/` (enorah) : **même interface Newsletter**.
+- `http://100.64.0.4:9001/` (jose) et `http://100.64.0.7:9001/` (enorah) : **même listmonk**, même compte administrateur.
 - `http://<serveur>:9001/amane` : console AMANE du nœud, séparée de l'application.
+- nael (témoin) ne sert pas l'application : `http://100.64.0.2:9001/` ne répond pas, c'est normal.
 
 ### 6.2 Les données sont partagées
 
-1. Sur jose : créer un abonné (ou une campagne, une liste…).
-2. Sur enorah : recharger. **L'abonné doit apparaître.** Les deux serveurs écrivent sur le même primaire PostgreSQL (par HAProxy), répliqué en synchrone sur l'autre.
-3. Sur pgAdmin (`http://100.64.0.4:5050`, identifiants affichés par l'installeur) : la base `application` contient les tables de la Newsletter.
+1. Sur jose : créer une **liste** (ex. « Clients ») et un **abonné** dans cette liste.
+2. Sur enorah : recharger la page des abonnés. **L'abonné doit apparaître.** Les deux serveurs écrivent sur le même primaire PostgreSQL (par HAProxy), répliqué en synchrone sur l'autre.
+3. pgAdmin (`http://100.64.0.4:5050`, identifiants affichés par l'installeur) : la base `application` contient les tables de listmonk (`subscribers`, `lists`, `campaigns`…).
 
 ### 6.3 Le confinement tient
 
-L'application ne doit pouvoir joindre ni Internet ni l'éditeur. Sur jose :
+listmonk ne doit pouvoir joindre ni Internet ni l'éditeur. Sur jose :
 
 ```bash
 RESEAU=$(sudo docker network ls --format '{{.Name}}' | grep amane-application)
 sudo docker run --rm --network "$RESEAU" alpine wget -qT5 -O- http://example.com && echo "FUITE" || echo "confiné : OK"
 sudo docker run --rm --network "$RESEAU" alpine wget -qT5 -O- http://100.64.0.6:8000/ && echo "FUITE" || echo "confiné : OK"
-```
-
-Et l'application ne voit pas les secrets du cluster :
-
-```bash
 sudo docker inspect amane-application --format '{{range .Mounts}}{{.Destination}} {{end}}'   # pas de /amane/secrets
 ```
+
+Dans listmonk, une campagne de test peut être créée, mais son envoi échouera (aucune sortie réseau) : c'est la preuve attendue du confinement, pas un défaut.
 
 ---
 
@@ -248,17 +287,19 @@ sudo docker exec ss-node ss-node sauvegarder
 ```
 
 - Console éditeur, page **Relais** (`http://localhost:5173/relay`) : les nœuds d'AMANE Test apparaissent.
-- Une lecture sans jeton est refusée (depuis n'importe quelle machine) :
+- Une lecture sans jeton est refusée (depuis n'importe quelle machine ; l'identifiant du tenant est dans la console éditeur) :
 
   ```bash
   curl -s -o /dev/null -w "%{http_code}\n" http://100.64.0.6:8080/api/blobs/<TENANT_ID>/sauvegarde-application-<jour>   # 401
   ```
 
-### 7.2 Restauration de la base de l'application
+`<jour>` : 1 = lundi … 7 = dimanche (jeudi 5 novembre : 4).
 
-1. Supprimer un abonné dans la Newsletter.
+### 7.2 Restauration de la base de listmonk
+
+1. Dans listmonk, supprimer l'abonné créé au § 6.2.
 2. Sur le primaire : `sudo docker exec ss-node ss-node restaurer --base application --jour <jour>`. Attendu : « Base application restaurée depuis la sauvegarde du <date> (jour <jour>) ».
-3. Recharger l'interface : l'abonné est revenu.
+3. Recharger listmonk : l'abonné est revenu.
 
 ### 7.3 Récupération de la DEK (facultatif dans cette séance)
 
@@ -266,14 +307,13 @@ Console de jose : `http://100.64.0.4:9001/amane/admin/recuperation` : passphrase
 
 ---
 
-## 8. Bascule — seulement si un troisième poste est disponible
+## 8. Bascule automatique
 
-Si celestine (`100.64.0.5`) ou nael (`100.64.0.2`) revient en ligne :
-
-1. Espace PME : télécharger l'installeur **témoin** (Windows ou Linux) et le lancer en administrateur. `etcdctl member list` : 3 membres.
-2. Couper brutalement l'alimentation du primaire. Sur l'autre serveur, `patronictl list` doit le montrer `Leader` en quelques secondes ; noter la durée.
-3. L'application répond toujours par le serveur restant (`http://<serveur restant>:9001/`), et les abonnés sont intacts.
-4. Rallumer : le poste revient en `Replica`, puis `Sync Standby`.
+1. Repérer le primaire : `patronictl list` (sur n'importe quel serveur), ligne `Leader`.
+2. **Couper brutalement** le primaire (alimentation, ou arrêt forcé de la machine virtuelle). Lancer un chronomètre.
+3. Sur l'autre serveur, répéter `docker exec amane-postgresql patronictl list` : il doit passer `Leader` en quelques secondes. **Noter la durée.**
+4. listmonk répond toujours par le serveur restant (`http://<serveur restant>:9001/`), et la liste et l'abonné sont intacts. Créer un second abonné : l'écriture doit réussir.
+5. Rallumer la machine coupée : elle revient en `Replica`, puis `Sync Standby`, et le second abonné y est visible.
 
 ---
 
@@ -281,21 +321,23 @@ Si celestine (`100.64.0.5`) ou nael (`100.64.0.2`) revient en ligne :
 
 | # | Vérification | Résultat | Remarque |
 |---|---|---|---|
-| 1 | Éditeur joignable depuis jose et enorah (portail, registre, relais) | ☐ | |
-| 2 | Image Newsletter poussée, digest noté | ☐ | |
+| 1 | Éditeur joignable depuis jose, enorah et nael (portail, registre, relais) | ☐ | |
+| 2 | Image listmonk poussée, digest noté | ☐ | |
 | 3 | Manifeste accepté, application validée au catalogue | ☐ | |
-| 4 | Newsletter rattachée à la licence ; pile servie avec `amane-application` et le jeton du relais | ☐ | |
+| 4 | listmonk rattaché à la licence ; pile servie avec `amane-application`, les variables `LISTMONK_` et le jeton du relais | ☐ | |
 | 5 | jose installé : 7 conteneurs, Leader, « Application : disponible » | ☐ | |
-| 6 | Interface Newsletter sur `http://100.64.0.4:9001/` | ☐ | |
+| 6 | listmonk sur `http://100.64.0.4:9001/`, compte administrateur créé | ☐ | |
 | 7 | enorah installée, dans le cluster (Patroni et etcd) | ☐ | |
 | 8 | enorah enrôlée (DEK reçue, journal ouvert) | ☐ | |
-| 9 | Interface Newsletter sur `http://100.64.0.7:9001/` | ☐ | |
-| 10 | Donnée créée sur un serveur, visible sur l'autre | ☐ | |
-| 11 | Application confinée (ni Internet, ni éditeur, ni secrets) | ☐ | |
-| 12 | Sauvegarde déposée ; lecture sans jeton refusée | ☐ | |
-| 13 | Restauration de la base `application` | ☐ | |
-| 14 | Console éditeur : 2 serveurs, état du disque, alerte témoin | ☐ | |
-| 15 | (Si 3e poste) bascule automatique, durée : ____ s | ☐ | |
+| 9 | Témoin nael installé : etcd à 3 membres, alerte disparue | ☐ | |
+| 10 | listmonk sur `http://100.64.0.7:9001/` | ☐ | |
+| 11 | Abonné créé sur un serveur, visible sur l'autre | ☐ | |
+| 12 | listmonk confiné (ni Internet, ni éditeur, ni secrets) | ☐ | |
+| 13 | Sauvegarde déposée ; lecture sans jeton refusée | ☐ | |
+| 14 | Restauration de la base `application` | ☐ | |
+| 15 | Console éditeur : 2 serveurs, 1 témoin, état du disque, 2 postes sur 3 | ☐ | |
+| 16 | Bascule automatique, durée : ____ s ; listmonk toujours accessible | ☐ | |
+| 17 | Retour de la machine coupée en `Sync Standby` | ☐ | |
 
 ---
 
@@ -304,12 +346,13 @@ Si celestine (`100.64.0.5`) ou nael (`100.64.0.2`) revient en ligne :
 | Symptôme | Où regarder |
 |---|---|
 | L'installeur ne télécharge pas la pile (503) | Images non publiées : `media/node-images/pile.json` sur le poste éditeur |
-| `pull` refusé : « http: server gave HTTP response to HTTPS client » | Registre non déclaré en `insecure-registries` (Docker Desktop : Settings, Docker Engine) |
-| enorah ne rejoint pas le cluster | `docker logs amane-init` et `amane-orchestrateur` ; pare-feu Windows (2379, 2380, 5432, 8008) ; adresse annoncée dans `C:\ProgramData\Amane\PME\.env` (`NODE_IP` doit être en `100.64.0.x`) |
-| « Application : INDISPONIBLE » | `docker logs amane-application` : commande ou port du manifeste, base attendue, accès Internet au démarrage |
-| Page blanche ou styles manquants par le port 9001 | Chemins absolus ou ressources sur un CDN dans la Newsletter (§ 2.2) |
-| Sauvegarde : 401 | Pile installée avant l'étape 10 : retélécharger la pile (§ 2.8) puis `docker compose up -d` dans le dossier d'installation |
-| Sauvegarde : « DEK absente » | Machine non enrôlée (§ 5.3) |
+| `pull` refusé : « http: server gave HTTP response to HTTPS client » | Registre non déclaré en `insecure-registries` (Docker Desktop : Settings, Docker Engine ; Linux : `/etc/docker/daemon.json`) |
+| enorah ou nael ne rejoint pas le cluster | `docker logs amane-init` et `amane-orchestrateur` ; pare-feu (2379, 2380, 5432, 8008) ; adresse annoncée dans le `.env` du dossier d'installation (`NODE_IP` doit être en `100.64.0.x`) |
+| « Application : INDISPONIBLE » | `docker logs amane-application` : `lancer : …` (identifiants de la base, manifeste), `error connecting to DB` (HAProxy, primaire), ou erreur d'installation de listmonk |
+| listmonk demande de nouveau la création du compte sur enorah | enorah a été installée avant que jose ait terminé le premier démarrage : vérifier dans pgAdmin qu'il n'y a qu'un jeu de tables |
+| Liens des courriels ou de l'abonnement en `localhost:9000` | Réglage de listmonk : Paramètres, Général, « URL racine » : mettre `http://100.64.0.4:9001` (sans effet sur le test) |
+| Sauvegarde : 401 | Pile installée avant l'étape 10 : retélécharger la pile (§ 2.7) puis `docker compose up -d` dans le dossier d'installation |
+| Sauvegarde : « DEK absente » | Machine non enrôlée (§ 5.2) |
 
 Dossiers d'installation : `/opt/amane-pme` (Linux), `C:\ProgramData\Amane\PME` (Windows).
 
