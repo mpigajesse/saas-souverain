@@ -81,10 +81,13 @@ AMANE n'exécute que des images de son registre, épinglées par digest. Sur sir
 ```powershell
 docker tag listmonk/listmonk:v6.2.0 localhost:5000/editeurs/listmonk:6.2.0
 docker push localhost:5000/editeurs/listmonk:6.2.0
-docker inspect --format "{{index .RepoDigests 0}}" localhost:5000/editeurs/listmonk:6.2.0
 ```
 
-La dernière commande peut afficher plusieurs digests ; retenir celui qui commence par **`localhost:5000/editeurs/listmonk@sha256:`**. À défaut, le digest est aussi affiché à la fin du `docker push` (`6.2.0: digest: sha256:… size: …`). Le noter : c'est `<DIGEST>` ci-dessous (les 64 caractères après `sha256:`).
+**Le digest à retenir est celui de la dernière ligne du `docker push`** : `6.2.0: digest: sha256:… size: …`. C'est `<DIGEST>` ci-dessous (les 64 caractères après `sha256:`).
+
+Ne pas prendre celui de `docker inspect` : il affiche l'empreinte de l'image chez Docker Hub, qui regroupe toutes les architectures, alors que le push n'envoie que la version `linux/amd64` présente sur le poste (message « only the available single-platform image was pushed »). Ce digest-là est inconnu du registre de l'éditeur, et la validation au catalogue le refuserait.
+
+Poussé le 2026-11-05 : **`sha256:3089042a786beddb096410da3818b98ce9fe35bdc0a4ad4550f92be674b17291`** (présent dans le registre, `linux/amd64`, 7 couches).
 
 ### 2.4 Le manifeste à écrire
 
