@@ -150,13 +150,17 @@ Console éditeur : `http://localhost:5173/licenses`, licence active d'AMANE Test
 
 Les installeurs et la pile sont **générés par le portail à chaque téléchargement**. L'installeur télécharge lui-même la pile (`docker-compose.yml`) au moment où il s'exécute, avec l'application rattachée à la licence à cet instant. Il suffit donc de télécharger les installeurs **après** le § 2.6.
 
-Contrôle depuis le poste éditeur (le jeton d'enregistrement d'AMANE Test est visible dans la console, fiche du tenant) :
+Contrôle depuis le poste éditeur. `<JETON_ENREGISTREMENT>` est à **remplacer** par le jeton d'enregistrement d'AMANE Test (un UUID, `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`), affiché dans la console éditeur : **Tenants**, AMANE Test, champ « jeton d'enregistrement ». Laissé tel quel, le portail répond `{"detail":"Format UUID invalide."}`.
 
-```powershell
+Dans une invite `cmd` :
+
+```bat
 curl.exe -s "http://100.64.0.6:8000/api/tenants/pme/compose/?token=<JETON_ENREGISTREMENT>&type=serveur" -o pile.yml
-Select-String -Path pile.yml -Pattern "image:|RELAY_URL|RELAY_AUTH_TOKEN|LISTMONK"
-Remove-Item pile.yml
+findstr /R "image: RELAY_URL RELAY_AUTH_TOKEN LISTMONK" pile.yml
+del pile.yml
 ```
+
+Dans PowerShell, remplacer la ligne `findstr` par `Select-String -Path pile.yml -Pattern "image:|RELAY_URL|RELAY_AUTH_TOKEN|LISTMONK"` et `del` par `Remove-Item pile.yml`.
 
 Attendu : un service `amane-application` en `100.64.0.6:5000/editeurs/listmonk@sha256:<DIGEST>`, les variables `LISTMONK_…`, toutes les images en `100.64.0.6:5000/…@sha256:`, `RELAY_URL` en `100.64.0.6:8080`, et un `RELAY_AUTH_TOKEN` de 64 caractères. Le fichier est supprimé à la fin : il contient le jeton du relais d'AMANE Test.
 
