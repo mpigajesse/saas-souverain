@@ -27,6 +27,32 @@ avant/après, commit.
 
 ---
 
+## 0. Synthèse au 2026-12-01
+
+| État | Nombre | Points |
+|---|---:|---|
+| 🟢 Corrigé | 15 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01 |
+| 🟡 Corrigé en partie | 5 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), CI-02 (`tests/` au vert) |
+| 🔴 Ouvert | 6 | Lot 4 : S3 (TLS), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
+| ⚪ À arbitrer / à tester | 4 | A-09 (protection du code tiers), F6 (AK au repos), R-01 (401/403), L-12 (disque chiffré, banc) |
+
+**Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
+en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **196 tests** (SQLite et
+PostgreSQL), `orchestrator-go` **14 paquets**, Rust `spike` (5 paquets) et
+`core-rust` verts.
+
+**Ce qui reste demande une décision ou le banc, pas seulement du code** :
+1. **Lot 4** (S3, S4, S5, F2b) : choix d'architecture S3 (proxy TLS, TLS natif
+   ou maillage WireGuard) ; F2b est déjà décidé (WireGuard) ;
+2. **Bascule des images** (F3b, F1b) : republier l'image de l'orchestrateur,
+   puis appliquer au gabarit les modifications listées dans « Bascule à la
+   prochaine publication des images » ;
+3. **Banc** : F4b (services du cluster en non-root), L-12 (LUKS), mesure RSS
+   de N-04, rejeu de l'audit A-05 ;
+4. **Arbitrages** (section 5) : A-09, F6, R-01, D-02b/c, CI-02, F3b.
+
+---
+
 ## 1. Tableau de bord
 
 | ID | Domaine | Problème (résumé) | Gravité | Lot | Statut |
@@ -46,7 +72,7 @@ avant/après, commit.
 | C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🟢 Corrigé (`6e9a6cc`) |
 | C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🟢 Corrigé (`6e9a6cc`) |
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🟢 Corrigé (`0750d11`) |
-| CI-02 | Intégrité | Les workflows `build-go`, `integration-tests`, `proto-contract` et `security-scan` ne se déclenchent que sur `main` : rien ne vérifie `main3`, la branche de travail (régressions `lanceur` et compilation du nœud passées inaperçues) | Moyenne | 3 | 🟡 `tests/` remis au vert (commit en cours) ; déclencheurs à revoir (voir journal) |
+| CI-02 | Intégrité | Les workflows `build-go`, `integration-tests`, `proto-contract` et `security-scan` ne se déclenchent que sur `main` : rien ne vérifie `main3`, la branche de travail (régressions `lanceur` et compilation du nœud passées inaperçues) | Moyenne | 3 | 🟡 `tests/` remis au vert (`5096544`) ; déclencheurs à revoir (voir journal) |
 | F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
 | F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (`14035c8`) ; services du cluster : F4b |
@@ -1435,8 +1461,10 @@ portail : publier l'image d'abord ne casse rien.
 
 ### 2026-12-01 — Lot 3 — CI-01 — Tests Rust en CI
 
-- **Statut** : 🟢 Corrigé (commit et push autonomes) ; premier passage sur
-  GitHub : voir ci-dessous.
+- **Statut** : 🟢 Corrigé (commit et push autonomes). **Premier passage
+  complet sur GitHub : succès** (run `46765651948`, commit `5096544` : job
+  `spike` 2 min 43 s, job `core-rust` 41 s). Les passages sur `0750d11` et
+  `89b614f` ont été annulés par les push suivants (`cancel-in-progress`).
 - **Fichier** : `.github/workflows/build-rust.yml` (nouveau)
 - **Correctif** : deux jobs dans l'image `rust:1.88-bookworm` (celle du
   Dockerfile du nœud) — `spike` : `cargo test --workspace --locked
@@ -1500,7 +1528,7 @@ portail : publier l'image d'abord ne casse rien.
 - **Recommandation** : décider de la référence `buf breaking` pour `main3`,
   puis étendre les quatre workflows en une fois, en surveillant leur premier
   passage. En attendant, `build-rust` (CI-01) tourne déjà sur `main3`.
-- **Commit** : voir ci-dessous.
+- **Commit** : `5096544` — `chore(tests): go mod tidy du module de contrats (CI-02)` (poussé sur `main3`).
 ---
 
 ## 5. Points à arbitrer
