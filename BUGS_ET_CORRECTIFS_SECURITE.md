@@ -1164,18 +1164,26 @@ lance ce paquet sur chaque commit. **Corrigé** (commit séparé) : la valeur
 attendue du jeu d'essai est rétablie ; `go test ./...` dans `orchestrator-go`
 → **14 paquets OK, aucun échec**.
 
-Le même commit `633f1b4` a remplacé d'autres valeurs **fictives ou de
-laboratoire** par des marqueurs, avec des effets similaires (relevé le
-2026-12-01, non corrigé dans ce commit) :
+Le même commit `633f1b4` avait remplacé d'autres valeurs **fictives ou de
+laboratoire** par des marqueurs. **Décision du 2026-12-01 (option 3) : ne pas
+remettre de mot de passe en clair dans le dépôt**, même de laboratoire ; les
+valeurs se fournissent par l'environnement (mécanisme de l'équipe,
+`tools/bench/.env.example` et `tools/bench/inject-secrets.sh`, `58eff2f`).
 
-| Fichier | Effet |
-|---|---|
-| `spike/node/src/sauvegarde.rs` (test `url_du_superutilisateur…`, l. 426) | Assertion `MOTDEPASSE_DB_REDACT` contre la donnée d'essai `abc-123` : **test Rust en échec** |
-| `spike/docker-compose.yml` (`PG_URL` ×3) | Mot de passe `pgpass` du laboratoire remplacé : le nœud du spike ne joint plus sa base |
-| `ha-lab/docker-compose.yml` (`DATABASE_URL` ×4) | Défaut `MOTDEPASSE_DB_REDACT` alors que la base du laboratoire a `postgres` (l. 65, 68) : sans `.env`, les applications du laboratoire ne joignent plus leur base |
-| `ha-lab/app-*/main_test.go` (×3) | URL de base par défaut des tests locaux remplacée : tests d'intégration en échec sans variable |
-| `tools/a07-rejouer-generation.py` | Jeton d'essai `JETON_A` remplacé : le rejeu A-07 n'est plus fidèle |
-| `spike/node/src/config.rs` | Commentaire seulement : sans effet |
+| Fichier | État | Suite |
+|---|---|---|
+| `spike/node/src/sauvegarde.rs` (l. 426) | Assertion déjà rétablie par l'équipe (`abc-123`, donnée d'essai) | — |
+| `spike/docker-compose.yml` (`PG_URL` ×3) | Laissé tel quel : `${AMANE_POSTGRES_PASSWORD:-MOTDEPASSE_DB_REDACT}` | Fournir `AMANE_POSTGRES_PASSWORD` (mot de passe de la base du spike) avant `docker compose up` |
+| `ha-lab/docker-compose.yml` (`DATABASE_URL` ×4, profil `apps-test`) | Laissé tel quel | Fournir `AMANE_POSTGRES_PASSWORD` (mot de passe de la base du laboratoire) |
+| `ha-lab/app-*/main_test.go` (×3) | Laissé tel quel | Lancer les tests avec `DATABASE_URL` |
+| `tools/a07-rejouer-generation.py` | **Corrigé** : défaut fictif de même format (`"a" * 64`) ; le jeton réel du banc n'est jamais écrit, il passe par `AMANE_RELAY_AUTH_TOKEN` | — |
+| `spike/node/src/config.rs` | **Corrigé** : exemple neutre (`<mot de passe>`) dans le commentaire | — |
+
+Point d'attention : la **même** variable `AMANE_POSTGRES_PASSWORD` sert au
+spike et au laboratoire HA, dont les bases n'ont pas le même mot de passe
+dans leurs composes respectifs. Un `.env` commun ne peut convenir aux deux :
+à séparer (`AMANE_SPIKE_PG_PASSWORD`, `AMANE_HALAB_PG_PASSWORD`) si les deux
+laboratoires doivent tourner depuis la même configuration.
 
 ---
 

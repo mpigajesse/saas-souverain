@@ -38,7 +38,9 @@ GABARIT = REPO / "templates" / "tenants" / "docker-compose.yml.tmpl"
 CONTEXTE = REPO / "tools" / "bench" / "pile-bench.json"
 SORTIE = REPO / "docs" / "tests" / "artifacts-a07"
 
-JETON_A = os.environ.get("AMANE_RELAY_AUTH_TOKEN", "RELAY_AUTH_TOKEN_REDACTE")
+# Jeton fictif au format d'un jeton du relais (64 hexadécimaux). Le jeton réel
+# du banc n'est jamais écrit ici : le passer par AMANE_RELAY_AUTH_TOKEN.
+JETON_A = os.environ.get("AMANE_RELAY_AUTH_TOKEN", "a" * 64)
 JETON_B = "0" * 64  # autre secret possible : jeton HMAC différent
 
 
