@@ -39,6 +39,24 @@ func TestEcrireEnvSecrets(t *testing.T) {
 	}
 }
 
+func TestEcrireEnvPgAdminSeulSonMotDePasse(t *testing.T) {
+	// F1b : pgAdmin ne doit lire que son propre mot de passe, jamais ceux du
+	// cluster (superutilisateur, réplication, rôle amane).
+	chemin := filepath.Join(t.TempDir(), "secrets-pgadmin", "pgadmin.env")
+	if err := EcrireEnvPgAdmin(chemin, Secrets{"su", "repl", "adm", "web"}); err != nil {
+		t.Fatalf("écriture: %v", err)
+	}
+	b, _ := os.ReadFile(chemin)
+	if !strings.Contains(string(b), "export PGADMIN_DEFAULT_PASSWORD='web'") {
+		t.Fatalf("mot de passe pgAdmin absent : %s", b)
+	}
+	for _, interdit := range []string{"PGPASSWORD_SUPERUSER", "PGPASSWORD_STANDBY", "AMANE_PG_PASSWORD", "'su'", "'repl'", "'adm'"} {
+		if strings.Contains(string(b), interdit) {
+			t.Errorf("secret du cluster présent dans le fichier de pgAdmin : %q", interdit)
+		}
+	}
+}
+
 func TestPreparerDossiers(t *testing.T) {
 	d := t.TempDir()
 	secrets, hap := filepath.Join(d, "secrets"), filepath.Join(d, "haproxy")

@@ -1,0 +1,9 @@
+# F1b après correctif (orchestrator-go)
+
+--- PASS: TestEcrireEnvSecrets (0.00s)
+--- PASS: TestEcrireEnvPgAdminSeulSonMotDePasse (0.00s)
+ok  	github.com/amane/orchestrator-go/bootstrap	0.132s
+--- PASS: TestCmdInitPrepareLesSecretsDePgAdmin (0.00s)
+ok  	github.com/amane/orchestrator-go/cmd/orchestrator	0.124s
+
+go test ./... : 14 paquets OK

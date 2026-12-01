@@ -1,0 +1,7 @@
+# F1b avant correctif (orchestrator-go)
+
+bootstrap\secrets_test.go:46:12: undefined: EcrireEnvPgAdmin
+FAIL	github.com/amane/orchestrator-go/bootstrap [build failed]
+flag provided but not defined: -dossier-secrets-pgadmin
+FAIL	github.com/amane/orchestrator-go/cmd/orchestrator	0.110s
+FAIL

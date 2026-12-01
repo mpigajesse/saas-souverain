@@ -138,6 +138,15 @@ func EcrireEnvSecrets(chemin string, s Secrets) error {
 	}, 0o644)
 }
 
+// EcrireEnvPgAdmin écrit le seul mot de passe de pgAdmin, dans un fichier
+// d'un volume à part, seul monté dans pgAdmin (F1b) : pgAdmin ne voit jamais
+// les mots de passe du cluster (superutilisateur, réplication, rôle amane).
+func EcrireEnvPgAdmin(chemin string, s Secrets) error {
+	return ecrireEnv(chemin, [][2]string{
+		{"PGADMIN_DEFAULT_PASSWORD", s.PgAdmin},
+	}, 0o644)
+}
+
 // PreparerDossiers crée les dossiers des volumes partagés et leur donne les
 // droits attendus par chaque conteneur : l'orchestrateur (uid non privilégié)
 // écrit secrets, identifiant du témoin et configuration HAProxy ; HAProxy

@@ -107,6 +107,18 @@ func TestCmdInitJetonParVariable(t *testing.T) {
 	}
 }
 
+func TestCmdInitPrepareLesSecretsDePgAdmin(t *testing.T) {
+	// F1b : volume distinct, seul monté dans pgAdmin.
+	dossier := filepath.Join(t.TempDir(), "secrets-pgadmin")
+	args, _ := argsInit(t, "-dossier-secrets-pgadmin", dossier)
+	if code := cmdInit(args); code != 0 {
+		t.Fatalf("code de sortie %d", code)
+	}
+	if info, err := os.Stat(dossier); err != nil || !info.IsDir() {
+		t.Fatalf("dossier des secrets de pgAdmin non préparé : %v", err)
+	}
+}
+
 func TestCmdInitPrepareLesSecretsDeLApplication(t *testing.T) {
 	// Dossier distinct du volume `secrets` du cluster : seul monté dans le
 	// conteneur de l'application hébergée.

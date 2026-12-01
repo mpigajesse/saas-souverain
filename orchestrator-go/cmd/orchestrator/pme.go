@@ -47,6 +47,9 @@ func cmdInit(args []string) int {
 	// elle n'y lit que ses propres identifiants, jamais ceux du cluster
 	// (superutilisateur PostgreSQL, réplication, pgAdmin, rôle amane).
 	secretsApplication := fs.String("dossier-secrets-application", "", "dossier des identifiants de l'application hébergée à préparer (serveur avec application)")
+	// Dossier distinct, seul monté dans pgAdmin : il n'y lit que son propre
+	// mot de passe (F1b).
+	secretsPgAdmin := fs.String("dossier-secrets-pgadmin", "", "dossier du mot de passe de pgAdmin à préparer (serveur)")
 	copier := fs.String("copier-binaire", "", "dossier où déposer le binaire statique de l'orchestrateur (lanceur de l'application, étape 3)")
 	temoin := fs.String("dossier-temoin", "", "dossier de l'identifiant du témoin à préparer (témoin uniquement)")
 	dossierHAProxy := fs.String("dossier-haproxy", "", "dossier HAProxy à préparer (serveur uniquement)")
@@ -59,7 +62,7 @@ func cmdInit(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := bootstrap.PreparerDossiers([]string{*secrets, *secretsApplication, *temoin}, *dossierHAProxy, *uid); err != nil {
+	if err := bootstrap.PreparerDossiers([]string{*secrets, *secretsApplication, *secretsPgAdmin, *temoin}, *dossierHAProxy, *uid); err != nil {
 		logger.Error("préparation des dossiers impossible", "err", err)
 		return 1
 	}

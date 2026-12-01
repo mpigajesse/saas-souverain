@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
 
+	"github.com/amane/orchestrator-go/bootstrap"
 	"github.com/amane/orchestrator-go/consensus"
 	pb "github.com/amane/orchestrator-go/gen/amane/framework/v1"
 	"github.com/amane/orchestrator-go/grpcserver"
@@ -54,6 +55,7 @@ func main() {
 	replicateInterval := flag.Duration("replicate-interval", time.Second, "intervalle de propagation des deltas vers les pairs")
 	discover := flag.Bool("decouvrir", false, "superviseur : membres Patroni relus dans etcd à chaque tick (pile PME)")
 	fichierSecrets := flag.String("secrets", "", "fichier des secrets PostgreSQL à produire depuis etcd (pile PME)")
+	fichierPgAdmin := flag.String("secrets-pgadmin", "", "fichier du seul mot de passe de pgAdmin, dans son volume à part (pile PME, F1b)")
 	dossierHAProxy := flag.String("haproxy-dossier", "", "dossier partagé avec HAProxy : configuration et socket maître (pile PME)")
 	portHAProxy := flag.Int("haproxy-port", 5000, "port d'écoute de HAProxy vers le primaire")
 	secretsApplication := flag.String("application-secrets", "", "fichier des identifiants de la base de l'application hébergée (pile PME avec application, étape 3)")
@@ -111,6 +113,11 @@ func main() {
 	if *fichierSecrets != "" {
 		go func() {
 			if s, ok := produireSecrets(ctx, etcdCli, *fichierSecrets, logger); ok {
+				if *fichierPgAdmin != "" {
+					if err := bootstrap.EcrireEnvPgAdmin(*fichierPgAdmin, s); err != nil {
+						logger.Error("écriture du mot de passe de pgAdmin impossible", "fichier", *fichierPgAdmin, "err", err)
+					}
+				}
 				provisionner(ctx, etcdCli, *patroniScope, s, logger)
 				if *secretsApplication != "" {
 					produireSecretsApplication(ctx, etcdCli, *secretsApplication, *patroniScope, s, logger)
