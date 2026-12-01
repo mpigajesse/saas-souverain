@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use axum::{
-    extract::{ConnectInfo, Extension, HeaderMap, Path, State},
-    http::header,
+    extract::{ConnectInfo, Extension, Path, State},
+    http::{header, HeaderMap},
     response::{Html, IntoResponse, Redirect, Response},
     Form,
 };
@@ -517,7 +517,7 @@ pub async fn api_enrolement(
     // Adresse du client : X-Forwarded-For en priorité (derrière reverse
     // proxy / HAProxy), sinon l'adresse de la connexion directe.
     let ip = headers
-        .get(header::X_FORWARDED_FOR)
+        .get(header::HeaderName::from_static("x-forwarded-for"))
         .and_then(|v| v.to_str().ok())
         .and_then(|v| {
             v.split(',')

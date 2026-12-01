@@ -17,7 +17,7 @@
 
 use std::pin::Pin;
 use std::process::Stdio;
-use std::task::{Context, Poll};
+use std::task::{Context as TaskContext, Poll};
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
@@ -27,7 +27,7 @@ use futures_core::stream::Stream;
 use reqwest::Body;
 use ss_crypto::Dek;
 use tokio::fs::File;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, ReadBuf};
 use tokio::process::Command;
 use uuid::Uuid;
 
@@ -212,7 +212,7 @@ pub fn deballer(dek: &Dek, blob: &[u8], tenant_id: Uuid, base: &str, jour: u32) 
         contexte.extend_from_slice(&i.to_le_bytes());
         let partie = dek
             .decrypt_avec_contexte(chunk, &contexte)
-            .map_err(|e| anyhow!("déchiffrement chunk {i} : {e:?}"))?;
+            .map_err(|e| anyhow!("déchiffrement impossible (chunk {i}, mauvaise DEK ou en-tête modifié) : {e:?}"))?;
         export.extend_from_slice(&partie);
     }
     Ok((date, export))
@@ -304,7 +304,7 @@ pub async fn sauvegarder(dek: &Dek, cible: &Cible, base: &str) -> Result<(String
     // Dépôt sur le relais en flux : un seul chunk du fichier en RAM à la fois.
     let req = client()?
         .put(url_blob(cible, &cle))
-        .body(Body::from_stream(FileStream {
+        .body(Body::wrap_stream(FileStream {
             file: File::open(&tmp_path).await?,
             buf: [0u8; CHUNK_SIZE],
             eof: false,
@@ -329,17 +329,22 @@ struct FileStream {
 
 impl Stream for FileStream {
     type Item = Result<Bytes, std::io::Error>;
-    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+    fn poll_next(self: Pin<&mut Self>, cx: &mut TaskContext<'_>) -> Poll<Option<Self::Item>> {
         if self.eof {
             return Poll::Ready(None);
         }
-        let Self { file, buf, eof } = Pin::get_mut(&mut self);
-        match Pin::new(file).poll_read(cx, buf) {
-            Poll::Ready(Ok(0)) => {
-                *eof = true;
-                Poll::Ready(None)
+        let Self { file, buf, eof } = self.get_mut();
+        let mut read_buf = ReadBuf::new(buf);
+        match Pin::new(file).poll_read(cx, &mut read_buf) {
+            Poll::Ready(Ok(())) => {
+                let n = read_buf.filled().len();
+                if n == 0 {
+                    *eof = true;
+                    Poll::Ready(None)
+                } else {
+                    Poll::Ready(Some(Ok(Bytes::copy_from_slice(read_buf.filled()))))
+                }
             }
-            Poll::Ready(Ok(n)) => Poll::Ready(Some(Ok(Bytes::copy_from_slice(&buf[..n])))),
             Poll::Ready(Err(e)) => Poll::Ready(Some(Err(e))),
             Poll::Pending => Poll::Pending,
         }
@@ -418,7 +423,7 @@ mod tests {
         let f = std::env::temp_dir().join(format!("secrets-{}.env", Uuid::new_v4()));
         std::fs::write(&f, "# en-tête\nexport PGPASSWORD_SUPERUSER='abc-123'\nexport X='y'\n").unwrap();
         let url = url_superutilisateur(f.to_str().unwrap(), "amane-haproxy:5000").unwrap();
-        assert_eq!(url, "postgres://postgres:MOTDEPASSE_DB_REDACT@amane-haproxy:5000");
+        assert_eq!(url, "postgres://postgres:abc-123@amane-haproxy:5000");
         std::fs::write(&f, "export X='y'\n").unwrap();
         assert!(url_superutilisateur(f.to_str().unwrap(), "h:1").is_err());
         let _ = std::fs::remove_file(f);

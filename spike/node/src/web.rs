@@ -80,7 +80,7 @@ pub async fn serve(
         web_port: port,
         dek,
         invitations: Arc::new(crate::enrolement::Invitations::default()),
-        echecs_enrolement_par_ip: Mutex::new(HashMap::new()),
+        echecs_enrolement_par_ip: Arc::new(Mutex::new(HashMap::new())),
         relais,
     });
 
@@ -151,6 +151,7 @@ pub async fn serve(
         }
     };
 
+    let app = app.into_make_service_with_connect_info::<std::net::SocketAddr>();
     if let Err(e) = axum::serve(listener, app).await {
         println!("  Web      : erreur serveur — {}", e);
     }

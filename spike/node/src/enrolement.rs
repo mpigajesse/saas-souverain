@@ -60,7 +60,7 @@ impl Invitations {
 
         let mut trouve: Option<usize> = None;
         for (i, (c, _)) in codes.iter().enumerate() {
-            if c.as_bytes().ct_eq(code.as_bytes()).into() {
+            if bool::from(c.as_bytes().ct_eq(code.as_bytes())) {
                 trouve = Some(i);
                 // Parcours complet de la liste (pas de `break`) pour
                 // résister aux attaques par canal latéral.
@@ -73,7 +73,7 @@ impl Invitations {
         }
         // Échec : on ne supprime que le code soumis s'il était présent ; tous
         // les autres codes légitimes restent intacts.
-        codes.retain(|(c, _)| !c.as_bytes().ct_eq(code.as_bytes()).into());
+        codes.retain(|(c, _)| !bool::from(c.as_bytes().ct_eq(code.as_bytes())));
         let mut echecs = self.echecs.lock().unwrap();
         *echecs += 1;
         if *echecs >= ECHECS_MAX {
