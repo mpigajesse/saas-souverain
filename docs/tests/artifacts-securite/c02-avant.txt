@@ -1,0 +1,9 @@
+# C-02 avant correctif — cargo test -p ss-crypto tests_c01::c02 (rust:1.88-bookworm)
+# Test réécrit pour affirmer le comportement voulu (rejet), lancé sur le code d'origine.
+
+     Running unittests src/lib.rs (target/debug/deps/ss_crypto-35318d76ad19d6fb)
+thread 'tests_c01::c02_petit_ordre_rfc7748_seal_open' panicked at crates/ss-crypto/src/lib.rs:72:13:
+seal_dek doit refuser la clé de petit ordre (point à l'infini (ordre 1, u=0)), obtenu Ok(80)
+test tests_c01::c02_petit_ordre_rfc7748_seal_open ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p ss-crypto --lib`

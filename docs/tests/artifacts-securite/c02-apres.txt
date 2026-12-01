@@ -1,0 +1,42 @@
+# C-02 après correctif — cargo test -p ss-crypto
+
+     Running unittests src/lib.rs (target/debug/deps/ss_crypto-35318d76ad19d6fb)
+test ak::tests::test_access_keypair_generation ... ok
+test ak::tests::test_debug_hermeticity ... ok
+test ak::tests::test_secret_key_zeroize_wrapper ... ok
+test dek::tests::debug_hermeticity ... ok
+test crl::tests::test_crl_revocation_flow ... ok
+test ak::tests::test_ecdh_kdf_shared_secret ... ok
+test dek::tests::roundtrip_data ... ok
+test dek::tests::roundtrip_empty ... ok
+test dek::tests::contexte_lie_au_chiffre ... ok
+test dek::tests::tampered_ciphertext_fails ... ok
+test dek::tests::two_encryptions_differ ... ok
+test dek::tests::wrong_key_fails ... ok
+test jeton_relais::tests::jeton_verifie_pour_son_seul_tenant ... ok
+test jeton_relais::tests::vecteur_commun_avec_le_portail ... ok
+test device_key::tests::seal_and_open ... ok
+test device_key::tests::two_seals_differ ... ok
+test device_key::tests::wrong_key_cannot_open ... ok
+test recovery::tests::empreinte_stable_et_propre_a_la_dek ... ok
+test recovery::tests::la_kek_exige_les_deux_facteurs ... ok
+test recovery::tests::deterministic ... ok
+test recovery::tests::different_salt_different_key ... ok
+test recovery::tests::different_passphrase_different_key ... ok
+test recovery::tests::somme_de_controle_liee_au_jeu_et_a_la_part ... ok
+test shamir::tests::test_aller_retour_en_octets ... ok
+test shamir::tests::test_debug_hermeticity ... ok
+test shamir::tests::test_kek_wrap_unwrap_dek ... ok
+test shamir::tests::test_parts_invalides_refusees ... ok
+test shamir::tests::test_seuil_et_nombre_parametrables ... ok
+test shamir::tests::test_une_part_ne_revele_pas_le_secret ... ok
+test shamir::tests::test_shamir_split_and_reconstruct_all_combinations ... ok
+test tests_c01::c01_corruption_part_shamir_interceptee_par_aead ... ok
+test tests_c01::c03_sealed_box_tronquee_et_bit_ephemere ... ok
+test tests_c01::c04_zeroisation_apres_drop_inspection_unsafe ... ok
+test tests_c01::c02_petit_ordre_rfc7748_seal_open ... ok
+test recovery::tests::parcours_complet_passphrase_et_parts ... ok
+test recovery::tests::parametres_par_defaut_rfc9106 ... ok
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.99s
+   Doc-tests ss_crypto
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

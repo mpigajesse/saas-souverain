@@ -45,6 +45,11 @@ impl DevicePublicKey {
         // Étape 2 : ECDH
         let recipient_public = X25519Public::from(self.0);
         let shared = eph_secret.diffie_hellman(&recipient_public);
+        // Clé publique de petit ordre (RFC 7748 § 5.2, C-02) : le secret
+        // partagé est nul, la DEK serait scellée sous une clé connue de tous.
+        if !shared.was_contributory() {
+            return Err(CryptoError::InvalidPublicKey);
+        }
 
         // Étape 3 : dérivation BLAKE2b-512
         let mut hasher = Blake2b512::new();
@@ -118,6 +123,10 @@ impl DeviceKeyPair {
         // Reconstituer la même clé de déchiffrement
         let my_secret = StaticSecret::from(self.secret);
         let shared = my_secret.diffie_hellman(&eph_public);
+        // Clé éphémère de petit ordre : refusée avant tout déchiffrement (C-02).
+        if !shared.was_contributory() {
+            return Err(CryptoError::InvalidPublicKey);
+        }
 
         let mut hasher = Blake2b512::new();
         hasher.update(shared.as_bytes());

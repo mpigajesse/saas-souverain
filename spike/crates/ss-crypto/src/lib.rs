@@ -48,8 +48,9 @@ mod tests_c01 {
     }
 
     // C-02 : passer les vecteurs RFC 7748 de petit ordre et le point à l'infini
-    // à seal_dek / open_sealed_dek. Attendu : rejet, aucune DEK scellée avec
-    // un secret tout-à-zéro.
+    // à seal_dek / open_sealed_dek. Attendu : rejet (InvalidPublicKey), aucune
+    // DEK scellée avec un secret tout-à-zéro. Réécrit le 2026-12-01 : la
+    // version de la campagne affirmait le défaut au lieu du comportement voulu.
     #[test]
     fn c02_petit_ordre_rfc7748_seal_open() {
         // Vecteurs de petit ordre de la RFC 7748 § 5.2 (points d'ordre 1, 2, 4, 8).
@@ -64,39 +65,35 @@ mod tests_c01 {
         ];
 
         let dek = Dek::generate();
-        let mut non_rejetes = 0;
+        // Scellement : chaque point de petit ordre donne un secret partagé
+        // non contributif (tout à zéro) ; il doit être refusé.
         for (vec, label) in &vecteurs {
-            let pub_dev = DevicePublicKey::from_bytes(*vec);
-            match pub_dev.seal_dek(&dek) {
-                Ok(sealed) => {
-                    non_rejetes += 1;
-                    // Le secret partagé X25519 est [0u8; 32], et la DEK est scellée sans rejet.
-                    let kp_nul = DeviceKeyPair::from_secret_bytes([0u8; 32]);
-                    assert!(
-                        kp_nul.open_sealed_dek(&sealed).is_ok(),
-                        "DEK scellée avec secret tout-à-zéro ouverte sans rejet pour {label}"
-                    );
-                }
-                Err(_) => {}
-            }
+            let res = DevicePublicKey::from_bytes(*vec).seal_dek(&dek);
+            assert!(
+                matches!(res, Err(CryptoError::InvalidPublicKey)),
+                "seal_dek doit refuser la clé de petit ordre ({label}), obtenu {:?}",
+                res.as_ref().map(|v| v.len())
+            );
         }
 
-        // Vérification complémentaire sur open_sealed_dek avec clé éphémère de petit ordre
+        // Ouverture : une clé éphémère de petit ordre glissée dans un sealed
+        // box authentique est refusée avant tout déchiffrement.
         let kp = DeviceKeyPair::generate();
         let sealed_reel = kp.public.seal_dek(&dek).unwrap();
-        let mut sealed_eph_nul = sealed_reel.clone();
-        sealed_eph_nul[..32].copy_from_slice(&vecteurs[0].0);
-        let res_eph = kp.open_sealed_dek(&sealed_eph_nul);
-        assert!(
-            !matches!(res_eph, Err(CryptoError::InvalidPublicKey)),
-            "open_sealed_dek ne rejette pas InvalidPublicKey sur clé éphémère de petit ordre : {:?}",
-            res_eph
-        );
+        for (vec, label) in &vecteurs {
+            let mut falsifie = sealed_reel.clone();
+            falsifie[..32].copy_from_slice(vec);
+            let res = kp.open_sealed_dek(&falsifie);
+            assert!(
+                matches!(res, Err(CryptoError::InvalidPublicKey)),
+                "open_sealed_dek doit refuser la clé éphémère de petit ordre ({label}), obtenu {:?}",
+                res.as_ref().map(|_| "Ok(Dek)")
+            );
+        }
 
-        assert_eq!(
-            non_rejetes, 7,
-            "FAIL C-02 : les 7 vecteurs RFC 7748 de petit ordre (dont le point à l'infini) sont acceptés par seal_dek sans rejet et produisent une DEK scellée avec un secret partagé tout-à-zéro"
-        );
+        // Contrôle positif : une clé légitime scelle et ouvre normalement.
+        let ouverte = kp.open_sealed_dek(&sealed_reel).unwrap();
+        assert_eq!(ouverte.as_bytes(), dek.as_bytes());
     }
 
     // C-03 : tronquer le sealed box à 0/31/32/79 octets, altérer 1 bit de
