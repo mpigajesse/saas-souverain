@@ -33,15 +33,35 @@ func Nouveau(base, jeton string) *Client {
 	return &Client{Base: strings.TrimRight(base, "/"), Jeton: jeton, HTTP: &http.Client{Timeout: 10 * time.Second}}
 }
 
-// Pairs renvoie les IP des autres machines actives du tenant (serveurs et
-// témoins), d'après GET /api/devices/cluster-status/.
-func (c *Client) Pairs(ctx context.Context, ipSoi string) ([]string, error) {
-	u := c.Base + "/api/devices/cluster-status/?token=" + url.QueryEscape(c.Jeton)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+// etatCluster interroge GET /api/devices/cluster-status/. Le jeton voyage
+// dans l'en-tête Authorization (S2a) : dans l'URL, il finirait dans les
+// journaux d'accès du portail et des proxys. Un portail antérieur à S2a ne
+// lit que ?token= et répond 400 à l'en-tête seul : on réessaie alors une
+// fois avec l'URL, pour que l'image de l'orchestrateur puisse être publiée
+// avant la mise à jour du portail. Un refus (403) n'est jamais répété.
+func (c *Client) etatCluster(ctx context.Context) (*http.Response, error) {
+	base := c.Base + "/api/devices/cluster-status/"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base, nil)
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("Authorization", "Bearer "+c.Jeton)
 	resp, err := c.HTTP.Do(req)
+	if err != nil || resp.StatusCode != http.StatusBadRequest {
+		return resp, err
+	}
+	resp.Body.Close()
+	req, err = http.NewRequestWithContext(ctx, http.MethodGet, base+"?token="+url.QueryEscape(c.Jeton), nil)
+	if err != nil {
+		return nil, err
+	}
+	return c.HTTP.Do(req)
+}
+
+// Pairs renvoie les IP des autres machines actives du tenant (serveurs et
+// témoins), d'après GET /api/devices/cluster-status/.
+func (c *Client) Pairs(ctx context.Context, ipSoi string) ([]string, error) {
+	resp, err := c.etatCluster(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("portail injoignable : %w", err)
 	}

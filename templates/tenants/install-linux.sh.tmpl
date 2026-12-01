@@ -133,7 +133,8 @@ fi
 NODE_MODE="passive"
 if [ "$TYPE_MACHINE" = "serveur" ]; then
     echo "[5/8] Recherche des serveurs déjà installés..."
-    NB_SERVEURS=$(curl -sf "${SAAS_URL}/api/devices/cluster-status/?token=${REGISTRATION_TOKEN}" 2>/dev/null \
+    # Jeton dans l'en-tête, jamais dans l'URL (journaux d'accès, S2a).
+    NB_SERVEURS=$(curl -sf -H "Authorization: Bearer ${REGISTRATION_TOKEN}" "${SAAS_URL}/api/devices/cluster-status/" 2>/dev/null \
         | python3 -c "import json,sys; print(sum(1 for n in json.load(sys.stdin).get('active_nodes',[]) if n.get('node_kind','serveur')=='serveur'))" 2>/dev/null \
         || echo "0")
     if [ "$NB_SERVEURS" = "0" ]; then
@@ -161,8 +162,8 @@ TENANT_ID={{ tenant.id }}
 PGADMIN_EMAIL=admin@pme{{ tenant.name|slugify }}.com
 CHIFFREMENT_DISQUE=${CHIFFREMENT_DISQUE}
 ENV_EOF
-if ! curl -fsSL -o "${INSTALL_DIR}/docker-compose.yml" \
-    "${SAAS_URL}/api/tenants/pme/compose/?token=${REGISTRATION_TOKEN}&type=${TYPE_MACHINE}"; then
+if ! curl -fsSL -o "${INSTALL_DIR}/docker-compose.yml" -H "Authorization: Bearer ${REGISTRATION_TOKEN}" \
+    "${SAAS_URL}/api/tenants/pme/compose/?type=${TYPE_MACHINE}"; then
     echo "ERREUR : impossible de télécharger la pile depuis ${SAAS_URL}."
     echo "Vérifiez que le portail est joignable et que l'éditeur a publié les images."
     exit 1

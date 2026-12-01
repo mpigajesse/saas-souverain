@@ -85,7 +85,7 @@ func TestCmdInitJetonParVariable(t *testing.T) {
 	// l'hôte (`ps`). Passé par AMANE_JETON, il doit servir de la même façon.
 	var recu atomic.Value
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		recu.Store(r.URL.Query().Get("token"))
+		recu.Store(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 		w.Write([]byte(`{"active_nodes": []}`))
 	}))
 	defer srv.Close()

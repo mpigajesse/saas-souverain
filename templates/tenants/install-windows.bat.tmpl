@@ -195,7 +195,7 @@ set "NODE_MODE=passive"
 if /I not "!TYPE_MACHINE!"=="serveur" goto MODE_TEMOIN
 echo [5/8] Recherche des serveurs deja installes...
 set "NB_SERVEURS=0"
-for /f "usebackq delims=" %%A in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='SilentlyContinue'; $r=$null; try { $r = Invoke-RestMethod -Uri '!SAAS_URL!/api/devices/cluster-status/?token=!REGISTRATION_TOKEN!' -UseBasicParsing -TimeoutSec 10 } catch { $r=$null }; $n=0; if ($r) { foreach ($x in @($r.active_nodes)) { if ((-not $x.node_kind) -or ($x.node_kind -eq 'serveur')) { $n=$n+1 } } }; $n"`) do set "NB_SERVEURS=%%A"
+for /f "usebackq delims=" %%A in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='SilentlyContinue'; $r=$null; try { $r = Invoke-RestMethod -Uri '!SAAS_URL!/api/devices/cluster-status/' -Headers @{Authorization='Bearer !REGISTRATION_TOKEN!'} -UseBasicParsing -TimeoutSec 10 } catch { $r=$null }; $n=0; if ($r) { foreach ($x in @($r.active_nodes)) { if ((-not $x.node_kind) -or ($x.node_kind -eq 'serveur')) { $n=$n+1 } } }; $n"`) do set "NB_SERVEURS=%%A"
 if "!NB_SERVEURS!"=="" set "NB_SERVEURS=0"
 if not "!NB_SERVEURS!"=="0" goto MODE_SUIVANT
 set "NODE_MODE=active"
@@ -228,7 +228,7 @@ echo TENANT_ID={{ tenant.id }}
 echo PGADMIN_EMAIL=admin@pme{{ tenant.name|slugify }}.com
 echo CHIFFREMENT_DISQUE=!CHIFFREMENT_DISQUE!
 ) > "%INSTALL_DIR%\.env"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Invoke-WebRequest -Uri '!SAAS_URL!/api/tenants/pme/compose/?token=!REGISTRATION_TOKEN!&type=!TYPE_MACHINE!' -OutFile '%INSTALL_DIR%\docker-compose.yml' -UseBasicParsing"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Invoke-WebRequest -Uri '!SAAS_URL!/api/tenants/pme/compose/?type=!TYPE_MACHINE!' -Headers @{Authorization='Bearer !REGISTRATION_TOKEN!'} -OutFile '%INSTALL_DIR%\docker-compose.yml' -UseBasicParsing"
 if !ERRORLEVEL! NEQ 0 goto COMPOSE_ERROR
 echo        Pile recuperee.
 goto COMPOSE_READY

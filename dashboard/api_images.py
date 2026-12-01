@@ -24,6 +24,7 @@ from rest_framework.response import Response
 
 from api.limites import LimiteTelechargementPme
 from api.permissions import IsStaffUser
+from tenants.jeton import jeton_enregistrement
 from tenants.models import Tenant
 from tenants.services import _saas_host_port
 
@@ -155,7 +156,8 @@ def node_image_download(request):
 @permission_classes([AllowAny])
 @throttle_classes([LimiteTelechargementPme])
 def node_image_telecharger_pme(request):
-    """`GET /api/node-image/telecharger/?token=<registration_token>`.
+    """`GET /api/node-image/telecharger/`, jeton d'enregistrement dans
+    l'en-tête `Authorization: Bearer` (S2a).
 
     Voie de repli des installeurs PME : la machine qui déploie le nœud n'a
     aucune session éditeur, elle ne peut donc pas passer par
@@ -167,9 +169,9 @@ def node_image_telecharger_pme(request):
     qu'un poste Windows ne peut pas le déclarer en `insecure-registries` :
     l'installeur télécharge l'archive et fait `docker load`.
     """
-    token_raw = request.GET.get('token', '').strip()
+    token_raw = jeton_enregistrement(request)
     if not token_raw:
-        return Response({'detail': 'Paramètre token manquant.'}, status=400)
+        return Response({'detail': 'Jeton manquant (en-tête Authorization: Bearer).'}, status=400)
 
     try:
         uuid.UUID(token_raw)

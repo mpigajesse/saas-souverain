@@ -11,6 +11,8 @@ from rest_framework.response import Response
 
 from api.limites import LimiteTelechargementPme
 
+from .jeton import jeton_enregistrement
+
 from .api_espace import reponse_pile_non_publiee, type_machine_demande
 from .models import Tenant
 from .pile import PileNonPubliee
@@ -21,7 +23,8 @@ from .services import build_compose_response
 @permission_classes([AllowAny])
 @throttle_classes([LimiteTelechargementPme])
 def compose_telecharger_pme(request):
-    """`GET /api/tenants/pme/compose/?token=<registration_token>[&type=temoin]`.
+    """`GET /api/tenants/pme/compose/[?type=temoin]`, jeton d'enregistrement
+    dans l'en-tête `Authorization: Bearer` (S2a).
 
     Voie de repli des installeurs PME, calquée sur
     `dashboard.api_images.node_image_telecharger_pme` : la machine qui déploie
@@ -35,9 +38,9 @@ def compose_telecharger_pme(request):
     lieu de la régénérer chacun à sa façon, donc Windows et Linux déploient
     rigoureusement les mêmes services.
     """
-    token_raw = request.GET.get('token', '').strip()
+    token_raw = jeton_enregistrement(request)
     if not token_raw:
-        return Response({'detail': 'Paramètre token manquant.'}, status=400)
+        return Response({'detail': 'Jeton manquant (en-tête Authorization: Bearer).'}, status=400)
 
     try:
         uuid.UUID(token_raw)

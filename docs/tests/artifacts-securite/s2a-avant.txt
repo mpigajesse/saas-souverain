@@ -1,0 +1,31 @@
+# S2a avant correctif
+
+## manage.py test tenants.tests.JetonEnTeteTests -v 2
+
+test_jeton_accepte_dans_l_en_tete (tenants.tests.JetonEnTeteTests.test_jeton_accepte_dans_l_en_tete) ... FAIL
+test_jeton_dans_l_url_encore_accepte_mais_journalise (tenants.tests.JetonEnTeteTests.test_jeton_dans_l_url_encore_accepte_mais_journalise) ... FAIL
+test_l_en_tete_l_emporte_sur_l_url (tenants.tests.JetonEnTeteTests.test_l_en_tete_l_emporte_sur_l_url) ... FAIL
+  test_mauvais_jeton_dans_l_en_tete_refuse (tenants.tests.JetonEnTeteTests.test_mauvais_jeton_dans_l_en_tete_refuse) (route='/api/devices/cluster-status/') ... FAIL
+  test_mauvais_jeton_dans_l_en_tete_refuse (tenants.tests.JetonEnTeteTests.test_mauvais_jeton_dans_l_en_tete_refuse) (route='/api/tenants/pme/compose/') ... FAIL
+  test_mauvais_jeton_dans_l_en_tete_refuse (tenants.tests.JetonEnTeteTests.test_mauvais_jeton_dans_l_en_tete_refuse) (route='/api/node-image/telecharger/') ... FAIL
+test_sans_jeton_400 (tenants.tests.JetonEnTeteTests.test_sans_jeton_400) ... ok
+FAIL: test_installeurs_n_envoient_plus_le_jeton_dans_l_url (tenants.tests.JetonEnTeteTests.test_installeurs_n_envoient_plus_le_jeton_dans_l_url)
+FAIL: test_jeton_accepte_dans_l_en_tete (tenants.tests.JetonEnTeteTests.test_jeton_accepte_dans_l_en_tete)
+FAIL: test_jeton_dans_l_url_encore_accepte_mais_journalise (tenants.tests.JetonEnTeteTests.test_jeton_dans_l_url_encore_accepte_mais_journalise)
+FAIL: test_l_en_tete_l_emporte_sur_l_url (tenants.tests.JetonEnTeteTests.test_l_en_tete_l_emporte_sur_l_url)
+FAIL: test_mauvais_jeton_dans_l_en_tete_refuse (tenants.tests.JetonEnTeteTests.test_mauvais_jeton_dans_l_en_tete_refuse) (route='/api/devices/cluster-status/')
+FAIL: test_mauvais_jeton_dans_l_en_tete_refuse (tenants.tests.JetonEnTeteTests.test_mauvais_jeton_dans_l_en_tete_refuse) (route='/api/tenants/pme/compose/')
+FAIL: test_mauvais_jeton_dans_l_en_tete_refuse (tenants.tests.JetonEnTeteTests.test_mauvais_jeton_dans_l_en_tete_refuse) (route='/api/node-image/telecharger/')
+Ran 6 tests in 0.051s
+FAILED (failures=7)
+
+## go test ./portail/ -run TestPairs -v (orchestrator-go)
+
+--- PASS: TestPairsExtraitLesIPDesAutresMachines (0.00s)
+--- FAIL: TestPairsJetonDansLEnTeteJamaisDansLURL (0.00s)
+--- FAIL: TestPairsRepliSurLURLPourUnAncienPortail (0.00s)
+--- PASS: TestPairsPasDeRepliSurUnRefus (0.00s)
+--- PASS: TestPairsErreurDuPortail (0.00s)
+FAIL
+FAIL	github.com/amane/orchestrator-go/portail	0.855s
+FAIL

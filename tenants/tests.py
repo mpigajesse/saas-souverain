@@ -227,7 +227,7 @@ class InstalleursTests(BasePile):
     def test_pile_telechargee_avec_le_type_de_machine(self):
         for type_machine in ('serveur', 'temoin'):
             for os_type, (texte, disposition) in self.textes(type_machine).items():
-                self.assertIn('/api/tenants/pme/compose/?token=', texte)
+                self.assertIn('/api/tenants/pme/compose/?type=', texte)
                 self.assertIn('docker compose pull', texte)
                 self.assertIn(f'TYPE_MACHINE={type_machine}', texte.replace('"', '').replace('set ', ''))
                 if type_machine == 'temoin':
@@ -887,6 +887,78 @@ class PortsDuClusterTests(BasePile):
                 for nom in ('Amane-PME-etcd', 'Amane-PME-PostgreSQL', 'Amane-PME-Noeud'):
                     self.assertIn(f'netsh advfirewall firewall delete rule name="{nom}"', texte)
                 self.assertNotIn('netsh advfirewall firewall add rule', texte)
+
+
+class JetonEnTeteTests(BasePile):
+    """S2a — le jeton d'enregistrement voyage dans l'en-tête `Authorization:
+    Bearer`, plus dans l'URL (journaux d'accès, proxys, historique)."""
+
+    textes = InstalleursTests.textes
+
+    ROUTES = (
+        '/api/devices/cluster-status/',
+        '/api/tenants/pme/compose/',
+        '/api/node-image/telecharger/',
+    )
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+        cache.clear()  # limites de tentatives (S1)
+
+    def _entete(self, jeton):
+        # Voie PME : aucune session éditeur, seul le jeton authentifie.
+        self.client.logout()
+        return {'HTTP_AUTHORIZATION': f'Bearer {jeton}'}
+
+    def test_jeton_accepte_dans_l_en_tete(self):
+        jeton = str(self.tenant.registration_token)
+        r = self.client.get('/api/devices/cluster-status/', HTTP_HOST=HOTE, **self._entete(jeton))
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
+        self.assertEqual(r.json()['tenant_name'], self.tenant.name)
+        r = self.client.get('/api/tenants/pme/compose/', {'type': 'serveur'}, HTTP_HOST=HOTE, **self._entete(jeton))
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        r = self.client.get('/api/node-image/telecharger/', HTTP_HOST=HOTE, **self._entete(jeton))
+        self.assertNotIn(r.status_code, (400, 403), r.content)
+
+    def test_mauvais_jeton_dans_l_en_tete_refuse(self):
+        for route in self.ROUTES:
+            with self.subTest(route=route):
+                r = self.client.get(route, HTTP_HOST=HOTE, **self._entete('00000000-0000-4000-8000-000000000000'))
+                self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN, r.content)
+                r = self.client.get(route, HTTP_HOST=HOTE, **self._entete('pas-un-uuid'))
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.content)
+
+    def test_sans_jeton_400(self):
+        self.client.logout()
+        for route in self.ROUTES:
+            with self.subTest(route=route):
+                self.assertEqual(self.client.get(route, HTTP_HOST=HOTE).status_code, 400)
+
+    def test_jeton_dans_l_url_encore_accepte_mais_journalise(self):
+        # Transition : les piles et images déjà installées l'envoient encore
+        # dans l'URL. Accepté, avec un avertissement (sans le jeton).
+        jeton = str(self.tenant.registration_token)
+        self.client.logout()
+        with self.assertLogs('tenants.jeton', level='WARNING') as journal:
+            r = self.client.get('/api/devices/cluster-status/', {'token': jeton}, HTTP_HOST=HOTE)
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertIn('/api/devices/cluster-status/', journal.output[0])
+        self.assertNotIn(jeton, journal.output[0])
+
+    def test_l_en_tete_l_emporte_sur_l_url(self):
+        jeton = str(self.tenant.registration_token)
+        r = self.client.get('/api/devices/cluster-status/', {'token': '00000000-0000-4000-8000-000000000000'},
+                            HTTP_HOST=HOTE, **self._entete(jeton))
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+
+    def test_installeurs_n_envoient_plus_le_jeton_dans_l_url(self):
+        for type_machine in ('serveur', 'temoin'):
+            for os_type, (texte, _) in self.textes(type_machine).items():
+                with self.subTest(os_type=os_type, machine=type_machine):
+                    self.assertNotIn('token=', texte.replace('RELAY_AUTH_TOKEN=', '').replace('REGISTRATION_TOKEN=', ''))
+                    self.assertIn('Authorization', texte)
+                    self.assertIn('Bearer', texte)
 
 
 class FichiersDeLaPileProtegesTests(BasePile):

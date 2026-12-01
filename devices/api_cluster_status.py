@@ -5,6 +5,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from api.limites import LimiteJetonPme
+from tenants.jeton import jeton_enregistrement
 from tenants.models import Tenant
 
 
@@ -18,7 +19,7 @@ def cluster_status(request):
     machines déjà installées, serveurs et témoins, servent à rejoindre le
     cluster etcd sur le réseau local (ADR-005).
 
-    GET /api/devices/cluster-status/?token=<REGISTRATION_TOKEN>
+    GET /api/devices/cluster-status/   (en-tête Authorization: Bearer <REGISTRATION_TOKEN>)
 
     Réponse :
       {
@@ -30,9 +31,9 @@ def cluster_status(request):
         ]
       }
     """
-    token_raw = request.GET.get('token', '').strip()
+    token_raw = jeton_enregistrement(request)
     if not token_raw:
-        return Response({'error': 'Paramètre token manquant.'}, status=400)
+        return Response({'error': 'Jeton manquant (en-tête Authorization: Bearer).'}, status=400)
 
     try:
         uuid.UUID(token_raw)

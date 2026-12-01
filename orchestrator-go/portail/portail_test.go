@@ -31,6 +31,60 @@ func TestPairsExtraitLesIPDesAutresMachines(t *testing.T) {
 	}
 }
 
+func TestPairsJetonDansLEnTeteJamaisDansLURL(t *testing.T) {
+	// S2a : un portail à jour lit le jeton dans l'en-tête ; l'URL ne doit pas
+	// le contenir (journaux d'accès).
+	var urls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		urls = append(urls, r.URL.String())
+		if r.Header.Get("Authorization") != "Bearer jeton-1" {
+			http.Error(w, `{"error": "Jeton manquant"}`, http.StatusBadRequest)
+			return
+		}
+		w.Write([]byte(`{"active_nodes": [{"node_addr": "192.168.1.10:9001"}]}`))
+	}))
+	defer srv.Close()
+	ips, err := Nouveau(srv.URL, "jeton-1").Pairs(context.Background(), "")
+	if err != nil || len(ips) != 1 {
+		t.Fatalf("pairs : %v, %v", ips, err)
+	}
+	if len(urls) != 1 || urls[0] != "/api/devices/cluster-status/" {
+		t.Fatalf("une seule requête, sans jeton dans l'URL, attendue : %v", urls)
+	}
+}
+
+func TestPairsRepliSurLURLPourUnAncienPortail(t *testing.T) {
+	// Image d'orchestrateur publiée avant la mise à jour du portail : l'ancien
+	// portail ne lit que ?token= et répond 400 à l'en-tête seul.
+	requetes := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requetes++
+		if r.URL.Query().Get("token") != "jeton-1" {
+			http.Error(w, `{"error": "Paramètre token manquant."}`, http.StatusBadRequest)
+			return
+		}
+		w.Write([]byte(`{"active_nodes": [{"node_addr": "192.168.1.10:9001"}]}`))
+	}))
+	defer srv.Close()
+	ips, err := Nouveau(srv.URL, "jeton-1").Pairs(context.Background(), "")
+	if err != nil || len(ips) != 1 || requetes != 2 {
+		t.Fatalf("repli attendu en deux requêtes : %v, %v, %d requêtes", ips, err, requetes)
+	}
+}
+
+func TestPairsPasDeRepliSurUnRefus(t *testing.T) {
+	// Un jeton refusé (403) n'est pas renvoyé une seconde fois dans l'URL.
+	requetes := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requetes++
+		http.Error(w, `{"error": "Token invalide"}`, http.StatusForbidden)
+	}))
+	defer srv.Close()
+	if _, err := Nouveau(srv.URL, "x").Pairs(context.Background(), ""); err == nil || requetes != 1 {
+		t.Fatalf("refus attendu sans seconde requête : %v, %d requêtes", err, requetes)
+	}
+}
+
 func TestPairsErreurDuPortail(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error": "Token invalide"}`, http.StatusForbidden)

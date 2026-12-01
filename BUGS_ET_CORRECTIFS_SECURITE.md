@@ -39,7 +39,7 @@ avant/après, commit.
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🔴 Ouvert |
-| S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🔴 Ouvert |
+| S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟡 S2a (en-tête) corrigé ; S2b (rotation) en cours — le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
 | N-01 | Disponibilité | Deux leaders simultanés non détectés par la garde de quorum | Élevée | 3 | 🟢 Corrigé (`b8e0f2a`, équipe) |
 | D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🟢 Corrigé (`022077e`) |
@@ -1162,7 +1162,7 @@ seulement, pas dans la donnée d'entrée. Ce n'était pas un secret réel. Éche
 antérieur à ce suivi, sans lien avec F3, resté invisible faute de CI qui
 lance ce paquet sur chaque commit. **Corrigé** (commit séparé) : la valeur
 attendue du jeu d'essai est rétablie ; `go test ./...` dans `orchestrator-go`
-→ **14 paquets OK, aucun échec**.
+→ **14 paquets OK, aucun échec** (`d0b65ea`).
 
 Le même commit `633f1b4` avait remplacé d'autres valeurs **fictives ou de
 laboratoire** par des marqueurs. **Décision du 2026-12-01 (option 3) : ne pas
@@ -1185,6 +1185,51 @@ dans leurs composes respectifs. Un `.env` commun ne peut convenir aux deux :
 à séparer (`AMANE_SPIKE_PG_PASSWORD`, `AMANE_HALAB_PG_PASSWORD`) si les deux
 laboratoires doivent tourner depuis la même configuration.
 
+
+### 2026-12-01 — Lot 2 — S2a — Jeton d'enregistrement dans l'en-tête
+
+- **Statut** : 🟢 Corrigé (commit et push autonomes, consigne du
+  2026-12-01 : enchaîner les étapes sans attendre le feu vert).
+- **Fichiers** : `tenants/jeton.py` (nouveau), `devices/api_cluster_status.py`,
+  `tenants/api_pme.py`, `dashboard/api_images.py`,
+  `templates/tenants/install-linux.sh.tmpl`,
+  `templates/tenants/install-windows.bat.tmpl`,
+  `orchestrator-go/portail/portail.go`, `tenants/tests.py`,
+  `orchestrator-go/portail/portail_test.go`,
+  `orchestrator-go/cmd/orchestrator/pme_test.go`
+- **Correctif** :
+  - **portail** : `jeton_enregistrement(request)` lit
+    `Authorization: Bearer <jeton>` ; `?token=` reste accepté pour la
+    transition, avec un avertissement journalisé **sans le jeton**. L'en-tête
+    l'emporte sur l'URL. Appliqué aux trois routes de la voie PME
+    (`cluster-status`, compose PME, image du nœud) ; l'annonce
+    (`devices/register/`) recevait déjà le jeton dans le corps JSON ;
+  - **installeurs** Linux (`curl -H`) et Windows (`-Headers @{Authorization=…}`) :
+    plus aucun jeton dans une URL ;
+  - **orchestrateur Go** (`Pairs`) : en-tête seul ; si un portail antérieur à
+    S2a répond 400, une seule nouvelle tentative avec `?token=`, pour que
+    l'image puisse être publiée **avant** le portail (même ordre que F3b) ;
+    un refus 403 n'est jamais répété.
+- **Preuve avant** (`docs/tests/artifacts-securite/s2a-avant.txt`) :
+  `JetonEnTeteTests` → 7 échecs (en-tête ignoré : 400 ; installeurs avec
+  `?token=`) ; `TestPairs…` → 2 échecs (jeton dans l'URL, pas d'en-tête).
+- **Preuve après** (`docs/tests/artifacts-securite/s2a-apres.txt`) :
+  `JetonEnTeteTests` → 6 tests OK ; `portail` (Go) → 8 tests OK, dont le
+  repli vers un ancien portail (2 requêtes) et l'absence de repli sur 403 ;
+  `go test ./...` → 14 paquets OK.
+- **Non-régression** : `manage.py test` → **187 tests OK** (ordre normal et
+  `--reverse`) ; suite D 12/12. Tests adaptés : installeur (`/compose/?type=`
+  au lieu de `?token=`), `TestCmdInitJetonParVariable` (jeton lu dans
+  l'en-tête).
+- **Effets de bord / limites** :
+  - les piles déjà installées (orchestrateur d'avant S2a) envoient encore
+    `?token=` : accepté et journalisé jusqu'à leur mise à jour ;
+  - ordre de déploiement inchangé : image de l'orchestrateur puis portail
+    (le repli couvre l'intervalle) ;
+  - **tests de contrats** (`tests/`) non lancés : le module demande
+    `go mod tidy` (`go: updates to go.mod needed`), état antérieur à ce
+    suivi ; non modifié ici.
+- **Commit** : voir ci-dessous.
 ---
 
 ## 5. Points à arbitrer

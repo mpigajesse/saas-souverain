@@ -1,0 +1,25 @@
+# S2a après correctif
+
+## manage.py test tenants.tests.JetonEnTeteTests -v 2
+
+test_jeton_accepte_dans_l_en_tete (tenants.tests.JetonEnTeteTests.test_jeton_accepte_dans_l_en_tete) ... ok
+test_jeton_dans_l_url_encore_accepte_mais_journalise (tenants.tests.JetonEnTeteTests.test_jeton_dans_l_url_encore_accepte_mais_journalise) ... ok
+test_l_en_tete_l_emporte_sur_l_url (tenants.tests.JetonEnTeteTests.test_l_en_tete_l_emporte_sur_l_url) ... ok
+test_mauvais_jeton_dans_l_en_tete_refuse (tenants.tests.JetonEnTeteTests.test_mauvais_jeton_dans_l_en_tete_refuse) ... ok
+test_sans_jeton_400 (tenants.tests.JetonEnTeteTests.test_sans_jeton_400) ... ok
+Ran 6 tests in 0.069s
+OK
+
+## go test ./portail/ -v (orchestrator-go)
+
+--- PASS: TestPairsExtraitLesIPDesAutresMachines (0.00s)
+--- PASS: TestPairsJetonDansLEnTeteJamaisDansLURL (0.00s)
+--- PASS: TestPairsRepliSurLURLPourUnAncienPortail (0.00s)
+--- PASS: TestPairsPasDeRepliSurUnRefus (0.00s)
+--- PASS: TestPairsErreurDuPortail (0.00s)
+--- PASS: TestAnnoncerEnvoieLeTypeDeMachine (0.00s)
+--- PASS: TestAnnoncerRefus (0.00s)
+--- PASS: TestIdentifiantInstallationStable (0.01s)
+ok  	github.com/amane/orchestrator-go/portail	0.880s
+
+## go test ./... (orchestrator-go) : 14 paquets OK
