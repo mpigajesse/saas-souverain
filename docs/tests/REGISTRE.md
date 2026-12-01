@@ -27,7 +27,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 |---|---|---:|---:|---:|---:|---:|---:|
 | C — socle cryptographique | C | 6 | 6 | 0 | 0 | 0 | 0 |
 | N — nœud PME | N | 6 | 6 | 0 | 0 | 0 | 0 |
-| R — relais zero-knowledge | R | 3 | 2 | 1 | 0 | 0 | 0 |
+| R — relais zero-knowledge | R | 3 | 3 | 0 | 0 | 0 | 0 |
 | D — portail éditeur | D | 6 | 6 | 0 | 0 | 0 | 0 |
 | HA — haute disponibilité | HA | 6 | 6 | 0 | 0 | 0 | 0 |
 | E — chaos | E | 5 | 4 | 0 | 1 | 0 | 0 |
@@ -51,7 +51,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | N-04 | Streaming mémoire backup pg_dump 5 Go (RSS<128 Mo, AEAD par morceau) | N | PASS | docs/tests/artifacts-securite/n03-n04-retest.txt | 2026-12-01 | SEC-5.1 |
 | N-05 | Atomicité restore (blob altéré 1 bit, échec avant pg_restore) | N | PASS | docs/tests/artifacts-n01/harness-n01-n05.log | 2026-11-25 | N-01 |
 | N-06 | Étanchéité reverse proxy (hop-by-hop, normalisation, isolation, 502) | N | PASS | docs/tests/artifacts-n01/harness-n06.log | 2026-11-25 | N-01 |
-| R-01 | Isolation multi-tenant : jeton A sur blob de B (GET/PUT/DELETE), HMAC du tenant_id | R | FAIL | docs/tests/artifacts-r01/r01-sortie.txt | 2026-11-25 | R-01 |
+| R-01 | Isolation multi-tenant : jeton A sur blob de B (GET/PUT/DELETE), HMAC du tenant_id ; 401 attendu (plan amendé le 2026-12-01, décision R-01) | R | PASS | docs/tests/artifacts-r01/r01-sortie.txt | 2026-12-01 | SEC-arbitrage |
 | R-02 | Coupure TCP à 20 % d'un blob de 500 Mo : aucun résidu, GET=404, ré-émission | R | PASS | docs/tests/artifacts-r01/r02-preuves-complementaires.md | 2026-11-25 | R-01 |
 | R-03 | Liaison cryptographique : blob amane copié en application refusé (AAD tenant/base/date) | R | PASS | docs/tests/artifacts-r01/r03-sortie.txt | 2026-11-25 | R-01 |
 | D-01 | Jeton valide du tenant B + installation_id du tenant A (usurpation) | D | PASS | docs/tests/artifacts-securite/d01-apres.txt | 2026-12-01 | SEC-1.1 |

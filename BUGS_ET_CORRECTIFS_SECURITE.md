@@ -34,10 +34,10 @@ avant/après, commit.
 
 | État | Nombre | Points |
 |---|---:|---|
-| 🟢 Corrigé | 15 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01 |
+| 🟢 Corrigé | 16 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, R-01 (plan amendé) |
 | 🟡 Corrigé en partie | 5 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), CI-02 (`tests/` au vert) |
-| 🔴 Ouvert | 6 | Lot 4 : S3 (TLS), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
-| ⚪ À arbitrer / à tester | 4 | A-09 (protection du code tiers), F6 (AK au repos), R-01 (401/403), L-12 (disque chiffré, banc) |
+| 🔴 Ouvert | 7 | D-02b/c (lecture seule et alertes à l'expiration) ; lot 4 : S3 (TLS), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
+| ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
 en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **196 tests** (SQLite et
@@ -52,7 +52,13 @@ PostgreSQL), `orchestrator-go` **14 paquets**, Rust `spike` (5 paquets) et
    prochaine publication des images » ;
 3. **Banc** : F4b (services du cluster en non-root), L-12 (LUKS), mesure RSS
    de N-04, rejeu de l'audit A-05 ;
-4. **Arbitrages** (section 5) : A-09, F6, R-01, D-02b/c, CI-02, F3b.
+4. **Arbitrages** : **tous tranchés le 2026-12-01** par formulaire (section 5).
+
+**Décisions du 2026-12-01** ([formulaire](https://claude.ai/artifact/H5c9gcLiEuDtN7ZT53UaFc)) :
+S3 et S5 selon la recommandation ; F3b à la prochaine publication ; F4b au
+prochain banc ; A-09 par le contrat ; **F6 : avertissement conservé** ;
+**D-02b/D-02c : lecture seule à l'expiration**, alertes à J-30 et J-7 ;
+R-01 : 401 conservé ; CI-02 : référence `main3`.
 
 ---
 
@@ -84,9 +90,10 @@ PostgreSQL), `orchestrator-go` **14 paquets**, Rust `spike` (5 paquets) et
 | D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (`280aa0f`) |
 | S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🔴 Ouvert |
 | S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🔴 Ouvert |
-| F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ À arbitrer |
-| R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | ⚪ À arbitrer |
-| A-09 | Propriété intellectuelle | Le code de l'éditeur tiers est extractible par la PME | — | — | ⚪ À arbitrer |
+| F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ Risque accepté (décision du 2026-12-01 : avertissement conservé) |
+| R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | 🟢 Conforme : 401 conservé, plan amendé (décision du 2026-12-01) |
+| A-09 | Propriété intellectuelle | Le code de l'éditeur tiers est extractible par la PME | — | — | ⚪ Tranché : protection par le contrat (décision du 2026-12-01) |
+| D-02c | Contrôle d'accès | À l'expiration d'une licence, le cluster en service continue d'écrire ; rien ne l'affiche | Moyenne | 1 | 🔴 Ouvert — à implémenter : lecture seule et alertes (décision du 2026-12-01) |
 | L-12 | Chiffrement au repos | Chiffrement de disque jamais testé (banc sans LUKS) | — | 5 | ⚪ À tester |
 | N-03 | Authentification | Brute force des codes d'enrôlement | Élevée | — | 🟢 Corrigé (`00066a6`, `57c2a1f`) ; contournement par `X-Forwarded-For` fermé (`89b614f`) |
 | F5 | Authentification | Compte `admin/admin` par défaut | Élevée | — | 🟢 Corrigé (mot de passe aléatoire, `spike/node/src/auth/mod.rs:161`) |
@@ -1538,17 +1545,17 @@ portail : publier l'image d'abord ne casse rien.
 
 | ID | Question | Recommandation | Décision |
 |---|---|---|---|
-| A-09 | Protection du code de l'éditeur tiers face à la PME | Voir la note ci-dessous | — |
+| A-09 | Protection du code de l'éditeur tiers face à la PME | Voir la note ci-dessous | **Tranché (formulaire du 2026-12-01)** : protection par le contrat, licence liée au nœud comme frein (option 1) |
 | D-05c | Faut-il filtrer le contenu de `commande` et `hooks.pre_start` (`sh -c …`) ? | Non : l'image appartient à l'éditeur tiers, qui peut déjà y mettre ce qu'il veut, et le réseau `internal` bloque la sortie. Un filtre casserait des applications légitimes sans gain réel — `ha-lab/app-multi` démarre justement par `/bin/sh -c` | **Validé le 2026-12-01** : pas de filtrage |
-| D-02b | Délai de grâce à l'expiration d'une licence ? | Refus immédiat au prochain heartbeat, avec alerte au portail J-30 / J-7 | Refus immédiat appliqué par défaut (D-02, 2026-12-01) ; délai de grâce et alertes à confirmer |
-| D-02c | Que doit faire un cluster déjà en service dont la licence expire ? | Aujourd'hui il continue de tourner (le nœud absorbe le refus) : la PME garde l'accès à ses données. Recommandé : le garder, et l'afficher au portail et dans la console `/amane/` | — |
-| R-01 | 401 ou 403 pour un jeton valide d'un autre tenant ? | Garder 401 et amender le plan : le relais ne sait pas à quel tenant appartient un jeton, et 403 révélerait l'existence de la ressource | — |
-| F4b | Imposer un uid non root à l'application tierce ? | Non par défaut (casse des images) ; `cap_drop: [ALL]` + `no-new-privileges` systématiques, `user:` optionnel dans le manifeste | — |
-| F6 | Comment protéger l'AK au repos ? | Exiger le chiffrement de disque (bloquant à l'installation, pas seulement remonté) ; TPM plus tard | — |
+| D-02b | Délai de grâce à l'expiration d'une licence ? | Refus immédiat au prochain heartbeat, avec alerte au portail J-30 / J-7 | **Tranché (formulaire du 2026-12-01)** : refus immédiat de nouvelles machines, alertes au portail à J-30 et J-7 ; à l'expiration, accès en **lecture seule** pour ne pas perdre les données, nouvelles écritures bloquées jusqu'au renouvellement (commentaire) |
+| D-02c | Que doit faire un cluster déjà en service dont la licence expire ? | Aujourd'hui il continue de tourner (le nœud absorbe le refus) : la PME garde l'accès à ses données. Recommandé : le garder, et l'afficher au portail et dans la console `/amane/` | **Tranché (formulaire du 2026-12-01)** : passage de l'application hébergée en **lecture seule** (pas la recommandation) |
+| R-01 | 401 ou 403 pour un jeton valide d'un autre tenant ? | Garder 401 et amender le plan : le relais ne sait pas à quel tenant appartient un jeton, et 403 révélerait l'existence de la ressource | **Tranché (formulaire du 2026-12-01)** : garder 401, plan de tests amendé |
+| F4b | Imposer un uid non root à l'application tierce ? | Non par défaut (casse des images) ; `cap_drop: [ALL]` + `no-new-privileges` systématiques, `user:` optionnel dans le manifeste | **Tranché (formulaire du 2026-12-01)** : services du cluster en moindre privilège à la prochaine séance de banc |
+| F6 | Comment protéger l'AK au repos ? | Exiger le chiffrement de disque (bloquant à l'installation, pas seulement remonté) ; TPM plus tard | **Tranché (formulaire du 2026-12-01)** : garder l'avertissement actuel, sans bloquer l'installation (pas la recommandation) |
 | C-05 | Trame tronquée en fin de journal : erreur ou réparation automatique ? | Erreur par défaut + réparation explicite au démarrage du nœud, journalisée | Appliqué le 2026-12-01 (recommandation) |
-| S3 | TLS : reverse proxy, TLS natif ou maillage WireGuard ? | Reverse proxy pour le portail et le relais ; certificat auto-signé pour la console ; WireGuard pour le cluster | — |
-| CI-02 | Quelle référence pour `buf breaking` sur `main3` ? | Son propre historique (`.git#branch=main3`) ou un tag de version V3 ; puis étendre `build-go`, `proto-contract`, `security-scan` et `integration-tests` à `main3` | — |
-| F3b | Quand basculer le gabarit de `-jeton=` vers `AMANE_JETON` ? | À la prochaine publication des images de la pile (`scripts/publier-pile.sh`), dans le même mouvement que la mise à jour du portail : image d'abord, portail ensuite | — |
+| S3 | TLS : reverse proxy, TLS natif ou maillage WireGuard ? | Reverse proxy pour le portail et le relais ; certificat auto-signé pour la console ; WireGuard pour le cluster | **Tranché (formulaire du 2026-12-01)** : proxy TLS pour le portail et le relais, certificat auto-signé pour la console ss-node, WireGuard pour le cluster ; **S5** : gunicorn derrière le proxy TLS, port 8000 non publié, cache partagé pour les limites |
+| CI-02 | Quelle référence pour `buf breaking` sur `main3` ? | Son propre historique (`.git#branch=main3`) ou un tag de version V3 ; puis étendre `build-go`, `proto-contract`, `security-scan` et `integration-tests` à `main3` | **Tranché (formulaire du 2026-12-01)** : comparer à l'historique de `main3` (`.git#branch=main3`), puis étendre les quatre workflows |
+| F3b | Quand basculer le gabarit de `-jeton=` vers `AMANE_JETON` ? | À la prochaine publication des images de la pile (`scripts/publier-pile.sh`), dans le même mouvement que la mise à jour du portail : image d'abord, portail ensuite | **Tranché (formulaire du 2026-12-01)** : à la prochaine publication de la pile (image d'abord, puis gabarit et portail) |
 | F2b | Filtrage par source sous Linux (ports publiés par Docker) | Règles dans la chaîne `DOCKER-USER` (seule chaîne que Docker laisse à l'administrateur), posées par l'installeur et rejouées au démarrage par le service `amane-pme` : ports 2379, 2380, 5432, 8008 acceptés depuis le sous-réseau de `NODE_IP` (et `100.64.0.0/10`), refusés sinon. À valider sur une machine Linux du banc avant diffusion. Alternative : attendre le maillage WireGuard du lot 4 et ne publier ces ports que sur l'interface WireGuard | **Option 2 validée le 2026-12-01** : pas de règles iptables ; le lot 4 commence par le maillage WireGuard, et les ports du cluster ne seront publiés que sur l'interface WireGuard |
 
 ### Note A-09 — Protection du code de l'éditeur tiers
