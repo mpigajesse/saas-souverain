@@ -6,7 +6,7 @@ Exécutés sur **ha-lab** (topologie `trois-pg`, 3 serveurs PostgreSQL, réplica
 |---|---|---|---|
 | Partition asymétrique (keepalive 1s) | E-01 | **PASS** | `docs/tests/artifacts-e01/e-chaos.log` |
 | Double kill du primaire simultané | E-02 | **PASS** | `docs/tests/artifacts-e01/e-chaos.log` |
-| Coupure REST du primaire (< 5 s) | E-03 | **FAIL** (2026-12-01) — bascule 6,7–7,1 s, zéro perte, pas de second écrivain | `docs/tests/artifacts-e03/` |
+| Coupure REST du primaire (< 5 s) | E-03 | **FAIL** (2026-12-01) — bascule 5,1–5,6 s avec `loop_wait` 1 s (6,7–7,1 s à 2 s), zéro perte, pas de second écrivain | `docs/tests/artifacts-e03/` |
 | Arrêt du registry pendant la validation | E-04 | **BLOQUE** | `docs/tests/artifacts-e01/e-chaos.log` |
 | Perte du superviseur du primaire (aucune bascule) | E-05 | **PASS** (2026-12-01) | `docs/tests/artifacts-e03/e05.txt` |
 
@@ -88,7 +88,22 @@ REJECT (refus immédiat) ne gagne que ~0,4 s : le coût est dans les étapes 1, 
 
 **Ce qui tient :** bascule automatique, zéro perte, aucune écriture acquittée par l'ancien primaire, retour en réplica. **Ce qui ne tient pas :** la cible de 5 s. Pistes, non appliquées : `loop_wait` à 1 s (déjà ouvert au journal de refonte, ligne 515), ou ne libérer le verrou que si le Patroni du primaire est mort et passer sinon directement par le failover de Patroni.
 
-> **Résultat : FAIL** — bascule sûre mais en 6,7 à 7,1 s (> 5 s).
+**Rejeu avec `loop_wait` = 1 s** (2026-12-01, cluster réamorcé, `patronictl show-config` → `loop_wait: 1`). Preuves `lw1-*.txt`.
+
+| Passage | Coupure | Détection orchestrateur | `/failover` rendu | Écriture acquittée | Perte | Second écrivain |
+|---|---|---:|---:|---:|---|---|
+| 1 | DROP | 821 ms | 3 139 ms | **5 538 ms** | aucune | non |
+| 2 | DROP | 838 ms | 3 091 ms | **5 614 ms** | aucune | non |
+| 3 | REJECT | 516 ms | 1 052 ms | **5 080 ms** | aucune | non |
+
+Gain de 1,5 à 1,6 s : la rétrogradation de l'ancien primaire et le rattachement du standby suivent le rythme de la boucle. Ce qui reste au-dessus de 5 s :
+- l'ancien primaire reprend toujours le verrou que l'orchestrateur vient de supprimer (étape inutile quand son Patroni est vivant) ;
+- en DROP, le candidat attend **2 s** de délai de connexion vers le REST coupé avant de renoncer (délai fixe de Patroni, d'où le `/failover` à 3,1 s) ;
+- le rattachement du standby synchrone (~1,5 s) avant la première écriture acquittée.
+
+Le labo passe à `loop_wait` 1 s par défaut (`ha-lab/docker-compose.yml`, `LOOP_WAIT=2` pour l'ancien réglage). **La pile PME générée (`templates/tenants/docker-compose.yml.tmpl`) reste à 2 s** : décision produit non prise.
+
+> **Résultat : FAIL** — bascule sûre en 5,1 à 5,6 s avec `loop_wait` 1 s (6,7 à 7,1 s à 2 s) : cible de 5 s manquée de peu.
 
 ---
 
@@ -131,6 +146,6 @@ REJECT (refus immédiat) ne gagne que ~0,4 s : le coût est dans les étapes 1, 
 |---|---|---|---|---|---|---|
 | E-01 | Partition asymétrique avec keepalive 1 s | E | PASS | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
 | E-02 | Double kill du primaire simultané | E | PASS | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
-| E-03 | Coupure REST du primaire, port 8008 (< 5 s) : bascule 6,7–7,1 s, zéro perte, pas de second écrivain | E | FAIL | docs/tests/artifacts-e03/ | 2026-12-01 | E-03 |
+| E-03 | Coupure REST du primaire, port 8008 (< 5 s) : bascule 5,1–5,6 s à loop_wait 1 s (6,7–7,1 s à 2 s), zéro perte, pas de second écrivain | E | FAIL | docs/tests/artifacts-e03/ | 2026-12-01 | E-03 |
 | E-04 | Arrêt du registry pendant la validation | E | BLOQUE | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
 | E-05 | Perte du superviseur du primaire : aucune bascule (ancien scénario E-03) | E | PASS | docs/tests/artifacts-e03/e05.txt | 2026-12-01 | E-03 |
