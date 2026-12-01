@@ -9,13 +9,14 @@
 # `spike/` (socle A, nœud, relais) et `core-rust/` (SDK client B, qui dépend
 # des crates du spike par chemin relatif).
 #
-# Déclenché aussi sur `main3`, la branche de la refonte V3.
+# Déclenché aussi sur `main3`, la branche de la refonte V3, et sur
+# `correctifs-securite`, la branche des correctifs de sécurité.
 
 name: build-rust
 
 on:
   push:
-    branches: [main, main3]
+    branches: [main, main3, correctifs-securite]
   pull_request:
 
 concurrency:
