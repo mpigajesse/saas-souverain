@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { AlertCircle, KeyRound, Loader2, Pencil, Power, PowerOff, Printer, RotateCw, Trash2 } from 'lucide-react'
-import { deleteTenant, getDevices, getLicenses, getTenant, normalizeApiError, toggleDeviceActive } from '../api/client'
+import { deleteTenant, getDevices, getLicenses, getTenant, normalizeApiError, regenererJetonTenant, toggleDeviceActive } from '../api/client'
 import StatusBadge from '../components/StatusBadge'
 import { NODE_ROLE_LABELS, PLAN_LABELS, isDeviceOnline } from '../types/index'
 import type { Device, License, Tenant } from '../types/index'
@@ -45,6 +45,8 @@ export default function TenantDetail() {
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [rotation, setRotation] = useState<string | null>(null)
+  const [regenerant, setRegenerant] = useState(false)
 
   const load = useCallback(async () => {
     if (!id) return
@@ -89,6 +91,22 @@ export default function TenantDetail() {
       setActionError(normalizeApiError(err).message)
     } finally {
       setTogglingId(null)
+    }
+  }
+
+  async function handleRegenererJeton() {
+    if (!tenant) return
+    if (!window.confirm("Régénérer le jeton d'enregistrement ? L'ancien restera accepté 7 jours : relancez l'installeur (téléchargé à nouveau) sur chaque machine de la PME avant cette date, sinon elles ne pourront plus s'annoncer au portail.")) return
+    setActionError(null)
+    setRegenerant(true)
+    try {
+      const r = await regenererJetonTenant(tenant.id)
+      setTenant({ ...tenant, registration_token: r.registration_token })
+      setRotation(new Date(r.ancien_valide_jusqu_au).toLocaleString('fr-FR'))
+    } catch (err) {
+      setActionError(normalizeApiError(err).message)
+    } finally {
+      setRegenerant(false)
     }
   }
 
@@ -313,6 +331,32 @@ export default function TenantDetail() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '12px', marginTop: '6px' }}>
               <KeyRound size={13} />
               À communiquer à la PME lors de l'installation du logiciel. Ne pas partager publiquement.
+            </div>
+            <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '10px' }}>
+              <button
+                onClick={() => void handleRegenererJeton()}
+                disabled={regenerant}
+                style={{
+                  background: 'transparent',
+                  border: '1px solid var(--border)',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  fontWeight: 600,
+                  fontSize: '12px',
+                  color: 'var(--text-primary)',
+                  cursor: regenerant ? 'default' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                {regenerant ? <Loader2 size={13} className="td-spin" /> : <RotateCw size={13} />} Régénérer le jeton
+              </button>
+              {rotation && (
+                <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
+                  Nouveau jeton actif. L'ancien reste accepté jusqu'au {rotation} : relancer l'installeur sur chaque machine d'ici là.
+                </span>
+              )}
             </div>
           </div>
         </div>

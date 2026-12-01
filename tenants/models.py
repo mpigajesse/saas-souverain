@@ -1,11 +1,33 @@
 import uuid
+from datetime import timedelta
+
 from django.contrib.auth.models import User
 from django.db import models
+from django.db.models import Q
+from django.utils import timezone
+
+# Après une rotation du jeton d'enregistrement (S2b), l'ancien reste accepté
+# le temps de relancer l'installeur sur chaque machine de la PME.
+DUREE_RECOUVREMENT_JETON = timedelta(days=7)
+
+
+class TenantQuerySet(models.QuerySet):
+
+    def par_jeton(self, jeton):
+        """Tenants actifs dont le jeton d'enregistrement est `jeton` : le jeton
+        courant, ou l'ancien pendant sa période de recouvrement."""
+        return self.filter(is_active=True).filter(
+            Q(registration_token=jeton)
+            | Q(ancien_registration_token=jeton, ancien_jeton_expire_le__gt=timezone.now())
+        )
 
 
 class Tenant(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     registration_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    # Rotation (S2b) : le jeton précédent et la fin de sa période de recouvrement.
+    ancien_registration_token = models.UUIDField(null=True, blank=True, editable=False)
+    ancien_jeton_expire_le = models.DateTimeField(null=True, blank=True, editable=False)
     user = models.OneToOneField(
         User,
         null=True,
@@ -21,11 +43,22 @@ class Tenant(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
 
+    objects = TenantQuerySet.as_manager()
+
     class Meta:
         ordering = ['-created_at']
 
     def __str__(self) -> str:
         return self.name
+
+    def regenerer_jeton(self, duree=DUREE_RECOUVREMENT_JETON):
+        """Remplace le jeton d'enregistrement (S2b). L'ancien reste accepté
+        pendant `duree`, le temps de relancer l'installeur sur chaque machine ;
+        un jeton plus ancien encore cesse aussitôt d'être valable."""
+        self.ancien_registration_token = self.registration_token
+        self.ancien_jeton_expire_le = timezone.now() + duree
+        self.registration_token = uuid.uuid4()
+        self.save(update_fields=['registration_token', 'ancien_registration_token', 'ancien_jeton_expire_le'])
 
     @property
     def etat_cluster(self):

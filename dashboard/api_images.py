@@ -178,7 +178,7 @@ def node_image_telecharger_pme(request):
     except ValueError:
         return Response({'detail': 'Format UUID invalide.'}, status=400)
 
-    if not Tenant.objects.filter(registration_token=token_raw, is_active=True).exists():
+    if not Tenant.objects.par_jeton(token_raw).exists():
         return Response({'detail': 'Token invalide ou tenant inactif.'}, status=403)
 
     return _reponse_archive(_load_manifest())

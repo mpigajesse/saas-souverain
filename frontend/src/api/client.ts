@@ -258,6 +258,18 @@ export async function deleteTenant(id: string): Promise<void> {
   await http.delete(`/tenants/${id}/`)
 }
 
+/** Rotation du jeton d'enregistrement (S2b) : l'ancien reste accepté jusqu'à
+ *  `ancien_valide_jusqu_au`, le temps de relancer l'installeur partout. */
+export interface RotationJeton {
+  registration_token: string
+  ancien_valide_jusqu_au: string
+}
+
+export async function regenererJetonTenant(id: string): Promise<RotationJeton> {
+  const { data } = await http.post<RotationJeton>(`/tenants/${id}/regenerer-jeton/`)
+  return data
+}
+
 export type LicenseWritePayload = Partial<
   Pick<License, 'tenant' | 'plan' | 'seats' | 'starts_at' | 'expires_at' | 'is_active' | 'application'>
 >
@@ -317,6 +329,11 @@ export async function deleteDevice(id: string): Promise<void> {
 
 export async function getEspacePme(): Promise<EspacePme> {
   const { data } = await http.get<EspacePme>('/tenants/me/')
+  return data
+}
+
+export async function regenererMonJeton(): Promise<RotationJeton> {
+  const { data } = await http.post<RotationJeton>('/tenants/me/jeton/regenerer/')
   return data
 }
 

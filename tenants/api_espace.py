@@ -4,6 +4,8 @@ Toutes les vues sont réservées aux comptes non-staff rattachés à un tenant
 (`api.permissions.IsTenantUser` → 403 sinon). La logique métier vit dans
 `tenants.services` : on ne la réécrit pas, on l'appelle.
 """
+import logging
+
 from django.conf import settings
 from django.utils.text import slugify
 from rest_framework.decorators import api_view, permission_classes
@@ -16,6 +18,7 @@ from licenses.serializers import LicenseSerializer
 
 from .pile import PileNonPubliee
 from .serializers import TenantSerializer
+from .views import reponse_rotation
 from .services import (
     PGADMIN_ACTIVATION,
     PGADMIN_URL,
@@ -26,6 +29,20 @@ from .services import (
     build_installeur_response,
     build_mon_espace_context,
 )
+
+logger = logging.getLogger(__name__)
+
+
+@api_view(['POST'])
+@permission_classes([IsTenantUser])
+def regenerer_jeton(request):
+    """`POST /api/tenants/me/jeton/regenerer/` — la PME remplace son jeton
+    d'enregistrement (S2b), par exemple après une fuite. L'ancien reste
+    accepté 7 jours : le temps de relancer l'installeur sur chaque machine."""
+    tenant = request.user.tenant
+    tenant.regenerer_jeton()
+    logger.warning("Jeton d'enregistrement régénéré par la PME (tenant %s)", tenant.pk)
+    return reponse_rotation(tenant)
 
 
 @api_view(['GET'])

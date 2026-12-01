@@ -961,6 +961,95 @@ class JetonEnTeteTests(BasePile):
                     self.assertIn('Bearer', texte)
 
 
+class RotationJetonTests(BasePile):
+    """S2b — le jeton d'enregistrement se régénère ; l'ancien reste accepté
+    7 jours, le temps de relancer l'installeur sur chaque machine."""
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+        cache.clear()  # limites de tentatives (S1)
+
+    def _etat(self, jeton):
+        self.client.logout()
+        return self.client.get('/api/devices/cluster-status/', HTTP_HOST=HOTE,
+                               HTTP_AUTHORIZATION=f'Bearer {jeton}').status_code
+
+    def _annonce(self, jeton):
+        self.client.logout()
+        return self.client.post('/api/devices/register/', {
+            'tenant_token': str(jeton), 'installation_id': 'f0000000-0000-4000-8000-000000000001',
+        }, content_type='application/json', HTTP_HOST=HOTE).status_code
+
+    def test_regenerer_remplace_le_jeton_et_garde_l_ancien_sept_jours(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        ancien = self.tenant.registration_token
+        self.tenant.regenerer_jeton()
+        self.tenant.refresh_from_db()
+        self.assertNotEqual(self.tenant.registration_token, ancien)
+        self.assertEqual(self.tenant.ancien_registration_token, ancien)
+        restant = self.tenant.ancien_jeton_expire_le - timezone.now()
+        self.assertTrue(timedelta(days=6, hours=23) < restant <= timedelta(days=7), restant)
+
+    def test_ancien_et_nouveau_acceptes_pendant_le_recouvrement(self):
+        ancien = self.tenant.registration_token
+        self.tenant.regenerer_jeton()
+        for jeton in (ancien, self.tenant.registration_token):
+            with self.subTest(jeton=jeton):
+                self.assertEqual(self._etat(jeton), 200)
+        self.assertIn(self._annonce(ancien), (200, 201))
+        self.assertEqual(self.client.get('/api/tenants/pme/compose/', HTTP_HOST=HOTE,
+                                         HTTP_AUTHORIZATION=f'Bearer {ancien}').status_code, 200)
+
+    def test_ancien_refuse_apres_le_recouvrement(self):
+        from django.utils import timezone
+        ancien = self.tenant.registration_token
+        self.tenant.regenerer_jeton()
+        Tenant.objects.filter(pk=self.tenant.pk).update(ancien_jeton_expire_le=timezone.now())
+        self.assertEqual(self._etat(ancien), 403)
+        self.assertEqual(self._annonce(ancien), 403)
+        self.assertEqual(self._etat(self.tenant.registration_token), 200)
+
+    def test_deux_rotations_le_plus_ancien_cesse_aussitot(self):
+        premier = self.tenant.registration_token
+        self.tenant.regenerer_jeton()
+        deuxieme = self.tenant.registration_token
+        self.tenant.regenerer_jeton()
+        self.assertEqual(self._etat(premier), 403)
+        self.assertEqual(self._etat(deuxieme), 200)
+        self.assertEqual(self._etat(self.tenant.registration_token), 200)
+
+    def test_la_pme_regenere_son_propre_jeton(self):
+        ancien = self.tenant.registration_token
+        r = self.client.post('/api/tenants/me/jeton/regenerer/', HTTP_HOST=HOTE)
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
+        self.tenant.refresh_from_db()
+        self.assertEqual(r.json()['registration_token'], str(self.tenant.registration_token))
+        self.assertNotEqual(self.tenant.registration_token, ancien)
+        self.assertIn('ancien_valide_jusqu_au', r.json())
+
+    def test_l_editeur_regenere_le_jeton_d_un_tenant(self):
+        editeur = User.objects.create_user(username='editeur-s2b', password='x', is_staff=True)
+        self.client.force_login(editeur)
+        ancien = self.tenant.registration_token
+        r = self.client.post(f'/api/tenants/{self.tenant.pk}/regenerer-jeton/', HTTP_HOST=HOTE)
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
+        self.tenant.refresh_from_db()
+        self.assertNotEqual(self.tenant.registration_token, ancien)
+
+    def test_rotation_refusee_sans_droit(self):
+        ancien = self.tenant.registration_token
+        # Une PME ne passe pas par la route éditeur, même pour son tenant.
+        r = self.client.post(f'/api/tenants/{self.tenant.pk}/regenerer-jeton/', HTTP_HOST=HOTE)
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        self.client.logout()
+        r = self.client.post('/api/tenants/me/jeton/regenerer/', HTTP_HOST=HOTE)
+        self.assertIn(r.status_code, (401, 403))
+        self.tenant.refresh_from_db()
+        self.assertEqual(self.tenant.registration_token, ancien)
+
+
 class FichiersDeLaPileProtegesTests(BasePile):
     """F3 — le dossier d'installation (`.env` : jeton d'enregistrement et
     jeton du relais) n'est lisible que par root / SYSTEM et Administrateurs."""

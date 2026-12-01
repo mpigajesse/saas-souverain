@@ -1,0 +1,12 @@
+# S2b après correctif — tenants.tests.RotationJetonTests
+
+test_ancien_refuse_apres_le_recouvrement (tenants.tests.RotationJetonTests.test_ancien_refuse_apres_le_recouvrement) ... ok
+test_deux_rotations_le_plus_ancien_cesse_aussitot (tenants.tests.RotationJetonTests.test_deux_rotations_le_plus_ancien_cesse_aussitot) ... ok
+test_regenerer_remplace_le_jeton_et_garde_l_ancien_sept_jours (tenants.tests.RotationJetonTests.test_regenerer_remplace_le_jeton_et_garde_l_ancien_sept_jours) ... ok
+test_rotation_refusee_sans_droit (tenants.tests.RotationJetonTests.test_rotation_refusee_sans_droit) ... ok
+Ran 7 tests in 0.077s
+OK
+
+manage.py test : 194 tests OK (SQLite, ordre normal et --reverse ; PostgreSQL 17)
+makemigrations --check : No changes detected
+console : tsc -b et eslint sans erreur

@@ -41,7 +41,7 @@ def cluster_status(request):
         return Response({'error': 'Format UUID invalide.'}, status=400)
 
     try:
-        tenant = Tenant.objects.get(registration_token=token_raw, is_active=True)
+        tenant = Tenant.objects.par_jeton(token_raw).get()
     except Tenant.DoesNotExist:
         return Response({'error': 'Token invalide ou tenant inactif.'}, status=403)
 

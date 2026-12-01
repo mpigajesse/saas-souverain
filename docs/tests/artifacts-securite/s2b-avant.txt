@@ -1,0 +1,12 @@
+# S2b avant câblage — tenants.tests.RotationJetonTests (modèle seul, routes absentes)
+
+  test_ancien_et_nouveau_acceptes_pendant_le_recouvrement (tenants.tests.RotationJetonTests.test_ancien_et_nouveau_acceptes_pendant_le_recouvrement) (jeton=UUID('d5c3cc7b-c3e1-47df-8c22-a5d0e232a031')
+test_ancien_et_nouveau_acceptes_pendant_le_recouvrement (tenants.tests.RotationJetonTests.test_ancien_et_nouveau_acceptes_pendant_le_recouvrement) ... FAIL
+test_ancien_refuse_apres_le_recouvrement (tenants.tests.RotationJetonTests.test_ancien_refuse_apres_le_recouvrement) ... ok
+test_deux_rotations_le_plus_ancien_cesse_aussitot (tenants.tests.RotationJetonTests.test_deux_rotations_le_plus_ancien_cesse_aussitot) ... FAIL
+test_l_editeur_regenere_le_jeton_d_un_tenant (tenants.tests.RotationJetonTests.test_l_editeur_regenere_le_jeton_d_un_tenant) ... FAIL
+test_la_pme_regenere_son_propre_jeton (tenants.tests.RotationJetonTests.test_la_pme_regenere_son_propre_jeton) ... FAIL
+test_regenerer_remplace_le_jeton_et_garde_l_ancien_sept_jours (tenants.tests.RotationJetonTests.test_regenerer_remplace_le_jeton_et_garde_l_ancien_sept_jours) ... ok
+test_rotation_refusee_sans_droit (tenants.tests.RotationJetonTests.test_rotation_refusee_sans_droit) ... FAIL
+Ran 7 tests in 0.052s
+FAILED (failures=6)

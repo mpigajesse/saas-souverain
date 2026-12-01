@@ -39,7 +39,7 @@ avant/après, commit.
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🔴 Ouvert |
-| S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟡 S2a (en-tête) corrigé ; S2b (rotation) en cours — le compose ne donne plus le jeton du relais depuis F3 |
+| S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (commit en cours) ; le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
 | N-01 | Disponibilité | Deux leaders simultanés non détectés par la garde de quorum | Élevée | 3 | 🟢 Corrigé (`b8e0f2a`, équipe) |
 | D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🟢 Corrigé (`022077e`) |
@@ -1229,6 +1229,57 @@ laboratoires doivent tourner depuis la même configuration.
   - **tests de contrats** (`tests/`) non lancés : le module demande
     `go mod tidy` (`go: updates to go.mod needed`), état antérieur à ce
     suivi ; non modifié ici.
+- **Commit** : `91725ff` — `fix(securite): S2a — jeton d'enregistrement dans l'en-tête Authorization, plus dans l'URL` (poussé sur `main3`).
+
+### 2026-12-01 — Lot 2 — S2b — Rotation du jeton d'enregistrement
+
+- **Statut** : 🟢 Corrigé (commit et push autonomes).
+- **Fichiers** : `tenants/models.py`, `tenants/migrations/0004_rotation_jeton.py`,
+  `tenants/views.py`, `tenants/api_espace.py`, `tenants/urls_api.py`,
+  `devices/api_register.py`, `devices/api_cluster_status.py`,
+  `tenants/api_pme.py`, `dashboard/api_images.py`,
+  `frontend/src/api/client.ts`, `frontend/src/pages/TenantDetail.tsx`,
+  `frontend/src/pages/MonEspacePage.tsx`, `tenants/tests.py`
+- **Correctif** :
+  - `Tenant.regenerer_jeton()` : nouveau jeton (UUID v4) ; l'ancien est
+    conservé avec une fin de validité à **7 jours**
+    (`DUREE_RECOUVREMENT_JETON`), le temps de relancer l'installeur sur
+    chaque machine. Une seconde rotation invalide aussitôt le jeton
+    d'avant-dernier rang ;
+  - `Tenant.objects.par_jeton(jeton)` : tenant actif dont c'est le jeton
+    courant, ou l'ancien encore en recouvrement. Utilisé par les **quatre**
+    routes de la voie PME (annonce, état du cluster, compose PME, image du
+    nœud) ;
+  - routes : `POST /api/tenants/<id>/regenerer-jeton/` (éditeur, staff) et
+    `POST /api/tenants/me/jeton/regenerer/` (la PME, pour son seul tenant) ;
+    chaque rotation est journalisée (auteur, tenant), sans le jeton ;
+  - console : bouton « Régénérer le jeton » sur la fiche client (éditeur) et
+    carte « Jeton d'installation » dans l'espace PME, avec confirmation qui
+    rappelle le délai de 7 jours ;
+  - migration `0004_rotation_jeton` : deux champs nullables, sans effet sur
+    les tenants existants.
+- **Preuve avant** (`docs/tests/artifacts-securite/s2b-avant.txt`) :
+  `RotationJetonTests` → 6 échecs sur 7 (aucune route de rotation, ancien
+  jeton jamais accepté) ; seul « ancien refusé après recouvrement » passait,
+  trivialement.
+- **Preuve après** (`docs/tests/artifacts-securite/s2b-apres.txt`) :
+  `RotationJetonTests` → 7 tests OK (ancien et nouveau acceptés pendant le
+  recouvrement sur l'annonce, l'état du cluster et le compose ; ancien
+  refusé après ; double rotation ; routes PME et éditeur ; refus sans droit).
+- **Non-régression** : `manage.py test` → **194 tests OK** sous SQLite (ordre
+  normal et `--reverse`) et sous PostgreSQL 17 ; suite D 12/12 (PostgreSQL) ;
+  `makemigrations --check` sans changement ; console `tsc -b` et `eslint`
+  sans erreur.
+- **Effets de bord / limites** :
+  - après la rotation, **chaque machine doit être réinstallée** (installeur
+    retéléchargé, qui embarque le nouveau jeton) dans les 7 jours. Passé ce
+    délai, les machines non réinstallées ne s'annoncent plus (le nœud absorbe
+    le refus, le cluster continue de tourner) et `init` échoue au prochain
+    redémarrage. Pas de redistribution automatique du nouveau jeton : elle
+    supposerait que le nœud puisse réécrire son `.env`, protégé (F3) ;
+  - le jeton du relais n'en dépend pas (dérivé de l'identifiant du tenant,
+    ADR-011) : sa rotation reste à prévoir à part (compteur de version dans
+    la dérivation).
 - **Commit** : voir ci-dessous.
 ---
 

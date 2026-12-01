@@ -158,7 +158,7 @@ def device_register(request):
     # deux machines concurrentes faussent le comptage des sièges (D-03). Les
     # tenants différents restent traités en parallèle.
     try:
-        tenant = Tenant.objects.select_for_update().get(registration_token=tenant_token, is_active=True)
+        tenant = Tenant.objects.select_for_update().par_jeton(tenant_token).get()
     except Tenant.DoesNotExist:
         return Response(
             {'status': 'refused', 'reason': 'invalid_token', 'message': 'Token invalide ou tenant inactif.'},

@@ -48,7 +48,7 @@ def compose_telecharger_pme(request):
         return Response({'detail': 'Format UUID invalide.'}, status=400)
 
     try:
-        tenant = Tenant.objects.get(registration_token=token_raw, is_active=True)
+        tenant = Tenant.objects.par_jeton(token_raw).get()
     except Tenant.DoesNotExist:
         return Response({'detail': 'Token invalide ou tenant inactif.'}, status=403)
 

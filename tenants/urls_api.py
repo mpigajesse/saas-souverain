@@ -12,6 +12,7 @@ urlpatterns = [
     # capturé comme <pk> par la route de détail du ViewSet.
     path('me/', api_espace.tenant_me, name='api-tenant-me'),
     path('me/onboarding/', api_espace.tenant_onboarding, name='api-tenant-onboarding'),
+    path('me/jeton/regenerer/', api_espace.regenerer_jeton, name='api-tenant-regenerer-jeton'),
     path('me/download/compose/', api_espace.download_compose, name='api-tenant-download-compose'),
     path('me/download/installer/<str:os_type>/', api_espace.download_installer, name='api-tenant-download-installer'),
     # Voie PME : authentifiée par jeton d'enregistrement, pas par session —

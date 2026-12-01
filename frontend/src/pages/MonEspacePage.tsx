@@ -28,7 +28,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react'
-import { downloadInstallerUrl, getEspacePme, normalizeApiError } from '../api/client'
+import { downloadInstallerUrl, getEspacePme, normalizeApiError, regenererMonJeton } from '../api/client'
 import { NODE_ROLE_LABELS, PLAN_LABELS, isDeviceOnline } from '../types/index'
 import type { Device, EspacePme } from '../types/index'
 import StatusBadge from '../components/StatusBadge'
@@ -245,6 +245,8 @@ export default function MonEspacePage() {
   const [data, setData] = useState<EspacePme | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [rotation, setRotation] = useState<string | null>(null)
+  const [rotationErreur, setRotationErreur] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -397,6 +399,50 @@ export default function MonEspacePage() {
           <AlertCircle size={16} /> Aucune licence active pour le moment.
         </div>
       )}
+
+      {/* Jeton d'installation (S2b) */}
+      <div
+        style={{
+          border: '1px solid var(--border)',
+          borderRadius: '10px',
+          padding: '16px 20px',
+          marginBottom: '24px',
+          fontSize: '0.875rem',
+        }}
+      >
+        <h3 style={{ fontSize: '0.875rem', fontWeight: 700, margin: '0 0 8px 0' }}>Jeton d'installation</h3>
+        <p style={{ margin: '0 0 10px 0', color: 'var(--text-secondary)' }}>
+          Il authentifie vos machines auprès du portail. En cas de doute sur sa confidentialité,
+          régénérez-le : l'ancien reste accepté 7 jours, le temps de relancer l'installeur
+          (téléchargé à nouveau) sur chaque machine.
+        </p>
+        <button
+          onClick={() => {
+            if (!window.confirm("Régénérer le jeton d'enregistrement ? L'ancien restera accepté 7 jours : relancez l'installeur (téléchargé à nouveau) sur chaque machine de la PME avant cette date, sinon elles ne pourront plus s'annoncer au portail.")) return
+            setRotationErreur(null)
+            regenererMonJeton()
+              .then((r) => setRotation(new Date(r.ancien_valide_jusqu_au).toLocaleString('fr-FR')))
+              .catch((err) => setRotationErreur(normalizeApiError(err).message))
+          }}
+          style={{
+            background: 'transparent',
+            border: '1px solid var(--border)',
+            padding: '6px 12px',
+            borderRadius: '6px',
+            fontWeight: 600,
+            fontSize: '12px',
+            cursor: 'pointer',
+          }}
+        >
+          Régénérer le jeton
+        </button>
+        {rotation && (
+          <div style={{ marginTop: '8px', color: '#166534' }}>
+            Nouveau jeton actif. L'ancien reste accepté jusqu'au {rotation} : relancez l'installeur sur chaque machine d'ici là.
+          </div>
+        )}
+        {rotationErreur && <div style={{ marginTop: '8px', color: 'var(--danger)' }}>{rotationErreur}</div>}
+      </div>
 
       {/* Identifiants pgAdmin */}
       <div
