@@ -112,7 +112,7 @@ Le labo passe à `loop_wait` 1 s par défaut (`ha-lab/docker-compose.yml`, `LOOP
 | DROP | 5 532 ms | OK |
 | REJECT | 5 534 ms | OK |
 
-**Condition :** ce résultat vaut pour `loop_wait` = 1 s. À 2 s (valeur actuelle de la pile PME générée, `templates/tenants/docker-compose.yml.tmpl`), la bascule prend 6,7 à 7,1 s et E-03 échouerait.
+**Condition :** ce résultat vaut pour `loop_wait` = 1 s (à 2 s : 6,7 à 7,1 s, E-03 échouerait). Le labo et la pile PME générée (`templates/tenants/docker-compose.yml.tmpl`) sont à 1 s depuis le 2026-12-01 (ADR-006 révisé) ; un cluster PME installé avant cette date reste à 2 s jusqu'à `patronictl edit-config -s loop_wait=1`.
 
 > **Résultat : PASS** — bascule sûre en 5,5 s (< 6 s), zéro perte, aucun second écrivain, à `loop_wait` 1 s (labo).
 
