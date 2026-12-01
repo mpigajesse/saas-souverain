@@ -1,0 +1,91 @@
+# D-05 avant correctif — code d'origine
+
+## Campagne : python tools/run_d_tests.py D05 (extrait de lot1-d-avant.txt)
+
+Lancement : dtests.tests_portail.D01UsurpationTests, dtests.tests_portail.D02LicenceExpireeTests, dtests.tests_portail.D03SiegesConcurrentsTests, dtests.tests_portail.D04ConfinementComposeTests, dtests.tests_portail.D05ManifesteDangereuxTests, dtests.tests_portail.D06RegistreTests
+test_manifeste_sain_accepte (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifeste_sain_accepte) ... ok
+test_manifestes_dangereux_refuses (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifestes_dangereux_refuses) ... FAIL
+FAIL: test_manifestes_dangereux_refuses (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifestes_dangereux_refuses)
+AssertionError: Lists differ: ['volume docker.sock', 'volume /etc', 'vol[67 chars]://'] != []
+'volume docker.sock'
+- ['volume docker.sock',
+-  'schema gopher://'] : manifestes dangereux ACCEPTÉS : ['volume docker.sock', 'volume /etc', 'volume /proc', 'commande sh -c curl', 'schema file://', 'schema gopher://']
+
+## Nouveaux tests : manage.py test tenants.tests.ManifesteDurciTests tenants.tests.PileAvecApplicationTests.test_l_application_n_a_aucun_montage_de_l_hote
+
+  test_chemins_non_normalises_refuses (tenants.tests.ManifesteDurciTests.test_chemins_non_normalises_refuses) (chemin='/data/../etc') ... FAIL
+  test_chemins_non_normalises_refuses (tenants.tests.ManifesteDurciTests.test_chemins_non_normalises_refuses) (chemin='/data/./x') ... FAIL
+  test_chemins_non_normalises_refuses (tenants.tests.ManifesteDurciTests.test_chemins_non_normalises_refuses) (chemin='/data//x') ... FAIL
+  test_chemins_non_normalises_refuses (tenants.tests.ManifesteDurciTests.test_chemins_non_normalises_refuses) (chemin='/data/') ... FAIL
+test_manifestes_reels_du_depot_valides (tenants.tests.ManifesteDurciTests.test_manifestes_reels_du_depot_valides) ... ok
+  test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) (url='file:///etc/passwd') ... FAIL
+  test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) (url='gopher://127.0.0.1:6379/_INFO') ... FAIL
+  test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) (url='http://169.254.169.254/') ... FAIL
+  test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) (url='mysql://{utilisateur}@{hote}/{base}') ... FAIL
+  test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) (url='ftp://x') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/var/run/docker.sock') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/etc') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/etc/ssl') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/proc') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/sys/fs') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/dev') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/usr/lib') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/bin') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/root') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/run') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/boot') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/var/lib/docker') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/amane') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/amane/bin') ... FAIL
+  test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/amane/secrets-application') ... FAIL
+test_l_application_n_a_aucun_montage_de_l_hote (tenants.tests.PileAvecApplicationTests.test_l_application_n_a_aucun_montage_de_l_hote) ... ok
+FAIL: test_chemins_non_normalises_refuses (tenants.tests.ManifesteDurciTests.test_chemins_non_normalises_refuses) (chemin='/data/../etc')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_chemins_non_normalises_refuses (tenants.tests.ManifesteDurciTests.test_chemins_non_normalises_refuses) (chemin='/data/./x')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_chemins_non_normalises_refuses (tenants.tests.ManifesteDurciTests.test_chemins_non_normalises_refuses) (chemin='/data//x')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_chemins_non_normalises_refuses (tenants.tests.ManifesteDurciTests.test_chemins_non_normalises_refuses) (chemin='/data/')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) (url='file:///etc/passwd')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) (url='gopher://127.0.0.1:6379/_INFO')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) (url='http://169.254.169.254/')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) (url='mysql://{utilisateur}@{hote}/{base}')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) (url='ftp://x')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/var/run/docker.sock')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/etc')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/etc/ssl')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/proc')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/sys/fs')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/dev')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/usr/lib')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/bin')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/root')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/run')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/boot')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/var/lib/docker')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/amane')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/amane/bin')
+AssertionError: ManifesteInvalide not raised
+FAIL: test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) (chemin='/amane/secrets-application')
+AssertionError: ManifesteInvalide not raised
+Ran 6 tests in 0.045s
+FAILED (failures=24)

@@ -1,0 +1,15 @@
+# Lot 1 — suite D complète après correctifs (python tools/run_d_tests.py, SQLite)
+# Même résultat sous PostgreSQL 17 (AMANE_DTESTS_PG=1) : Ran 12 tests — OK
+
+test_licence_expiree_refusee (dtests.tests_portail.D02LicenceExpireeTests.test_licence_expiree_refusee) ... ok
+test_licence_inactive_prioritaire (dtests.tests_portail.D02LicenceExpireeTests.test_licence_inactive_prioritaire) ... ok
+test_reseau_interne_sans_port_et_jonctions (dtests.tests_portail.D04ConfinementComposeTests.test_reseau_interne_sans_port_et_jonctions) ... ok
+test_401_403_500_erreur_infrastructure (dtests.tests_portail.D06RegistreTests.test_401_403_500_erreur_infrastructure) ... ok
+test_404_absente_et_200_presente (dtests.tests_portail.D06RegistreTests.test_404_absente_et_200_presente) ... ok
+test_vue_valider_401_rend_503_pas_409 (dtests.tests_portail.D06RegistreTests.test_vue_valider_401_rend_503_pas_409) ... ok
+test_deux_requetes_concurrentes_une_seule_passe (dtests.tests_portail.D03SiegesConcurrentsTests.test_deux_requetes_concurrentes_une_seule_passe) ... ok
+test_commande_shell_acceptee_decision_d05c (dtests.tests_portail.D05ManifesteDangereuxTests.test_commande_shell_acceptee_decision_d05c) ... ok
+test_manifeste_sain_accepte (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifeste_sain_accepte) ... ok
+test_manifestes_dangereux_refuses (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifestes_dangereux_refuses) ... ok
+Ran 12 tests in 0.994s
+OK

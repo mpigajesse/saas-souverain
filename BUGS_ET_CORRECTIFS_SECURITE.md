@@ -46,8 +46,8 @@ avant/après, commit.
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🔴 Ouvert |
 | F3 | Secrets | `RELAY_AUTH_TOKEN`, `REGISTRATION_TOKEN` en clair dans l'environnement de `ss-node` | Moyenne | 2 | 🔴 Ouvert |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🔴 Ouvert |
-| D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🔴 Ouvert |
-| D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (commit en attente) |
+| D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (commit en cours) ; commande non filtrée (décision D-05c) |
+| D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (`280aa0f`) |
 | S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🔴 Ouvert |
 | S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🔴 Ouvert |
 | F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ À arbitrer |
@@ -806,7 +806,7 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
 
 ### 2026-12-01 — D-06 — Registre : redirections et codes d'erreur
 
-- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Statut** : 🟢 Corrigé
 - **Fichiers** : `applications/registre.py`, `applications/views.py`,
   `applications/tests.py`, `tools/dtests/tests_portail.py`
 - **Correctif** :
@@ -853,8 +853,79 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
     d'abord `::1` : en `runserver` sur l'hôte, une validation peut prendre
     quelques secondes quand le premier candidat (`registry:5000`) est
     absent. Comportement antérieur, inchangé.
-- **Commit** : en attente.
+- **Commit** : `280aa0f` — `fix(securite): D-06 — ne jamais suivre les redirections du registre, 401/403/5xx en 503` (poussé sur `main3`).
 - **Registre** : `docs/tests/REGISTRE.md`, ligne D-06 → PASS.
+
+### 2026-12-01 — D-05 — Validateur de manifeste
+
+- **Statut** : 🟢 Corrigé. Volumes et schémas d'URL durcis ; la commande
+  n'est pas filtrée, par décision D-05c (validée le 2026-12-01).
+- **Fichiers** : `tenants/manifeste.py`, `tenants/tests.py`,
+  `tools/dtests/tests_portail.py`
+- **Correctif** :
+  - **volumes** (`_chemin_volume`) : chemin absolu **normalisé** (refus de
+    `//`, `/./`, `/../` et du `/` final) et **hors des emplacements
+    réservés**, par préfixe : système de l'image (`/bin`, `/boot`, `/dev`,
+    `/etc`, `/lib*`, `/proc`, `/root`, `/run`, `/sbin`, `/sys`, `/usr`,
+    `/var/run`, `/var/lib/docker`) **et `/amane`**. Constat fait en écrivant
+    le correctif : le conteneur de l'application monte `/amane/bin` (le
+    lanceur) et `/amane/secrets-application` (les identifiants de sa base) ;
+    un volume du manifeste à cet endroit les aurait recouverts ou serait
+    entré en conflit avec eux ;
+  - **URL de la base** (`base_de_donnees.variables`) : une valeur contenant
+    `://` doit être une URL PostgreSQL — `postgres`, `postgresql`, avec ou
+    sans pilote (`postgresql+asyncpg`) ou préfixe `jdbc:`. `file://`,
+    `gopher://`, `http://`, `mysql://` sont refusés. Les valeurs sans schéma
+    (`{hote}`, comme Listmonk) restent acceptées. Les `variables` libres de
+    l'application ne sont pas concernées (`app-multi` y déclare légitimement
+    `redis://redis:6379`).
+- **Preuve avant** : campagne → les **6/6** manifestes dangereux acceptés ;
+  nouveaux tests → **24 cas acceptés à tort** (15 chemins réservés,
+  4 chemins non normalisés, 5 schémas)
+  (`docs/tests/artifacts-securite/d05-avant.txt`).
+- **Preuve après** : `ManifesteDurciTests`, `PileAvecApplicationTests`,
+  `ManifesteTests` → **23 tests OK** ; campagne D-05 → **5/6 refusés**, reste
+  `commande sh -c curl` (`docs/tests/artifacts-securite/d05-apres.txt`).
+- **Tests ajoutés** : `tenants/tests.py` —
+  `ManifesteDurciTests` (chemins réservés, chemins non normalisés, chemins
+  applicatifs voisins acceptés — `/etcetera`, `/opt/amane-data`,
+  `/var/lib/app` —, schémas de la base, **manifestes réels du laboratoire**
+  `app-egress`, `app-migrations`, `app-multi`, `listmonk` toujours valides) et
+  `PileAvecApplicationTests.test_l_application_n_a_aucun_montage_de_l_hote` :
+  **verrou** de la requalification — tout montage de l'application est un
+  volume nommé déclaré ; il passait déjà avant le correctif, il échouera si le
+  gabarit passe un jour à des chemins de l'hôte.
+- **Non-régression** : `manage.py test` → **168 tests OK** sous SQLite (ordre
+  normal et `--reverse`) et sous PostgreSQL ; suite D → 10/11, seul le cas
+  `sh -c curl` de D-05 reste, sur les deux bases.
+- **Décision D-05c, élément nouveau** : le manifeste réel
+  `ha-lab/app-multi/manifeste.json` démarre par
+  `["/bin/sh", "-c", "/application --mode ${MODE:-web} …"]`. Refuser
+  `sh -c` casserait une application légitime du banc, sans gain : l'image
+  appartient à l'éditeur tiers, qui y place déjà le code qu'il veut, et le
+  réseau `internal` empêche `curl` de sortir (A-05).
+- **Décision D-05c appliquée au harnais** : le cas « commande sh -c curl »
+  quitte la liste des refus de `D05ManifesteDangereuxTests` et devient un test
+  d'acceptation explicite (`test_commande_shell_acceptee_decision_d05c`), avec
+  la justification dans la docstring : la décision est verrouillée et visible,
+  pas simplement effacée.
+- **Commit** : voir ci-dessous (clôture du lot 1).
+- **Registre** : `docs/tests/REGISTRE.md`, ligne D-05 → PASS.
+
+### 2026-12-01 — Clôture du lot 1 (portail Django)
+
+- **Suite D de la campagne : 12/12** sous SQLite et sous PostgreSQL 17
+  (`docs/tests/artifacts-securite/lot1-d-apres.txt`), contre 5/11 au départ
+  (`lot1-d-avant.txt`). Registre : groupe D **6/6 PASS**.
+- **Suite Django : 168 tests OK** (138 au départ), SQLite dans les deux ordres
+  et PostgreSQL.
+- Corrigés : D-01, D-02, D-03, S1, D-06, D-05. Constat ajouté : S5
+  (`runserver`, lot 4).
+- Décisions prises : D-02b (refus immédiat, appliqué par défaut, à
+  confirmer), D-05c (commande non filtrée, validée).
+- Reste en suspens pour ce périmètre : D-02c (cluster en service à
+  l'expiration d'une licence, affichage au portail).
+- Conteneur PostgreSQL jetable `amane-dtests-pg` arrêté (lancé avec `--rm`).
 
 ---
 
@@ -863,7 +934,7 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
 | ID | Question | Recommandation | Décision |
 |---|---|---|---|
 | A-09 | Protection du code de l'éditeur tiers face à la PME | Voir la note ci-dessous | — |
-| D-05c | Faut-il filtrer le contenu de `commande` et `hooks.pre_start` (`sh -c …`) ? | Non : l'image appartient à l'éditeur tiers, qui peut déjà y mettre ce qu'il veut, et le réseau `internal` bloque la sortie. Un filtre casserait des applications légitimes sans gain réel | — |
+| D-05c | Faut-il filtrer le contenu de `commande` et `hooks.pre_start` (`sh -c …`) ? | Non : l'image appartient à l'éditeur tiers, qui peut déjà y mettre ce qu'il veut, et le réseau `internal` bloque la sortie. Un filtre casserait des applications légitimes sans gain réel — `ha-lab/app-multi` démarre justement par `/bin/sh -c` | **Validé le 2026-12-01** : pas de filtrage |
 | D-02b | Délai de grâce à l'expiration d'une licence ? | Refus immédiat au prochain heartbeat, avec alerte au portail J-30 / J-7 | Refus immédiat appliqué par défaut (D-02, 2026-12-01) ; délai de grâce et alertes à confirmer |
 | D-02c | Que doit faire un cluster déjà en service dont la licence expire ? | Aujourd'hui il continue de tourner (le nœud absorbe le refus) : la PME garde l'accès à ses données. Recommandé : le garder, et l'afficher au portail et dans la console `/amane/` | — |
 | R-01 | 401 ou 403 pour un jeton valide d'un autre tenant ? | Garder 401 et amender le plan : le relais ne sait pas à quel tenant appartient un jeton, et 403 révélerait l'existence de la ressource | — |

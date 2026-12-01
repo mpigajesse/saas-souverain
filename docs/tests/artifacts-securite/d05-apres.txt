@@ -1,0 +1,37 @@
+# D-05 après correctif
+
+## manage.py test tenants.tests.ManifesteDurciTests tenants.tests.PileAvecApplicationTests tenants.tests.ManifesteTests
+
+test_chemins_non_normalises_refuses (tenants.tests.ManifesteDurciTests.test_chemins_non_normalises_refuses) ... ok
+test_manifestes_reels_du_depot_valides (tenants.tests.ManifesteDurciTests.test_manifestes_reels_du_depot_valides) ... ok
+test_schemas_de_la_base_limites_a_postgresql (tenants.tests.ManifesteDurciTests.test_schemas_de_la_base_limites_a_postgresql) ... ok
+test_volumes_sur_chemins_reserves_refuses (tenants.tests.ManifesteDurciTests.test_volumes_sur_chemins_reserves_refuses) ... ok
+test_application_sans_base (tenants.tests.PileAvecApplicationTests.test_application_sans_base) ... ok
+test_aucun_secret_de_l_application_dans_la_pile (tenants.tests.PileAvecApplicationTests.test_aucun_secret_de_l_application_dans_la_pile) ... ok
+test_l_application_n_a_aucun_montage_de_l_hote (tenants.tests.PileAvecApplicationTests.test_l_application_n_a_aucun_montage_de_l_hote) ... ok
+test_l_application_ne_voit_pas_les_secrets_du_cluster (tenants.tests.PileAvecApplicationTests.test_l_application_ne_voit_pas_les_secrets_du_cluster) ... ok
+test_le_noeud_sert_l_application (tenants.tests.PileAvecApplicationTests.test_le_noeud_sert_l_application) ... ok
+test_le_temoin_n_heberge_jamais_l_application (tenants.tests.PileAvecApplicationTests.test_le_temoin_n_heberge_jamais_l_application) ... ok
+test_service_de_l_application (tenants.tests.PileAvecApplicationTests.test_service_de_l_application) ... ok
+test_hooks_absent_pas_de_pre_start_dans_compose (tenants.tests.ManifesteTests.test_hooks_absent_pas_de_pre_start_dans_compose) ... ok
+test_hooks_cle_inconnue_refusee (tenants.tests.ManifesteTests.test_hooks_cle_inconnue_refusee) ... ok
+test_hooks_pre_start_accepte (tenants.tests.ManifesteTests.test_hooks_pre_start_accepte) ... ok
+test_hooks_pre_start_refuse_cas_invalides (tenants.tests.ManifesteTests.test_hooks_pre_start_refuse_cas_invalides) ... ok
+test_hooks_rendu_pre_start_dans_compose (tenants.tests.ManifesteTests.test_hooks_rendu_pre_start_dans_compose) ... ok
+test_manifeste_complet_accepte (tenants.tests.ManifesteTests.test_manifeste_complet_accepte) ... ok
+test_manifeste_listmonk_reel_valide (tenants.tests.ManifesteTests.test_manifeste_listmonk_reel_valide) ... ok
+test_manifeste_sans_hooks_accepte (tenants.tests.ManifesteTests.test_manifeste_sans_hooks_accepte) ... ok
+test_mise_en_forme_compose_echappe_les_dollars (tenants.tests.ManifesteTests.test_mise_en_forme_compose_echappe_les_dollars) ... ok
+test_noms_de_variables_minuscules_et_avec_sections_acceptes (tenants.tests.ManifesteTests.test_noms_de_variables_minuscules_et_avec_sections_acceptes) ... ok
+test_refus (tenants.tests.ManifesteTests.test_refus) ... ok
+Ran 23 tests in 0.120s
+OK
+
+## python tools/run_d_tests.py D05 — reste le seul cas « commande sh -c curl » (décision D-05c)
+
+test_manifeste_sain_accepte (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifeste_sain_accepte) ... ok
+test_manifestes_dangereux_refuses (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifestes_dangereux_refuses) ... FAIL
+FAIL: test_manifestes_dangereux_refuses (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifestes_dangereux_refuses)
+AssertionError: Lists differ: ['commande sh -c curl'] != []
+Ran 2 tests in 0.002s
+FAILED (failures=1)

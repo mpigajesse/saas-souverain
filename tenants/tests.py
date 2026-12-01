@@ -536,6 +536,17 @@ class PileAvecApplicationTests(BasePile):
         self.texte = corps(r)
         self.doc = yaml.safe_load(self.texte)
 
+    def test_l_application_n_a_aucun_montage_de_l_hote(self):
+        # Verrou de D-05 : les volumes du manifeste deviennent des volumes
+        # NOMMÉS. Un chemin de l'hôte (bind mount, source absolue ou relative)
+        # rendrait critique tout chemin accepté par le validateur.
+        app = self.doc['services']['amane-application']
+        declares = set(self.doc.get('volumes') or {})
+        for montage in app['volumes']:
+            source = montage.split(':', 1)[0]
+            self.assertFalse(source.startswith(('/', '.', '~')), montage)
+            self.assertIn(source, declares, montage)
+
     def test_service_de_l_application(self):
         app = self.doc['services']['amane-application']
         self.assertEqual(app['image'], f'{HOTE}:5000/editeurs/facturation@{DIGEST}')
@@ -765,3 +776,55 @@ class JetonRelaisTests(BasePile):
             relay.build_relay_status()
             url = f'http://relais:8080/api/nodes?tenant_id={self.tenant.id}'
             self.assertEqual(vus[url], {'x-relay-token': jeton_relais(self.tenant.id)})
+
+
+class ManifesteDurciTests(TestCase):
+    """D-05 — chemins de volume réservés et schémas d'URL de la base."""
+
+    def _avec(self, **modif):
+        m = json.loads(json.dumps(MANIFESTE_APP))
+        m.update(modif)
+        return m
+
+    def test_volumes_sur_chemins_reserves_refuses(self):
+        for chemin in ('/var/run/docker.sock', '/etc', '/etc/ssl', '/proc', '/sys/fs', '/dev',
+                       '/usr/lib', '/bin', '/root', '/run', '/boot', '/var/lib/docker',
+                       '/amane', '/amane/bin', '/amane/secrets-application'):
+            with self.subTest(chemin=chemin), self.assertRaises(ManifesteInvalide):
+                valider(self._avec(volumes=[{'nom': 'x', 'chemin': chemin}]))
+
+    def test_chemins_non_normalises_refuses(self):
+        for chemin in ('/data/../etc', '/data/./x', '/data//x', '/data/'):
+            with self.subTest(chemin=chemin), self.assertRaises(ManifesteInvalide):
+                valider(self._avec(volumes=[{'nom': 'x', 'chemin': chemin}]))
+
+    def test_chemins_applicatifs_acceptes(self):
+        # Préfixe proche d'un chemin réservé sans en être un : accepté.
+        for chemin in ('/data', '/srv/app', '/var/lib/app', '/listmonk/uploads', '/migrations',
+                       '/etcetera', '/opt/amane-data', '/home/app/fichiers'):
+            with self.subTest(chemin=chemin):
+                valider(self._avec(volumes=[{'nom': 'x', 'chemin': chemin}]))
+
+    def test_schemas_de_la_base_limites_a_postgresql(self):
+        for url in ('file:///etc/passwd', 'gopher://127.0.0.1:6379/_INFO', 'http://169.254.169.254/',
+                    'mysql://{utilisateur}@{hote}/{base}', 'ftp://x'):
+            with self.subTest(url=url), self.assertRaises(ManifesteInvalide):
+                valider(self._avec(base_de_donnees={'variables': {'DATABASE_URL': url}}))
+        for url in ('postgres://{utilisateur}:{mot_de_passe}@{hote}:{port}/{base}',
+                    'postgresql://{utilisateur}@{hote}:{port}/{base}?sslmode=disable',
+                    'postgresql+asyncpg://{utilisateur}@{hote}/{base}',
+                    'jdbc:postgresql://{hote}:{port}/{base}',
+                    '{hote}'):
+            with self.subTest(url=url):
+                valider(self._avec(base_de_donnees={'variables': {'DATABASE_URL': url}}))
+
+    def test_manifestes_reels_du_depot_valides(self):
+        racine = Path(__file__).resolve().parent.parent
+        fichiers = [racine / 'ha-lab' / nom / 'manifeste.json'
+                    for nom in ('app-egress', 'app-migrations', 'app-multi', 'listmonk')]
+        presents = [f for f in fichiers if f.exists()]
+        if not presents:
+            self.skipTest('manifestes du laboratoire absents de ce checkout')
+        for fichier in presents:
+            with self.subTest(manifeste=fichier.parent.name):
+                valider(json.loads(fichier.read_text(encoding='utf-8')))

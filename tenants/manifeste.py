@@ -34,9 +34,36 @@ _CHEMIN = re.compile(r'^/[A-Za-z0-9._/-]*$')
 _ESPACES_RESERVES = {'utilisateur', 'mot_de_passe', 'hote', 'port', 'base'}
 _ESPACE_RESERVE = re.compile(r'\{([a-z_]+)\}')
 
+# Emplacements interdits aux volumes de l'application (D-05). Les volumes sont
+# des volumes Docker NOMMÉS, jamais des chemins de l'hôte : un volume sur
+# `/var/run/docker.sock` ne donne donc pas le socket de l'hôte. Ces chemins
+# sont refusés en défense en profondeur : ils masqueraient le système de
+# l'image (`/etc`, `/usr`…), ne peuvent pas être montés (`/proc`, `/sys`), ou
+# recouvriraient les montages d'AMANE (`/amane/bin` : le lanceur ;
+# `/amane/secrets-application` : les identifiants de la base).
+_CHEMINS_RESERVES = (
+    '/amane', '/bin', '/boot', '/dev', '/etc', '/lib', '/lib32', '/lib64', '/libx32',
+    '/proc', '/root', '/run', '/sbin', '/sys', '/usr', '/var/run', '/var/lib/docker',
+)
+# Schéma des URL de connexion fournies par AMANE à l'application : une base
+# PostgreSQL, rien d'autre (pas de `file://`, `gopher://`, `http://`…).
+_SCHEMA_BASE = re.compile(r'^(jdbc:)?postgres(ql)?(\+[a-z0-9_]+)?$')
+
 
 class ManifesteInvalide(ValueError):
     """Le manifeste ne peut pas être hébergé tel quel."""
+
+
+def _chemin_volume(chemin) -> str:
+    """Chemin absolu, normalisé, hors des emplacements réservés."""
+    if not isinstance(chemin, str) or not _CHEMIN.match(chemin) or chemin == '/':
+        raise ManifesteInvalide('volumes : {"nom": minuscules-et-tirets, "chemin": chemin absolu}')
+    if any(segment in ('', '.', '..') for segment in chemin.split('/')[1:]):
+        raise ManifesteInvalide(f'volumes : chemin non normalisé « {chemin} » (pas de //, /./, /../ ni / final)')
+    for reserve in _CHEMINS_RESERVES:
+        if chemin == reserve or chemin.startswith(reserve + '/'):
+            raise ManifesteInvalide(f"volumes : « {chemin} » est réservé (système de l'image ou AMANE)")
+    return chemin
 
 
 def _variables(valeur, chemin: str) -> dict:
@@ -123,6 +150,9 @@ def valider(manifeste) -> dict:
             inconnus = set(_ESPACE_RESERVE.findall(modele)) - _ESPACES_RESERVES
             if inconnus:
                 raise ManifesteInvalide(f'base_de_donnees.variables.{nom} : espace réservé inconnu {sorted(inconnus)}')
+            if '://' in modele and not _SCHEMA_BASE.match(modele.split('://', 1)[0].lower()):
+                raise ManifesteInvalide(
+                    f'base_de_donnees.variables.{nom} : schéma refusé (postgres:// ou postgresql:// attendu)')
             if nom in variables:
                 raise ManifesteInvalide(f'variable {nom} déclarée deux fois')
 
@@ -131,9 +161,9 @@ def valider(manifeste) -> dict:
         raise ManifesteInvalide('volumes doit être une liste')
     noms = set()
     for v in volumes:
-        if (not isinstance(v, dict) or not _VOLUME.match(str(v.get('nom', '')))
-                or not _CHEMIN.match(str(v.get('chemin', ''))) or v.get('chemin') == '/'):
+        if not isinstance(v, dict) or not _VOLUME.match(str(v.get('nom', ''))):
             raise ManifesteInvalide('volumes : {"nom": minuscules-et-tirets, "chemin": chemin absolu}')
+        _chemin_volume(v.get('chemin'))
         if v['nom'] in noms:
             raise ManifesteInvalide(f'volume « {v["nom"]} » déclaré deux fois')
         noms.add(v['nom'])
