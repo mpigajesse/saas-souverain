@@ -103,3 +103,51 @@ class LicenceExpireeTests(TestCase):
                                expires_at=date.today() - timedelta(days=1))
         r = self._annoncer(tenant)
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.content)
+
+
+class SiegesTests(TestCase):
+    """D-03 : le quota de sièges est contrôlé avant la création de la machine.
+    La concurrence elle-même est couverte par `tools/run_d_tests.py D03` sur
+    PostgreSQL (`AMANE_DTESTS_PG=1`)."""
+
+    def setUp(self):
+        self.tenant = Tenant.objects.create(name='PME', email='pme@pme.fr', employee_count=1)
+        License.objects.create(tenant=self.tenant, plan='starter', seats=1, starts_at=date.today())
+
+    def _annoncer(self, installation_id, **champs):
+        corps = {'tenant_token': str(self.tenant.registration_token), 'installation_id': installation_id}
+        corps.update(champs)
+        return self.client.post(URL_REGISTER, corps, content_type='application/json')
+
+    def test_machine_en_trop_refusee_sans_etre_enregistree(self):
+        self.assertEqual(self._annoncer('e0000000-0000-4000-8000-000000000001').status_code, 201)
+        r = self._annoncer('e0000000-0000-4000-8000-000000000002')
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN, r.content)
+        self.assertEqual(r.json()['reason'], 'licence_exceeded')
+        self.assertEqual((r.json()['seats_used'], r.json()['seats_total']), (1, 1))
+        self.assertFalse(Device.objects.filter(installation_id='e0000000-0000-4000-8000-000000000002').exists())
+
+    def test_machine_deja_enregistree_reste_acceptee_quota_plein(self):
+        self._annoncer('e0000000-0000-4000-8000-000000000001')
+        r = self._annoncer('e0000000-0000-4000-8000-000000000001')
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
+
+    def test_temoin_ne_consomme_pas_de_siege(self):
+        self._annoncer('e0000000-0000-4000-8000-000000000001')
+        r = self._annoncer('e0000000-0000-4000-8000-000000000003', node_kind='temoin')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.content)
+
+    def test_machine_refusee_acceptee_quand_un_siege_se_libere(self):
+        self._annoncer('e0000000-0000-4000-8000-000000000001')
+        self.assertEqual(self._annoncer('e0000000-0000-4000-8000-000000000002').status_code, 403)
+        Device.objects.filter(installation_id='e0000000-0000-4000-8000-000000000001').update(is_active=False)
+        r = self._annoncer('e0000000-0000-4000-8000-000000000002')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.content)
+
+    def test_licence_reduite_refuse_les_machines_en_surnombre(self):
+        self._annoncer('e0000000-0000-4000-8000-000000000001')
+        Device.objects.create(tenant=self.tenant, installation_id='e0000000-0000-4000-8000-000000000004',
+                              is_active=True)
+        r = self._annoncer('e0000000-0000-4000-8000-000000000001')
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN, r.content)
+        self.assertEqual((r.json()['seats_used'], r.json()['seats_total']), (2, 1))

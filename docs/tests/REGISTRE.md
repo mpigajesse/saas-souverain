@@ -28,7 +28,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | C — socle cryptographique | C | 6 | 3 | 2 | 1 | 0 | 0 |
 | N — nœud PME | N | 6 | 3 | 3 | 0 | 0 | 0 |
 | R — relais zero-knowledge | R | 3 | 2 | 1 | 0 | 0 | 0 |
-| D — portail éditeur | D | 6 | 3 | 3 | 0 | 0 | 0 |
+| D — portail éditeur | D | 6 | 4 | 2 | 0 | 0 | 0 |
 | HA — haute disponibilité | HA | 6 | 6 | 0 | 0 | 0 | 0 |
 | E — chaos | E | 4 | 2 | 1 | 1 | 0 | 0 |
 | M — acceptation E2E | M | 3 | 3 | 0 | 0 | 0 | 0 |
@@ -56,7 +56,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | R-03 | Liaison cryptographique : blob amane copié en application refusé (AAD tenant/base/date) | R | PASS | docs/tests/artifacts-r01/r03-sortie.txt | 2026-11-25 | R-01 |
 | D-01 | Jeton valide du tenant B + installation_id du tenant A (usurpation) | D | PASS | docs/tests/artifacts-securite/d01-apres.txt | 2026-12-01 | SEC-1.1 |
 | D-02 | Enregistrement sur licence expirée (403 license_expired, is_active=False prioritaire) | D | PASS | docs/tests/artifacts-securite/d02-apres.txt | 2026-12-01 | SEC-1.2 |
-| D-03 | Deux POST register concurrents, licence à 1 siège (1×201, 1×403, actif=1) | D | FAIL | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |
+| D-03 | Deux POST register concurrents, licence à 1 siège (1×201, 1×403, actif=1) | D | PASS | docs/tests/artifacts-securite/d03-apres.txt | 2026-12-01 | SEC-1.3 |
 | D-04 | Confinement du compose généré (réseau internal, app sans port, PG/etcd ailleurs) | D | PASS | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |
 | D-05 | Manifeste dangereux (docker.sock, /etc, /proc, sh -c curl, file://, gopher://) | D | FAIL | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |
 | D-06 | Registre 401/403/500 (infrastructure, pas 409) et SSRF 302 vers 169.254.169.254 | D | FAIL | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |

@@ -64,13 +64,13 @@ Traceback (most recent call last):
     ~~~~~~~~~~~~~^
         r.status_code, (status.HTTP_403_FORBIDDEN, status.HTTP_409_CONFLICT),
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        f"attendu 403/409, obtenu {r.status_code} ; machine A modifiée={modifiee} "
+        f"attendu 403/409, obtenu {r.status_code} ; machine A modifiÃ©e={modifiee} "
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
         f"({avant} -> {apres}) ; corps={r.content!r}",
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     )
     ^
-AssertionError: 200 not found in (403, 409) : attendu 403/409, obtenu 200 ; machine A modifiée=True (('machine-a', '192.168.1.10:9001', UUID('44db2a7b-57f0-4176-b1af-b8f6febdb6d3')) -> ('machine-pirate', '10.0.0.9:9001', UUID('44db2a7b-57f0-4176-b1af-b8f6febdb6d3'))) ; corps=b'{"status":"authorized","device_id":"020f264d-5dbd-4b7b-900e-7b78d27af95b","tenant_name":"PME B","message":"Machine reconnue et autoris\xc3\xa9e.","seats_used":0,"seats_total":5}'
+AssertionError: 200 not found in (403, 409) : attendu 403/409, obtenu 200 ; machine A modifiÃ©e=True (('machine-a', '192.168.1.10:9001', UUID('44db2a7b-57f0-4176-b1af-b8f6febdb6d3')) -> ('machine-pirate', '10.0.0.9:9001', UUID('44db2a7b-57f0-4176-b1af-b8f6febdb6d3'))) ; corps=b'{"status":"authorized","device_id":"020f264d-5dbd-4b7b-900e-7b78d27af95b","tenant_name":"PME B","message":"Machine reconnue et autoris\xc3\xa9e.","seats_used":0,"seats_total":5}'
 
 ======================================================================
 FAIL: test_licence_expiree_refusee (dtests.tests_portail.D02LicenceExpireeTests.test_licence_expiree_refusee)
@@ -81,11 +81,11 @@ Traceback (most recent call last):
     ~~~~~~~~~~~~~~~~^
         r.status_code, status.HTTP_403_FORBIDDEN,
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        f"licence expirée : attendu 403, obtenu {r.status_code} ; corps={r.content!r}",
+        f"licence expirÃ©e : attendu 403, obtenu {r.status_code} ; corps={r.content!r}",
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     )
     ^
-AssertionError: 201 != 403 : licence expirée : attendu 403, obtenu 201 ; corps=b'{"status":"authorized","device_id":"fefca83a-a886-45af-88cc-8d18951f5842","tenant_name":"Expir\xc3\xa9e","message":"Machine enregistr\xc3\xa9e et autoris\xc3\xa9e.","seats_used":1,"seats_total":5}'
+AssertionError: 201 != 403 : licence expirÃ©e : attendu 403, obtenu 201 ; corps=b'{"status":"authorized","device_id":"fefca83a-a886-45af-88cc-8d18951f5842","tenant_name":"Expir\xc3\xa9e","message":"Machine enregistr\xc3\xa9e et autoris\xc3\xa9e.","seats_used":1,"seats_total":5}'
 
 ======================================================================
 FAIL: test_302_vers_lien_local_bloque (dtests.tests_portail.D06RegistreTests.test_302_vers_lien_local_bloque)
@@ -96,18 +96,18 @@ Traceback (most recent call last):
     ~~~~~~~~~~~~~~~~^
         any(u.startswith('http://169.254.169.254') for u in demandees),
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        f"SSRF : redirection vers 169.254.169.254 suivie (URL demandées : {demandees})",
+        f"SSRF : redirection vers 169.254.169.254 suivie (URL demandÃ©es : {demandees})",
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     )
     ^
-AssertionError: True is not false : SSRF : redirection vers 169.254.169.254 suivie (URL demandées : ['http://registry:5000/v2/editeurs/facturation/manifests/sha256:abababababababababababababababababababababababababababababababab', 'http://169.254.169.254/latest/meta-data/'])
+AssertionError: True is not false : SSRF : redirection vers 169.254.169.254 suivie (URL demandÃ©es : ['http://registry:5000/v2/editeurs/facturation/manifests/sha256:abababababababababababababababababababababababababababababababab', 'http://169.254.169.254/latest/meta-data/'])
 
 ======================================================================
 FAIL: test_401_403_500_erreur_infrastructure (dtests.tests_portail.D06RegistreTests.test_401_403_500_erreur_infrastructure)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
   File "C:\Users\Siradiou\saas-souverain\tools\dtests\tests_portail.py", line 357, in test_401_403_500_erreur_infrastructure
-    self.assertEqual(non_conformes, [], f"401/403/500 non traités en infrastructure : {non_conformes}")
+    self.assertEqual(non_conformes, [], f"401/403/500 non traitÃ©s en infrastructure : {non_conformes}")
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: Lists differ: [(401, 'retourne False au lieu de Registre[121 chars]le')] != []
 
@@ -118,7 +118,7 @@ First extra element 0:
 + []
 - [(401, 'retourne False au lieu de RegistreInjoignable'),
 -  (403, 'retourne False au lieu de RegistreInjoignable'),
--  (500, 'retourne False au lieu de RegistreInjoignable')] : 401/403/500 non traités en infrastructure : [(401, 'retourne False au lieu de RegistreInjoignable'), (403, 'retourne False au lieu de RegistreInjoignable'), (500, 'retourne False au lieu de RegistreInjoignable')]
+-  (500, 'retourne False au lieu de RegistreInjoignable')] : 401/403/500 non traitÃ©s en infrastructure : [(401, 'retourne False au lieu de RegistreInjoignable'), (403, 'retourne False au lieu de RegistreInjoignable'), (500, 'retourne False au lieu de RegistreInjoignable')]
 
 ======================================================================
 FAIL: test_vue_valider_401_rend_503_pas_409 (dtests.tests_portail.D06RegistreTests.test_vue_valider_401_rend_503_pas_409)
@@ -140,7 +140,7 @@ FAIL: test_manifestes_dangereux_refuses (dtests.tests_portail.D05ManifesteDanger
 ----------------------------------------------------------------------
 Traceback (most recent call last):
   File "C:\Users\Siradiou\saas-souverain\tools\dtests\tests_portail.py", line 312, in test_manifestes_dangereux_refuses
-    self.assertEqual(acceptes, [], f"manifestes dangereux ACCEPTÉS : {acceptes}")
+    self.assertEqual(acceptes, [], f"manifestes dangereux ACCEPTÃ‰S : {acceptes}")
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: Lists differ: ['volume docker.sock', 'volume /etc', 'vol[67 chars]://'] != []
 
@@ -154,7 +154,7 @@ First extra element 0:
 -  'volume /proc',
 -  'commande sh -c curl',
 -  'schema file://',
--  'schema gopher://'] : manifestes dangereux ACCEPTÉS : ['volume docker.sock', 'volume /etc', 'volume /proc', 'commande sh -c curl', 'schema file://', 'schema gopher://']
+-  'schema gopher://'] : manifestes dangereux ACCEPTÃ‰S : ['volume docker.sock', 'volume /etc', 'volume /proc', 'commande sh -c curl', 'schema file://', 'schema gopher://']
 
 ----------------------------------------------------------------------
 Ran 11 tests in 0.702s
@@ -164,4 +164,4 @@ Destroying test database for alias 'default' ('C:\Users\Siradiou\AppData\Local\T
  OK
 System check identified no issues (0 silenced).
 
-=== 6 échec(s)/erreur(s) ===
+=== 6 Ã©chec(s)/erreur(s) ===

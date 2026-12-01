@@ -38,9 +38,9 @@ avant/après, commit.
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🔴 Ouvert |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🔴 Ouvert |
-| D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (commit en attente) |
+| D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
 | N-01 | Disponibilité | Deux leaders simultanés non détectés par la garde de quorum | Élevée | 3 | 🔴 Ouvert |
-| D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🔴 Ouvert |
+| D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🟢 Corrigé (commit en attente) |
 | C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🔴 Ouvert |
 | C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🔴 Ouvert |
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🔴 Ouvert |
@@ -225,6 +225,10 @@ actuellement rouge, sans qu'aucune alerte ne le signale.
   module de réglages SQLite. Le conteneur backend n'a pas le code monté : tester
   avec le venv local. Vérifier au premier passage que le chemin SQLite de
   `settings_test.py` (`/tmp/opencode/…`) existe sous Windows.
+- Concurrence (D-03) : PostgreSQL 17 jetable, `AMANE_DTESTS_PG=1 python
+  tools/run_d_tests.py D03` (voir `tools/dtests/settings_test_pg.py`) ; la
+  suite complète se lance aussi avec
+  `DJANGO_SETTINGS_MODULE=dtests.settings_test_pg`.
 - Rust : pas de toolchain locale ; `docker run rust:1.88-bookworm` avec volumes
   de cache Cargo, depuis `spike/`.
 - Pile : `ha-lab/chaos.sh` et le banc de VM pour les tests réseau.
@@ -599,7 +603,7 @@ Une entrée par correctif, ajoutée au moment où il est prouvé.
 
 ### 2026-12-01 — D-02 — Licence expirée
 
-- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Statut** : 🟢 Corrigé
 - **Fichiers** : `devices/api_register.py`, `devices/tests.py`
 - **Correctif** : l'annonce cherche d'abord une licence active (`is_active`) ;
   aucune → 403 `no_license` (inchangé, prioritaire). Parmi les actives, seule
@@ -630,8 +634,65 @@ Une entrée par correctif, ajoutée au moment où il est prouvé.
   - L'expiration n'est encore affichée nulle part : `Tenant.licence_status`
     (tableau de bord, vue des clusters) ne regarde que les sièges. À traiter
     avec D-02c.
-- **Commit** : en attente.
+- **Commit** : `fa273f1` — `fix(securite): D-02 — refuser l'annonce sur une licence expirée` (poussé sur `main3`).
 - **Registre** : `docs/tests/REGISTRE.md`, ligne D-02 → PASS.
+
+### 2026-12-01 — D-03 — Sièges concurrents
+
+- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Fichiers** : `devices/api_register.py`, `devices/tests.py`,
+  `tools/dtests/settings_test.py`, `tools/dtests/settings_test_pg.py` (nouveau),
+  `tools/run_d_tests.py`
+- **Correctif** :
+  - la vue d'annonce s'exécute dans une transaction (`transaction.atomic`) et
+    verrouille la ligne du tenant (`select_for_update`) : les annonces d'un
+    même tenant sont sérialisées, celles de tenants différents restent
+    parallèles ;
+  - pour une **nouvelle** machine (hors témoin), les sièges sont comptés
+    **avant** sa création : quota atteint → 403 `licence_exceeded`, **aucune
+    ligne créée**. Avant, la machine était créée puis désactivée ;
+  - machine déjà connue : le contrôle après mise à jour reste (cas d'une
+    licence réduite), sans la désactiver ;
+  - `seats_used` du refus donne désormais le nombre réel de sièges occupés
+    (le message affichait `seats/seats`).
+- **Preuve avant** : sous SQLite (Windows), la course **ne se reproduisait
+  pas** (5/5 exécutions vertes, SQLite sérialise les écritures). Sous
+  **PostgreSQL 17** (base de production) : 3 exécutions, **3 échecs** — 3, 1
+  et 1 itérations sur 15 en `[403, 403]` avec **0 siège actif** : une licence
+  à 1 siège rejetait la seule machine légitime
+  (`docs/tests/artifacts-securite/d03-avant-postgresql.txt`).
+- **Preuve après** : D-03 **5/5 vert sous PostgreSQL et 5/5 sous SQLite**
+  (`docs/tests/artifacts-securite/d03-apres.txt`).
+- **Tests ajoutés** : `devices/tests.py` (`SiegesTests`, 5 tests) — machine en
+  trop refusée sans être enregistrée (`seats_used` = 1/1) ; machine connue
+  acceptée quota plein ; témoin hors quota ; machine refusée acceptée dès qu'un
+  siège se libère ; licence réduite → machines en surnombre refusées (2/1).
+- **Non-régression** : `manage.py test` → **148 tests OK sous SQLite et sous
+  PostgreSQL** ; suite D → 4 échecs restants, tous connus (D-05, D-06 ×3), sur
+  les deux bases.
+- **Harnais** :
+  - nouveau réglage `tools/dtests/settings_test_pg.py` (PostgreSQL jetable
+    `127.0.0.1:55432`), activé par `AMANE_DTESTS_PG=1` ;
+  - la base SQLite de test passe en `transaction_mode: IMMEDIATE` : avec la
+    transaction, deux annonces simultanées se bloquaient mutuellement et SQLite
+    en rejetait aussitôt une (« database is locked ») au lieu d'attendre. Ne
+    concerne pas PostgreSQL.
+  - les preuves déjà versionnées (`d01-apres.txt`, `d02-apres.txt`,
+    `lot1-d-avant.txt`) sont réencodées en UTF-8 (elles étaient en cp1252,
+    sortie console Windows).
+- **Effets de bord / limites** :
+  - une machine refusée faute de siège n'apparaît plus dans le parc (elle
+    n'est plus enregistrée) ; elle sera acceptée automatiquement à sa
+    prochaine annonce si un siège s'est libéré. Avant, elle restait
+    enregistrée **désactivée**, donc refusée en `device_disabled` **même après
+    libération d'un siège** — défaut corrigé au passage ;
+  - les machines refusées **avant** ce correctif restent en base, désactivées :
+    l'administrateur doit les supprimer ou les réactiver ;
+  - si le portail tournait un jour sur SQLite avec plusieurs workers, il
+    faudrait aussi `transaction_mode: IMMEDIATE` dans `config/settings.py`
+    (la production est sur PostgreSQL).
+- **Commit** : en attente.
+- **Registre** : `docs/tests/REGISTRE.md`, ligne D-03 → PASS.
 
 ---
 

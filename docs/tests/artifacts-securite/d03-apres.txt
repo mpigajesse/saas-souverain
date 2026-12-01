@@ -1,0 +1,11 @@
+# D-03 après correctif — 5 exécutions PostgreSQL 17 + 5 exécutions SQLite (IMMEDIATE)
+PostgreSQL 1 : Ran 1 test in 1.629s — OK
+PostgreSQL 2 : Ran 1 test in 0.994s — OK
+PostgreSQL 3 : Ran 1 test in 0.941s — OK
+PostgreSQL 4 : Ran 1 test in 0.982s — OK
+PostgreSQL 5 : Ran 1 test in 0.972s — OK
+SQLite 1 : Ran 1 test in 0.425s — OK
+SQLite 2 : Ran 1 test in 0.470s — OK
+SQLite 3 : Ran 1 test in 1.106s — OK
+SQLite 4 : Ran 1 test in 0.424s — OK
+SQLite 5 : Ran 1 test in 0.510s — OK

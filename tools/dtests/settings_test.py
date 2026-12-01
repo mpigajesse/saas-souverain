@@ -21,7 +21,12 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': os.path.join(DOSSIER_TESTS, 'amane-d.sqlite3'),
-        'OPTIONS': {'timeout': 30},
+        # IMMEDIATE : chaque transaction prend le verrou d'écriture dès son
+        # début. En mode différé, deux transactions qui lisent puis écrivent
+        # se bloquent mutuellement et SQLite en rejette une aussitôt
+        # (« database is locked »), sans attendre `timeout`. PostgreSQL, la
+        # base réelle, n'est pas concerné.
+        'OPTIONS': {'timeout': 30, 'transaction_mode': 'IMMEDIATE'},
         'TEST': {'NAME': os.path.join(DOSSIER_TESTS, 'test-amane-d.sqlite3')},
     }
 }

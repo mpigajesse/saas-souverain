@@ -20,7 +20,11 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 sys.path.insert(0, str(RACINE / 'tools'))
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'dtests.settings_test')
+# SQLite par défaut ; PostgreSQL jetable avec AMANE_DTESTS_PG=1 (courses de D-03).
+os.environ.setdefault(
+    'DJANGO_SETTINGS_MODULE',
+    'dtests.settings_test_pg' if os.environ.get('AMANE_DTESTS_PG') == '1' else 'dtests.settings_test',
+)
 
 import django  # noqa: E402
 

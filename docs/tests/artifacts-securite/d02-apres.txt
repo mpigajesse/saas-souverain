@@ -54,4 +54,4 @@ Destroying test database for alias 'default' ('C:\Users\Siradiou\AppData\Local\T
  OK
 System check identified no issues (0 silenced).
 
-=== 0 échec(s)/erreur(s) ===
+=== 0 Ã©chec(s)/erreur(s) ===

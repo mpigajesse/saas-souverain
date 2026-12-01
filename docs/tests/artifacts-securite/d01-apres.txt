@@ -43,7 +43,7 @@ Running migrations:
   Applying licenses.0002_license_application... OK
   Applying sessions.0001_initial... OK
   Applying tenants.0002_tenant_registration_token... OK
-  Applying tenants.0003_tenant_user...test_jeton_b_sur_installation_de_a_refuse (dtests.tests_portail.D01UsurpationTests.test_jeton_b_sur_installation_de_a_refuse) ... Enregistrement refusé : installation aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa rattachée à un autre tenant (jeton du tenant a108353f-63fe-46b3-9ec1-2d600aae9973, IP 127.0.0.1)
+  Applying tenants.0003_tenant_user...test_jeton_b_sur_installation_de_a_refuse (dtests.tests_portail.D01UsurpationTests.test_jeton_b_sur_installation_de_a_refuse) ... Enregistrement refusÃ© : installation aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa rattachÃ©e Ã  un autre tenant (jeton du tenant a108353f-63fe-46b3-9ec1-2d600aae9973, IP 127.0.0.1)
 ok
 
 ----------------------------------------------------------------------
@@ -54,4 +54,4 @@ Destroying test database for alias 'default' ('C:\Users\Siradiou\AppData\Local\T
  OK
 System check identified no issues (0 silenced).
 
-=== 0 échec(s)/erreur(s) ===
+=== 0 Ã©chec(s)/erreur(s) ===

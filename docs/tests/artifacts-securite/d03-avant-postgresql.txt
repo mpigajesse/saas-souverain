@@ -1,0 +1,18 @@
+# D-03 avant correctif — PostgreSQL 17 jetable (AMANE_DTESTS_PG=1 python tools/run_d_tests.py D03), 3 exécutions
+
+## Exécution 1
+- [{'actifs': 0, 'codes': {1: 403, 2: 403}, 'erreurs': {}, 'iteration': 2},
+-  {'actifs': 0, 'codes': {1: 403, 2: 403}, 'erreurs': {}, 'iteration': 4},
+-  {'actifs': 0, 'codes': {1: 403, 2: 403}, 'erreurs': {}, 'iteration': 6}] : 3/15 exécution(s) dévient de l'invariant 1×201 + 1×403 / actif=1 : [{'iteration': 2, 'codes': {2: 403, 1: 403}, 'erreurs': {}, 'actifs': 0}, {'iteration': 4, 'codes': {1: 403, 2: 403}, 'erreurs': {}, 'actifs': 0}, {'iteration': 6, 'codes': {2: 403, 1: 403}, 'erreurs': {}, 'actifs': 0}]
+Ran 1 test in 0.865s
+FAILED (failures=1)
+
+## Exécution 2
+- [{'actifs': 0, 'codes': {1: 403, 2: 403}, 'erreurs': {}, 'iteration': 12}]
+Ran 1 test in 0.823s
+FAILED (failures=1)
+
+## Exécution 3
+- [{'actifs': 0, 'codes': {1: 403, 2: 403}, 'erreurs': {}, 'iteration': 4}]
+Ran 1 test in 0.833s
+FAILED (failures=1)

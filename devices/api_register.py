@@ -3,6 +3,7 @@ import logging
 import uuid
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
@@ -14,6 +15,19 @@ from tenants.models import Tenant
 from .models import Device
 
 logger = logging.getLogger(__name__)
+
+
+def _refus_sieges(occupes: int, total: int) -> Response:
+    return Response(
+        {
+            'status': 'refused',
+            'reason': 'licence_exceeded',
+            'message': f'Nombre maximum de postes atteint ({occupes}/{total}).',
+            'seats_used': occupes,
+            'seats_total': total,
+        },
+        status=status.HTTP_403_FORBIDDEN,
+    )
 
 
 def _ip_client(request) -> str:
@@ -101,6 +115,7 @@ def _resoudre_adresse(annoncee: str, ip_client: str, port_defaut: str) -> str:
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@transaction.atomic
 def device_register(request):
     """
     Appelé par le binaire PME au premier lancement et à chaque démarrage.
@@ -136,9 +151,12 @@ def device_register(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Vérifier le tenant
+    # Vérifier le tenant. La ligne du tenant est verrouillée jusqu'à la fin de
+    # la transaction : les annonces d'un même tenant sont sérialisées, sinon
+    # deux machines concurrentes faussent le comptage des sièges (D-03). Les
+    # tenants différents restent traités en parallèle.
     try:
-        tenant = Tenant.objects.get(registration_token=tenant_token, is_active=True)
+        tenant = Tenant.objects.select_for_update().get(registration_token=tenant_token, is_active=True)
     except Tenant.DoesNotExist:
         return Response(
             {'status': 'refused', 'reason': 'invalid_token', 'message': 'Token invalide ou tenant inactif.'},
@@ -200,6 +218,14 @@ def device_register(request):
             {'status': 'error', 'message': 'etat_quorum invalide.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
+    # Nouvelle machine (hors témoin, ADR-005) : contrôler les sièges AVANT de la
+    # créer. Une machine refusée n'est pas enregistrée et pourra réessayer
+    # quand un siège se libère.
+    if node_kind != 'temoin' and not Device.objects.filter(installation_id=installation_id).exists():
+        occupes = tenant.devices.filter(is_active=True).exclude(node_kind='temoin').count()
+        if occupes >= active_license.seats:
+            return _refus_sieges(occupes, active_license.seats)
+
     device, created = Device.objects.get_or_create(
         installation_id=installation_id,
         defaults={
@@ -281,24 +307,11 @@ def device_register(request):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-    # Vérifier les sièges disponibles (après get_or_create pour inclure la machine actuelle).
-    # Un témoin etcd ne consomme pas de poste (ADR-005).
+    # Machine déjà connue : la licence a pu être réduite depuis son
+    # enregistrement. Un témoin etcd ne consomme pas de poste (ADR-005).
     active_device_count = tenant.devices.filter(is_active=True).exclude(node_kind='temoin').count()
     if node_kind != 'temoin' and active_device_count > active_license.seats:
-        # Nouvelle machine qui dépasse le quota → désactiver et refuser
-        if created:
-            device.is_active = False
-            device.save()
-        return Response(
-            {
-                'status': 'refused',
-                'reason': 'licence_exceeded',
-                'message': f'Nombre maximum de postes atteint ({active_license.seats}/{active_license.seats}).',
-                'seats_used': active_device_count - 1,
-                'seats_total': active_license.seats,
-            },
-            status=status.HTTP_403_FORBIDDEN,
-        )
+        return _refus_sieges(active_device_count, active_license.seats)
 
     return Response(
         {
