@@ -1,0 +1,602 @@
+# Bugs et correctifs de sécurité — AMANE V3
+
+Document de suivi des failles de sécurité relevées sur la branche `main3` et de
+leur correction. Il est tenu à jour **après chaque correctif** : bilan, preuve
+avant/après, commit.
+
+- **Ouvert le** : 2026-12-01
+- **Base** : `main3` @ `2127715` (fusion de la campagne de tests du 2026-11-25)
+- **Sources** : `docs/tests/REGISTRE.md`, `docs/tests/{C-CRYPTO,N-NOEUD,R-RELAIS,D-PORTAIL,SECURITE,SOUVERAINETE,L-02-12}.md`,
+  plus une relecture du code (points marqués « hors campagne »).
+
+### Légende
+
+| Statut | Sens |
+|---|---|
+| 🔴 Ouvert | Faille présente dans le code actuel |
+| 🟡 En cours | Correctif en cours d'écriture |
+| 🟢 Corrigé | Correctif écrit **et** prouvé par un test (avant : échec, après : succès) |
+| ⚪ À arbitrer | Pas un défaut de code : une décision de produit ou d'architecture est nécessaire |
+
+| Gravité | Sens |
+|---|---|
+| **Critique** | Exploitable depuis le réseau sans prérequis difficile, impact sur les données ou le contrôle |
+| **Élevée** | Exploitable avec un prérequis (jeton valide, identifiant connu, accès local) ou impact fort sur l'intégrité |
+| **Moyenne** | Défense en profondeur, durcissement, ou impact limité |
+| **Faible** | Écart de conformité sans impact de sécurité |
+
+---
+
+## 1. Tableau de bord
+
+| ID | Domaine | Problème (résumé) | Gravité | Lot | Statut |
+|---|---|---|---|---|---|
+| F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans mot de passe maître, avec le mot de passe superutilisateur | Critique | 2 | 🔴 Ouvert |
+| F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🔴 Ouvert |
+| D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (commit en attente) |
+| S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🔴 Ouvert |
+| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
+| C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🔴 Ouvert |
+| S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🔴 Ouvert |
+| D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🔴 Ouvert |
+| N-01 | Disponibilité | Deux leaders simultanés non détectés par la garde de quorum | Élevée | 3 | 🔴 Ouvert |
+| D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🔴 Ouvert |
+| C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🔴 Ouvert |
+| C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🔴 Ouvert |
+| F3 | Secrets | `RELAY_AUTH_TOKEN`, `REGISTRATION_TOKEN` en clair dans l'environnement de `ss-node` | Moyenne | 2 | 🔴 Ouvert |
+| F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🔴 Ouvert |
+| D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🔴 Ouvert |
+| D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🔴 Ouvert |
+| S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🔴 Ouvert |
+| F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ À arbitrer |
+| R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | ⚪ À arbitrer |
+| A-09 | Propriété intellectuelle | Le code de l'éditeur tiers est extractible par la PME | — | — | ⚪ À arbitrer |
+| L-12 | Chiffrement au repos | Chiffrement de disque jamais testé (banc sans LUKS) | — | 5 | ⚪ À tester |
+| N-03 | Authentification | Brute force des codes d'enrôlement | Élevée | — | 🟢 Corrigé (`00066a6`), à re-tester |
+| F5 | Authentification | Compte `admin/admin` par défaut | Élevée | — | 🟢 Corrigé (mot de passe aléatoire, `spike/node/src/auth/mod.rs:161`) |
+
+### Requalifications après relecture du code
+
+La campagne classait D-05 et D-06 en failles majeures. La lecture du code les
+ramène à **Moyenne** :
+
+- **D-05** — les volumes du manifeste sont rendus en **volumes nommés**
+  (`app-<nom>:<chemin>`, `templates/tenants/docker-compose.yml.tmpl:244`), jamais
+  en montages de l'hôte. Un manifeste qui déclare `/var/run/docker.sock` monte un
+  volume **vide** à cet endroit dans le conteneur : il n'obtient **pas** le
+  socket Docker de l'hôte. De même, `sh -c curl …` ne sort pas (réseau
+  `internal`), et `file://` dans `DATABASE_URL` n'est lu que par l'application
+  elle-même. Le validateur reste à durcir (défense en profondeur : si le gabarit
+  passait un jour aux montages de l'hôte, la faille deviendrait critique).
+- **D-06** — l'URL interrogée vient des réglages (`REGISTRY_INTERNAL_URL`), pas
+  de l'utilisateur. La redirection vers `169.254.169.254` suppose un registre
+  déjà compromis. Le mauvais classement 401/500 → 409 est un défaut de
+  robustesse.
+
+À l'inverse, **F2** est aggravé : les installeurs ouvrent le pare-feu sur
+2379, 2380, 5432, 8008 et 5050 **pour toute source**
+(`install-linux.sh.tmpl:170`, `install-windows.bat.tmpl:243-246`). etcd n'ayant
+pas d'authentification, tout poste du LAN peut écrire dans le DCS et forcer une
+bascule.
+
+---
+
+## 2. Description des problèmes
+
+### 2.1 Contrôle d'accès
+
+**D-01 — Usurpation d'installation.** `devices/api_register.py:189` fait
+`Device.objects.get_or_create(installation_id=…)`. `installation_id` est unique
+globalement : la machine du tenant A est retrouvée et mise à jour (nom d'hôte,
+`node_addr`, rôle) sans vérifier que `device.tenant` est le tenant du jeton.
+Prérequis de l'attaquant : un jeton valide (n'importe quel client) et
+l'`installation_id` de la victime. Effet : détournement de l'adresse annoncée
+du nœud, rétrogradation forcée d'un primaire (l. 231-237).
+
+**D-02 — Licence expirée.** `api_register.py:145` choisit
+`licenses.filter(is_active=True)` sans comparer `expires_at` (`DateField`,
+nullable) à la date du jour.
+
+**D-03 — Sièges concurrents.** `get_or_create`, puis `count`, puis
+désactivation, sans transaction ni verrou. Sous SQLite : deux refus, zéro
+siège ; sous PostgreSQL (READ COMMITTED) : probablement deux acceptations.
+
+### 2.2 Authentification et secrets
+
+**S1 — Pas de limite de tentatives (hors campagne).** Aucune classe de
+throttling DRF, aucun `django-axes`. Concerne `api/auth.py` (`login_view`,
+`register_view`) et les routes `AllowAny` à jeton : `devices/api_register.py`,
+`devices/api_cluster_status.py`, `tenants/api_pme.py`, `dashboard/api_images.py`.
+
+**S2 — Jeton d'enregistrement (hors campagne).** Le jeton circule en paramètre
+d'URL (`?token=`), donc dans les journaux d'accès, les proxys et l'historique
+du shell. Il ouvre : la topologie du cluster (`cluster-status`), l'image du
+nœud, le compose (qui contient `RELAY_AUTH_TOKEN` en clair). Il n'existe aucun
+moyen de le changer : une fuite est définitive.
+
+**F3 — Jetons en environnement.** `docker-compose.yml.tmpl:195,200` : visibles
+par `docker inspect`, et `RELAY_AUTH_TOKEN` écrit en dur dans le fichier.
+
+**F6 — AK en clair.** `secret_key_hex` dans `node-data/config.toml`. Seul le
+chiffrement de disque la protège à froid.
+
+### 2.3 Exposition réseau et transport
+
+**F1 — pgadmin.** `docker-compose.yml.tmpl:248-263` : `ports: ["5050:80"]`,
+`PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"`, lecture de
+`PGPASSWORD_SUPERUSER`.
+
+**F2 — Services de cluster.** `docker-compose.yml.tmpl:76` (etcd),
+`:123` (PostgreSQL, Patroni), `:141` (`ALLOW_NOSSL`) ; pare-feu ouvert à toute
+source par les deux installeurs.
+
+**S3 — Pas de TLS (hors campagne).** `spike/node` et `spike/relay` n'embarquent
+aucune pile TLS ; `SESSION_COOKIE_SECURE` et `CSRF_COOKIE_SECURE` sont à
+`False` par défaut (`config/settings.py:196-197`).
+
+**S4 — Registre HTTP (hors campagne).** `install-linux.sh.tmpl:101-111`
+déclare le registre en `insecure-registries`. Atténuation existante : les
+images sont épinglées par digest.
+
+### 2.4 Confinement de l'application hébergée
+
+**D-05 — Manifeste.** `tenants/manifeste.py:33` : `_CHEMIN` accepte tout
+chemin absolu sauf `/` ; les valeurs de `base_de_donnees.variables` ne sont pas
+contrôlées (schéma d'URL libre).
+
+**F4 — Root.** `ss-node`, `amane-application`, `amane-etcd`,
+`amane-postgresql` tournent en uid 0 ; pas de `cap_drop`, pas de
+`no-new-privileges`.
+
+### 2.5 Portail côté serveur
+
+**D-06 — Registre.** `applications/registre.py:44-53` : `urlopen` suit les
+redirections ; tout `HTTPError` non-404 rend `False` (→ 409 « image absente »)
+au lieu de `RegistreInjoignable` (→ 503).
+
+### 2.6 Cryptographie et intégrité
+
+**C-02 — Petit ordre X25519.** `spike/crates/ss-crypto/src/device_key.rs:47,120` :
+`diffie_hellman` sans contrôle `was_contributory()`.
+
+**C-05 — Journal.** `spike/crates/ss-journal/src/journal.rs` :
+`count_frames` (l. 163) s'arrête sans erreur sur une trame qui dépasse le
+fichier ; `read_range` (l. 113) alloue `vec![0u8; len]` sans borne, puis
+s'arrête sans erreur sur `UnexpectedEof` (l. 116).
+
+**C-06 — Époque.** `JournalError` (`error.rs`) n'a pas de variante
+`EpochRegression` ; `append` n'impose aucun ordre sur `epoch`.
+
+### 2.7 Disponibilité
+
+**N-01 — Split-brain.** `spike/crates/ss-consensus/src/quorum.rs:67,111` :
+`evaluer_quorum` vérifie qu'**au moins** un leader existe, jamais qu'il est
+**unique**. Le fencing par timeline (N-02, tenu) limite l'impact.
+
+---
+
+## 3. Procédure de correction
+
+### 3.0 Règles communes à chaque correctif
+
+1. **Prouver l'échec avant** : lancer le test de la campagne (ou en écrire un)
+   et conserver la sortie qui échoue.
+2. **Corriger au plus petit périmètre**, sans réimplémenter de primitive
+   cryptographique (règle 1 de `CLAUDE.md`) ni toucher au proto sans nécessité
+   (règle 3).
+3. **Prouver le succès après** : même test, plus la suite existante du
+   composant (non-régression).
+4. **Mettre à jour** : la section 4 de ce document (bilan), la ligne du test
+   dans `docs/tests/REGISTRE.md` (résultat, preuve, date), et le tableau de
+   bord ci-dessus.
+5. **Commit** en français, préfixe `fix(securite)` ou `fix(<composant>)`, un
+   commit par test corrigé. Le push se fait sur demande.
+
+**Environnement de test.**
+
+- Django : `python tools/run_d_tests.py [D01 …]` (SQLite jetable via
+  `tools/dtests/settings_test.py`) et `python manage.py test <app>` avec un
+  module de réglages SQLite. Le conteneur backend n'a pas le code monté : tester
+  avec le venv local. Vérifier au premier passage que le chemin SQLite de
+  `settings_test.py` (`/tmp/opencode/…`) existe sous Windows.
+- Rust : pas de toolchain locale ; `docker run rust:1.88-bookworm` avec volumes
+  de cache Cargo, depuis `spike/`.
+- Pile : `ha-lab/chaos.sh` et le banc de VM pour les tests réseau.
+
+---
+
+### Lot 1 — Portail Django
+
+Ordre : D-01 → D-02 → D-03 → S1 → D-06 → D-05.
+
+#### 1.1 D-01 — Usurpation d'installation
+
+1. **Avant** : `python tools/run_d_tests.py D01` → échec attendu (200, machine
+   A modifiée).
+2. Dans `devices/api_register.py`, juste après `get_or_create` :
+   si `not created and device.tenant_id != tenant.id`, renvoyer **403**
+   `{'status': 'refused', 'reason': 'installation_refusee'}` **sans** rien
+   modifier, et journaliser un avertissement (tenant du jeton,
+   `installation_id`, IP source). Le message ne doit pas révéler que
+   l'installation appartient à un autre tenant.
+3. Vérifier que la rétrogradation des primaires (l. 231-237) est bien filtrée
+   par `tenant=tenant` (c'est le cas) et n'est atteinte qu'après le contrôle.
+4. Ajouter un test unitaire dans `devices/tests.py` (refus + machine A
+   inchangée + cas nominal : même tenant, mise à jour acceptée).
+5. **Après** : `run_d_tests.py D01` vert ; `python manage.py test devices`.
+
+**Critère d'acceptation** : 403, aucune colonne de la machine A modifiée,
+heartbeat légitime inchangé.
+
+#### 1.2 D-02 — Licence expirée
+
+1. **Avant** : `run_d_tests.py D02` → 201 au lieu de 403.
+2. Dans `api_register.py:145`, filtrer
+   `Q(expires_at__isnull=True) | Q(expires_at__gte=timezone.localdate())`.
+   Si une licence active existe mais toutes sont expirées : 403
+   `reason: 'license_expired'` ; si aucune n'est active : 403 `no_license`
+   (inchangé, prioritaire).
+3. Décider du sort des **machines déjà enregistrées** à l'expiration : refus
+   au prochain heartbeat (comportement obtenu par ce correctif). À confirmer :
+   un délai de grâce est-il voulu ? (voir points à arbitrer).
+4. Chercher les autres lectures de « licence active » (`grep -rn
+   "is_active=True" licenses tenants devices`) et factoriser un
+   `License.objects.valides()` si plusieurs endroits sont concernés.
+5. **Après** : `run_d_tests.py D02` vert ; `manage.py test devices licenses`.
+
+#### 1.3 D-03 — Sièges concurrents
+
+1. **Avant** : `run_d_tests.py D03` → itérations déviantes.
+2. Envelopper le traitement (de la lecture de la licence au contrôle des
+   sièges) dans `transaction.atomic()` et verrouiller la ligne du tenant :
+   `Tenant.objects.select_for_update().get(pk=tenant.pk)` avant
+   `get_or_create`. Les enregistrements d'un même tenant sont ainsi
+   sérialisés ; ceux de tenants différents restent parallèles.
+3. Compter les sièges **avant** de créer la machine : si le quota est atteint,
+   refuser sans créer de ligne (supprime le `is_active=False` a posteriori).
+4. **Après** : `run_d_tests.py D03` vert sous SQLite, puis **rejouer sur
+   PostgreSQL** (stack compose : `DJANGO_SETTINGS_MODULE=config.settings`,
+   le test en `TransactionTestCase`) — SQLite ignore `select_for_update`.
+
+**Critère** : sur 15 itérations, exactement 1×201 + 1×403 et 1 siège actif,
+sous SQLite et sous PostgreSQL.
+
+#### 1.4 S1 — Limite de tentatives
+
+1. **Avant** : écrire un test : 20 `POST /api/auth/login/` invalides → aucun
+   429.
+2. Dans `config/settings.py` (`REST_FRAMEWORK`) : ajouter
+   `ScopedRateThrottle` et des taux par portée, par exemple `login: 10/min`,
+   `inscription: 5/h`, `jeton_pme: 60/min`. Poser `throttle_scope` sur
+   `login_view`, `register_view` et les quatre vues `AllowAny` à jeton.
+3. Le throttling DRF s'appuie sur le cache : le cache local par défaut est
+   propre à chaque processus. Si le backend tourne avec plusieurs workers,
+   configurer un cache partagé (base de données ou Redis) — à vérifier dans le
+   `Dockerfile` du backend.
+4. Vérifier que l'IP vue est la bonne derrière un proxy (`NUM_PROXIES`), sinon
+   tous les clients partagent le même compteur.
+5. **Après** : le test reçoit 429 au-delà du seuil ; un heartbeat normal (une
+   annonce toutes les N secondes par machine) reste sous le seuil.
+
+#### 1.5 D-06 — Registre
+
+1. **Avant** : `run_d_tests.py D06` → 3 échecs.
+2. Dans `applications/registre.py` :
+   - construire un `opener` avec un `HTTPRedirectHandler` qui **refuse** toute
+     redirection (lève une erreur) ; le HEAD d'un manifeste par digest n'a pas
+     de raison légitime d'être redirigé vers une autre machine. Si un registre
+     réel en a besoin (stockage S3), n'autoriser que le même hôte ;
+   - 404 → `False` ; 2xx → `True` ; **401, 403, 5xx et redirection refusée →
+     `RegistreInjoignable`** (renommer éventuellement en `RegistreIndisponible`
+     avec le code dans le message).
+3. La vue `applications/views.py:44` rend déjà 503 sur `RegistreInjoignable` :
+   rien à changer.
+4. **Après** : `run_d_tests.py D06` vert ; `manage.py test applications`.
+
+#### 1.6 D-05 — Manifeste
+
+1. **Avant** : `run_d_tests.py D05` → 6 manifestes acceptés.
+2. Dans `tenants/manifeste.py` :
+   - **volumes** : refuser les chemins système par préfixe : `/bin`, `/boot`,
+     `/dev`, `/etc`, `/lib`, `/lib64`, `/proc`, `/root`, `/run`, `/sbin`,
+     `/sys`, `/usr`, `/var/run`, `/var/lib/docker`, ainsi que tout segment
+     `..` ;
+   - **`base_de_donnees.variables`** : si la valeur contient `://`, le schéma
+     doit être `postgres` ou `postgresql` ;
+   - **commande / hooks** : voir point à arbitrer D-05c ; en l'absence de
+     décision, ne rien filtrer (l'image appartient de toute façon à l'éditeur
+     tiers, et le réseau est `internal`).
+3. Ajouter un test de **non-régression du gabarit** : le compose généré ne
+   contient aucun montage dont la source commence par `/` ou `.` pour le
+   service `amane-application` (verrouille la protection qui rend D-05
+   non critique).
+4. Vérifier que les manifestes existants du banc (`ha-lab/`, micro-SaaS
+   listmonk, app-egress, app-multi, app-migrations) passent toujours.
+5. **Après** : `run_d_tests.py D05` vert (ou partiellement, selon D-05c),
+   `manage.py test tenants applications`.
+
+---
+
+### Lot 2 — Pile PME générée
+
+Les correctifs portent sur `templates/tenants/` et les installeurs. Chaque
+correctif se vérifie en générant un compose
+(`GET /api/tenants/me/download/compose/`), puis sur le banc.
+
+#### 2.1 F1 — pgadmin
+
+1. **Avant** : compose généré → `5050:80`, `MASTER_PASSWORD_REQUIRED: "False"`.
+2. **Recommandé** : retirer pgadmin de la pile par défaut et le placer derrière
+   un profil Compose `outils` (`profiles: ["outils"]`), lancé seulement à la
+   demande ; dans ce profil, publier sur `127.0.0.1:5050` uniquement et mettre
+   `PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "True"`.
+3. Retirer 5050 des règles de pare-feu des deux installeurs et l'affichage du
+   mot de passe pgadmin en fin d'installation (`install-linux.sh.tmpl:220-223`,
+   équivalent Windows).
+4. Mettre à jour `ACCES-INTERFACES.md` (accès via tunnel SSH ou console locale).
+5. **Après** : sur le banc, `ss -tlnp | grep 5050` vide (ou lié à 127.0.0.1
+   avec le profil) ; depuis un autre poste, `curl http://<serveur>:5050` →
+   refusé.
+
+#### 2.2 F2 — Services de cluster
+
+1. **Avant** : `ss -tlnp` → 2379, 2380, 5432, 8008 sur `0.0.0.0`.
+2. **Liaison** : publier sur l'IP du nœud :
+   `"${NODE_IP}:2379:2379"`, etc. (serveur et témoin). Vérifier que `NODE_IP`
+   est toujours défini dans le `.env` produit par les installeurs.
+3. **Pare-feu** : dans les installeurs, restreindre la source aux machines du
+   cluster (IP renvoyées par `cluster-status`) ou, à défaut, au sous-réseau
+   local ; prévoir la mise à jour de la règle à l'ajout d'une machine
+   (l'installeur de la nouvelle machine ne peut pas modifier les autres : à
+   défaut, sous-réseau local).
+4. **Authentification et chiffrement** (etcd TLS client/pair, SSL PostgreSQL
+   à la place de `ALLOW_NOSSL`, authentification de l'API REST Patroni) :
+   reporté au **lot 4**, avec la décision maillage WireGuard ou TLS natif.
+5. **Après** : `ss -tlnp` → liaisons sur `NODE_IP` ; `bash ha-lab/chaos.sh`
+   vert (bascule toujours fonctionnelle) ; depuis un poste hors cluster,
+   `etcdctl --endpoints <serveur>:2379 get / --prefix` → refusé.
+
+**Risque** : si l'IP du nœud change (DHCP), les liaisons tombent. L'installeur
+doit exiger ou recommander une IP fixe.
+
+#### 2.3 F3 — Jetons hors de l'environnement
+
+1. **Avant** : `docker inspect ss-node` montre les deux jetons.
+2. Côté `ss-node` (Rust) : accepter `RELAY_AUTH_TOKEN_FILE` et
+   `REGISTRATION_TOKEN_FILE` (lecture du fichier, priorité sur la variable),
+   en gardant la variable en repli pour les piles déjà déployées.
+3. Côté pile : l'installeur écrit les deux jetons dans le volume `secrets`
+   (droits 600) ; le gabarit ne contient plus que les chemins.
+4. **Après** : `docker inspect ss-node` ne montre plus de jeton ; le nœud
+   s'annonce et dépose ses sauvegardes normalement.
+
+#### 2.4 S2 — Jeton d'enregistrement
+
+1. **En-tête plutôt qu'URL** : les quatre vues à jeton acceptent
+   `Authorization: Bearer <jeton>` ; le paramètre `?token=` reste accepté
+   pendant une période de transition, avec un avertissement journalisé. Les
+   installeurs passent à l'en-tête.
+2. **Rotation** : action « Régénérer le jeton » dans la console éditeur. Les
+   machines installées utilisent ce jeton pour leur annonce : prévoir un
+   recouvrement (ancien jeton accepté N jours) ou la redistribution par
+   l'annonce elle-même.
+3. **Jeton du relais** : dérivé de `amane-relais/v1/<tenant>` ; sa rotation
+   demande un compteur de version dans la dérivation (`v2`), côté `ss-crypto`
+   et `tenants/relais.py`. À traiter séparément.
+4. **Après** : test : un jeton régénéré refuse l'ancien après la période de
+   recouvrement ; les journaux d'accès ne contiennent plus de jeton.
+
+#### 2.5 F4 — Moindre privilège
+
+1. **Avant** : `docker exec <c> id` → uid 0 pour quatre conteneurs.
+2. `ss-node` : `USER` non root dans `spike/node/Dockerfile` ; `amane-init`
+   prépare les droits des volumes (il le fait déjà pour d'autres services).
+3. `amane-application` : `cap_drop: [ALL]` et
+   `security_opt: ["no-new-privileges:true"]`. L'uid de l'application dépend
+   de l'image de l'éditeur tiers : voir points à arbitrer.
+4. etcd : `user:` non root avec volume aux bons droits ; PostgreSQL (Spilo) :
+   démarre en root puis abaisse lui-même ses droits — le laisser, ajouter
+   `no-new-privileges`.
+5. **Après** : `id` dans chaque conteneur ; `chaos.sh` vert ; les quatre
+   micro-SaaS du banc démarrent.
+
+---
+
+### Lot 3 — Socle Rust
+
+Compilation et tests via Docker (`rust:1.88-bookworm`), depuis `spike/`.
+
+#### 3.1 C-02 — Points de petit ordre X25519
+
+1. **Avant** : `cargo test -p ss-crypto tests_c01::c02` → échec.
+2. Dans `device_key.rs`, après chaque `diffie_hellman` (l. 47 et l. 120) :
+   `if !shared.was_contributory() { return Err(CryptoError::InvalidPublicKey) }`.
+   La fonction est fournie par `x25519-dalek` (aucune primitive écrite à la
+   main). `InvalidPublicKey` existe déjà dans `CryptoError`.
+3. Vérifier l'enrôlement (`ss-node enroler`) : la clé publique reçue passe par
+   `seal_dek`, elle sera donc refusée en amont.
+4. **Après** : `c02` vert ; `cargo test -p ss-crypto -p ss-journal
+   -p ss-consensus` ; `cd ../core-rust && cargo test -p ss-client`.
+
+#### 3.2 C-05 — Journal : trames tronquées et longueur hostile
+
+1. **Avant** : `cargo test -p ss-journal tests_c01::c05` → échec.
+2. Introduire `TAILLE_MAX_TRAME` (à fixer d'après la plus grosse entrée
+   réelle, par exemple 16 Mio) : toute longueur supérieure →
+   `JournalError::Corrupted`, **avant** l'allocation.
+3. Dans `read_range`, `UnexpectedEof` au milieu d'une trame →
+   `Corrupted { index }` au lieu de `break`.
+4. Dans `count_frames`, une trame qui dépasse le fichier → erreur au lieu de
+   `break`. Une trame tronquée **en fin de fichier** est le résultat normal
+   d'un arrêt brutal : fournir une réparation explicite
+   (`Journal::reparer()`, qui tronque le fichier à la dernière trame complète
+   et le journalise), appelée par `ss-node` au démarrage. Voir points à
+   arbitrer C-05.
+5. **Après** : `c05` vert ; tests existants de `ss-journal`, `node`,
+   `ss-client`.
+
+#### 3.3 C-06 — Régression d'époque
+
+1. **Avant** : test `c06` (actuellement noté BLOQUE, il panique).
+2. Ajouter `JournalError::EpochRegression { derniere: u64, recue: u64 }`.
+3. `Journal` mémorise l'époque de la dernière entrée (lue à l'ouverture en
+   déchiffrant la dernière trame) ; `append` refuse `epoch < derniere`.
+4. Réécrire `c06` pour asserter la nouvelle erreur ; chercher les `match` sur
+   `JournalError` dans `spike/node` et `core-rust` (exhaustivité).
+5. **Après** : `c06` vert ; registre : BLOQUE → PASS.
+
+#### 3.4 N-01 — Détection du split-brain
+
+1. **Avant** : harnais N-01 → `SousLeSeuil`.
+2. Ajouter `Motif::SplitBrain` (et son `Display`) dans `quorum.rs`.
+3. Dans `evaluer_quorum`, compter les leaders en flux : plus d'un →
+   `Perdu(Motif::SplitBrain)`, testé **avant** le contrôle du standby.
+4. Test unitaire dans `quorum.rs` (deux leaders → `Perdu(SplitBrain)`, code
+   `perdu`) ; vérifier dans `spike/node/src/cmd/run.rs` que `Perdu` interdit
+   bien l'écriture (déjà couvert par `quorum_perdu_interdit_l_ecriture`).
+5. **Après** : tests `ss-consensus` et `node` ; registre N-01 → PASS.
+
+#### 3.5 R-01 — 401 ou 403
+
+Pas de correctif de code recommandé (voir points à arbitrer). Si la décision
+est de produire 403, il faut que la requête indique le tenant du jeton, sans
+quoi le relais ne peut pas distinguer « jeton faux » de « jeton d'un autre
+tenant ».
+
+---
+
+### Lot 4 — Transport (TLS)
+
+Lot d'architecture : il commence par une décision (points à arbitrer S3).
+
+1. **Portail éditeur** : reverse proxy TLS (Caddy ou Traefik) avec certificat
+   public ; `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, HSTS à `True` en
+   production ; `SECURE_PROXY_SSL_HEADER` est déjà en place.
+2. **Relais** (`relay-deploy/`) : même reverse proxy TLS.
+3. **Console `ss-node`** sur le LAN : certificat auto-signé généré au premier
+   démarrage (bibliothèque `rustls` / `rcgen`, pas de code maison), empreinte
+   affichée par l'installeur.
+4. **Registre** (S4) : TLS sur le registre, retrait de `insecure-registries`
+   des installeurs.
+5. **Cluster** (suite de F2) : TLS etcd, SSL PostgreSQL, authentification
+   Patroni — ou activation du maillage WireGuard déjà présent dans
+   `orchestrator-go/mesh`.
+
+**Après** : capture réseau sur le banc : aucun mot de passe, cookie ou jeton
+en clair.
+
+---
+
+### Lot 5 — Re-tests et campagne de contrôle
+
+1. Rejouer **N-03** (corrigé par `00066a6`) et **N-04**, mettre à jour le
+   registre.
+2. Rejouer l'audit **A-05** sur le banc de VM après les lots 2 et 4.
+3. **L-12** : déployer un serveur du banc avec LUKS (`CHIFFREMENT_DISQUE=oui`),
+   mesurer, et vérifier que la remontée `chiffrement_disque` s'affiche au
+   portail.
+4. Mettre à jour `docs/refonte-v3/AMANE-Refonte-V3.md` (synthèse sécurité) et
+   régénérer le PDF.
+
+---
+
+## 4. Journal des correctifs
+
+Une entrée par correctif, ajoutée au moment où il est prouvé.
+
+<!-- Modèle d'entrée
+### AAAA-MM-JJ — <ID> — <titre>
+
+- **Statut** : 🟢 Corrigé
+- **Fichiers** : …
+- **Correctif** : …
+- **Preuve avant** : commande + résultat (échec)
+- **Preuve après** : commande + résultat (succès), suites de non-régression
+- **Effets de bord / limites** : …
+- **Commit** : `<sha>` — `<message>`
+- **Registre** : ligne mise à jour (oui/non)
+-->
+
+### 2026-12-01 — Préalable — harnais de test du groupe D portable
+
+- **Fichiers** : `tools/dtests/settings_test.py`, `tools/run_d_tests.py`
+- **Changement** : la base SQLite jetable était codée en dur sous
+  `/tmp/opencode` (donc `C:\tmp\opencode` sous Windows). Elle va désormais dans
+  le dossier temporaire du système (`tempfile.gettempdir()/amane-d-tests`),
+  réglable par `AMANE_DTESTS_DIR`. Aucun changement de comportement des tests.
+- **État de départ du lot 1** (`docs/tests/artifacts-securite/lot1-d-avant.txt`) :
+  11 tests, 6 échecs — D-01, D-02, D-05, D-06 (×3). D-03 est passé sur cette
+  exécution : la course est non déterministe (6 à 9 itérations sur 15
+  déviaient pendant la campagne) ; il reste à corriger.
+
+### 2026-12-01 — D-01 — Usurpation d'installation
+
+- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Fichiers** : `devices/api_register.py`, `devices/tests.py`
+- **Correctif** : juste après `get_or_create`, si la machine existait déjà et
+  appartient à un autre tenant que celui du jeton, la requête est refusée en
+  **403** `reason: installation_refusee`, **avant** toute mise à jour (nom
+  d'hôte, adresses, rôle, rétrogradation des primaires). Le message est neutre
+  (il ne révèle pas que l'installation existe chez un autre client) ; la
+  tentative est journalisée en avertissement (installation, tenant du jeton,
+  IP source).
+- **Preuve avant** : `python tools/run_d_tests.py D01` → `FAIL` : 200
+  `authorized`, machine A modifiée (`machine-a` → `machine-pirate`,
+  `192.168.1.10:9001` → `10.0.0.9:9001`)
+  (`docs/tests/artifacts-securite/lot1-d-avant.txt`).
+- **Preuve après** : `python tools/run_d_tests.py D01` → `OK`, 403 et
+  avertissement journalisé (`docs/tests/artifacts-securite/d01-apres.txt`).
+- **Tests ajoutés** : `devices/tests.py` (`UsurpationInstallationTests`) —
+  refus sans aucune modification (tenant, nom, adresse, rôle ; aucune machine
+  créée chez B ; motif neutre) et cas nominal (le bon tenant met bien sa
+  machine à jour). `manage.py test devices` → 2 tests OK.
+- **Non-régression** : `manage.py test` (toutes les applications, SQLite) →
+  **138 tests OK** ; suite D → 5 échecs restants, tous déjà connus (D-02, D-05,
+  D-06 ×3), aucun nouveau.
+- **Effets de bord / limites** : une machine réellement transférée d'un client
+  à un autre doit désormais être supprimée côté portail (ou réinstallée avec un
+  nouvel `installation_id`) avant de s'annoncer chez le nouveau client. Le
+  correctif ne protège pas l'`installation_id` lui-même : il reste un
+  identifiant, pas un secret (l'authentification de la machine reste celle du
+  jeton du tenant, cf. S2).
+- **Commit** : en attente.
+- **Registre** : `docs/tests/REGISTRE.md`, ligne D-01 → PASS.
+
+---
+
+## 5. Points à arbitrer
+
+| ID | Question | Recommandation | Décision |
+|---|---|---|---|
+| A-09 | Protection du code de l'éditeur tiers face à la PME | Voir la note ci-dessous | — |
+| D-05c | Faut-il filtrer le contenu de `commande` et `hooks.pre_start` (`sh -c …`) ? | Non : l'image appartient à l'éditeur tiers, qui peut déjà y mettre ce qu'il veut, et le réseau `internal` bloque la sortie. Un filtre casserait des applications légitimes sans gain réel | — |
+| D-02b | Délai de grâce à l'expiration d'une licence ? | Refus immédiat au prochain heartbeat, avec alerte au portail J-30 / J-7 | — |
+| R-01 | 401 ou 403 pour un jeton valide d'un autre tenant ? | Garder 401 et amender le plan : le relais ne sait pas à quel tenant appartient un jeton, et 403 révélerait l'existence de la ressource | — |
+| F4b | Imposer un uid non root à l'application tierce ? | Non par défaut (casse des images) ; `cap_drop: [ALL]` + `no-new-privileges` systématiques, `user:` optionnel dans le manifeste | — |
+| F6 | Comment protéger l'AK au repos ? | Exiger le chiffrement de disque (bloquant à l'installation, pas seulement remonté) ; TPM plus tard | — |
+| C-05 | Trame tronquée en fin de journal : erreur ou réparation automatique ? | Erreur par défaut + réparation explicite au démarrage du nœud, journalisée | — |
+| S3 | TLS : reverse proxy, TLS natif ou maillage WireGuard ? | Reverse proxy pour le portail et le relais ; certificat auto-signé pour la console ; WireGuard pour le cluster | — |
+
+### Note A-09 — Protection du code de l'éditeur tiers
+
+Constat (`docs/tests/SOUVERAINETE.md`, § C) : la PME est administratrice de
+ses machines. Avec `docker save`, extraction des couches et `strings`, elle
+récupère en moins d'une minute le binaire de l'application hébergée, sa
+logique visible (requêtes SQL, routes) et ses variables d'environnement, et
+peut l'exécuter hors d'AMANE.
+
+Le conflit est structurel : AMANE promet que **les données ne quittent pas la
+PME**, ce qui impose que **le code s'exécute chez la PME** ; or tout code
+exécuté sur une machine que l'on contrôle est lisible par son propriétaire.
+Les options :
+
+| Option | Protège le code ? | Garde la souveraineté ? | Coût |
+|---|---|---|---|
+| Accepter et protéger par le contrat (licence, CGV, support) | Juridiquement | Oui | Faible |
+| Licence liée au nœud (actuel) | Freine la copie, pas la lecture | Oui | Faible |
+| Obfuscation | Ralentit seulement | Oui | Faible |
+| Image chiffrée, déchiffrée au lancement | Contre le vol « à froid » uniquement | Oui | Élevé |
+| TPM / informatique confidentielle (SGX, SEV) | Oui, contre un hôte non compromis matériellement | Oui | Très élevé, dépend du matériel |
+| Exécution chez l'éditeur | Oui | **Non** | Élevé, contraire au modèle |
+
+Décision attendue : quelle promesse AMANE fait-elle aux éditeurs tiers ?

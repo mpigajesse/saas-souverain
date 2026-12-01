@@ -1,3 +1,59 @@
-from django.test import TestCase
+"""Tests de l'annonce des machines (`POST /api/devices/register/`)."""
+from datetime import date, timedelta
 
-# Create your tests here.
+from django.test import TestCase
+from rest_framework import status
+
+from devices.models import Device
+from licenses.models import License
+from tenants.models import Tenant
+
+URL_REGISTER = '/api/devices/register/'
+INSTALLATION_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+
+
+def _tenant_avec_licence(nom: str, courriel: str) -> Tenant:
+    tenant = Tenant.objects.create(name=nom, email=courriel, employee_count=5)
+    License.objects.create(tenant=tenant, plan='starter', seats=5,
+                           starts_at=date.today(), expires_at=date.today() + timedelta(days=30))
+    return tenant
+
+
+class UsurpationInstallationTests(TestCase):
+    """D-01 : une installation n'est modifiable qu'avec le jeton de son tenant."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.tenant_a = _tenant_avec_licence('PME A', 'a@pme.fr')
+        cls.tenant_b = _tenant_avec_licence('PME B', 'b@pme.fr')
+        cls.machine_a = Device.objects.create(
+            tenant=cls.tenant_a, installation_id=INSTALLATION_A,
+            hostname='machine-a', node_addr='192.168.1.10:9001',
+            node_role='primary', is_active=True,
+        )
+
+    def _annoncer(self, tenant, **champs):
+        corps = {'tenant_token': str(tenant.registration_token), 'installation_id': INSTALLATION_A}
+        corps.update(champs)
+        return self.client.post(URL_REGISTER, corps, content_type='application/json')
+
+    def test_jeton_d_un_autre_tenant_refuse_sans_modification(self):
+        r = self._annoncer(self.tenant_b, hostname='machine-pirate',
+                           node_addr='10.0.0.9:9001', node_role='standby')
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN, r.content)
+        self.assertEqual(r.json()['reason'], 'installation_refusee')
+        # Le motif ne révèle pas que l'installation existe chez un autre client.
+        self.assertNotIn('PME A', r.content.decode())
+        self.machine_a.refresh_from_db()
+        self.assertEqual(self.machine_a.tenant_id, self.tenant_a.id)
+        self.assertEqual(self.machine_a.hostname, 'machine-a')
+        self.assertEqual(self.machine_a.node_addr, '192.168.1.10:9001')
+        self.assertEqual(self.machine_a.node_role, 'primary')
+        self.assertFalse(Device.objects.filter(tenant=self.tenant_b).exists())
+
+    def test_jeton_du_bon_tenant_met_a_jour(self):
+        r = self._annoncer(self.tenant_a, hostname='machine-a-renommee', node_addr='192.168.1.11:9001')
+        self.assertIn(r.status_code, (status.HTTP_200_OK, status.HTTP_201_CREATED), r.content)
+        self.machine_a.refresh_from_db()
+        self.assertEqual(self.machine_a.hostname, 'machine-a-renommee')
+        self.assertEqual(self.machine_a.node_addr, '192.168.1.11:9001')

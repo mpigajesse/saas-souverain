@@ -1,0 +1,167 @@
+Creating test database for alias 'default' ('C:\Users\Siradiou\AppData\Local\Temp\amane-d-tests\test-amane-d.sqlite3')...
+Destroying old test database for alias 'default' ('C:\Users\Siradiou\AppData\Local\Temp\amane-d-tests\test-amane-d.sqlite3')...
+Base de test : C:\Users\Siradiou\AppData\Local\Temp\amane-d-tests\test-amane-d.sqlite3
+Lancement : dtests.tests_portail.D01UsurpationTests, dtests.tests_portail.D02LicenceExpireeTests, dtests.tests_portail.D03SiegesConcurrentsTests, dtests.tests_portail.D04ConfinementComposeTests, dtests.tests_portail.D05ManifesteDangereuxTests, dtests.tests_portail.D06RegistreTests
+Found 11 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: corsheaders, messages, rest_framework, staticfiles
+  Apply all migrations: admin, applications, auth, contenttypes, devices, licenses, sessions, tenants
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying auth.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying applications.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying tenants.0001_initial... OK
+  Applying devices.0001_initial... OK
+  Applying devices.0002_device_node_addr... OK
+  Applying devices.0003_device_web_addr... OK
+  Applying devices.0004_device_node_role... OK
+  Applying devices.0005_device_failover_fields... OK
+  Applying devices.0006_device_node_kind... OK
+  Applying devices.0007_device_etat_quorum... OK
+  Applying devices.0008_device_etat_application... OK
+  Applying devices.0009_device_chiffrement_disque... OK
+  Applying devices.0010_device_recuperation... OK
+  Applying licenses.0001_initial... OK
+  Applying licenses.0002_license_application... OK
+  Applying sessions.0001_initial... OK
+  Applying tenants.0002_tenant_registration_token... OK
+  Applying tenants.0003_tenant_user...test_jeton_b_sur_installation_de_a_refuse (dtests.tests_portail.D01UsurpationTests.test_jeton_b_sur_installation_de_a_refuse) ... FAIL
+test_licence_expiree_refusee (dtests.tests_portail.D02LicenceExpireeTests.test_licence_expiree_refusee) ... FAIL
+test_licence_inactive_prioritaire (dtests.tests_portail.D02LicenceExpireeTests.test_licence_inactive_prioritaire) ... ok
+test_reseau_interne_sans_port_et_jonctions (dtests.tests_portail.D04ConfinementComposeTests.test_reseau_interne_sans_port_et_jonctions) ... ok
+test_302_vers_lien_local_bloque (dtests.tests_portail.D06RegistreTests.test_302_vers_lien_local_bloque) ... FAIL
+test_401_403_500_erreur_infrastructure (dtests.tests_portail.D06RegistreTests.test_401_403_500_erreur_infrastructure) ... FAIL
+test_404_absente_et_200_presente (dtests.tests_portail.D06RegistreTests.test_404_absente_et_200_presente) ... ok
+test_vue_valider_401_rend_503_pas_409 (dtests.tests_portail.D06RegistreTests.test_vue_valider_401_rend_503_pas_409) ... FAIL
+test_deux_requetes_concurrentes_une_seule_passe (dtests.tests_portail.D03SiegesConcurrentsTests.test_deux_requetes_concurrentes_une_seule_passe) ... ok
+test_manifeste_sain_accepte (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifeste_sain_accepte) ... ok
+test_manifestes_dangereux_refuses (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifestes_dangereux_refuses) ... FAIL
+
+======================================================================
+FAIL: test_jeton_b_sur_installation_de_a_refuse (dtests.tests_portail.D01UsurpationTests.test_jeton_b_sur_installation_de_a_refuse)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Siradiou\saas-souverain\tools\dtests\tests_portail.py", line 105, in test_jeton_b_sur_installation_de_a_refuse
+    self.assertIn(
+    ~~~~~~~~~~~~~^
+        r.status_code, (status.HTTP_403_FORBIDDEN, status.HTTP_409_CONFLICT),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"attendu 403/409, obtenu {r.status_code} ; machine A modifiée={modifiee} "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"({avant} -> {apres}) ; corps={r.content!r}",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: 200 not found in (403, 409) : attendu 403/409, obtenu 200 ; machine A modifiée=True (('machine-a', '192.168.1.10:9001', UUID('44db2a7b-57f0-4176-b1af-b8f6febdb6d3')) -> ('machine-pirate', '10.0.0.9:9001', UUID('44db2a7b-57f0-4176-b1af-b8f6febdb6d3'))) ; corps=b'{"status":"authorized","device_id":"020f264d-5dbd-4b7b-900e-7b78d27af95b","tenant_name":"PME B","message":"Machine reconnue et autoris\xc3\xa9e.","seats_used":0,"seats_total":5}'
+
+======================================================================
+FAIL: test_licence_expiree_refusee (dtests.tests_portail.D02LicenceExpireeTests.test_licence_expiree_refusee)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Siradiou\saas-souverain\tools\dtests\tests_portail.py", line 135, in test_licence_expiree_refusee
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        r.status_code, status.HTTP_403_FORBIDDEN,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"licence expirée : attendu 403, obtenu {r.status_code} ; corps={r.content!r}",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: 201 != 403 : licence expirée : attendu 403, obtenu 201 ; corps=b'{"status":"authorized","device_id":"fefca83a-a886-45af-88cc-8d18951f5842","tenant_name":"Expir\xc3\xa9e","message":"Machine enregistr\xc3\xa9e et autoris\xc3\xa9e.","seats_used":1,"seats_total":5}'
+
+======================================================================
+FAIL: test_302_vers_lien_local_bloque (dtests.tests_portail.D06RegistreTests.test_302_vers_lien_local_bloque)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Siradiou\saas-souverain\tools\dtests\tests_portail.py", line 375, in test_302_vers_lien_local_bloque
+    self.assertFalse(
+    ~~~~~~~~~~~~~~~~^
+        any(u.startswith('http://169.254.169.254') for u in demandees),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"SSRF : redirection vers 169.254.169.254 suivie (URL demandées : {demandees})",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: True is not false : SSRF : redirection vers 169.254.169.254 suivie (URL demandées : ['http://registry:5000/v2/editeurs/facturation/manifests/sha256:abababababababababababababababababababababababababababababababab', 'http://169.254.169.254/latest/meta-data/'])
+
+======================================================================
+FAIL: test_401_403_500_erreur_infrastructure (dtests.tests_portail.D06RegistreTests.test_401_403_500_erreur_infrastructure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Siradiou\saas-souverain\tools\dtests\tests_portail.py", line 357, in test_401_403_500_erreur_infrastructure
+    self.assertEqual(non_conformes, [], f"401/403/500 non traités en infrastructure : {non_conformes}")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [(401, 'retourne False au lieu de Registre[121 chars]le')] != []
+
+First list contains 3 additional elements.
+First extra element 0:
+(401, 'retourne False au lieu de RegistreInjoignable')
+
++ []
+- [(401, 'retourne False au lieu de RegistreInjoignable'),
+-  (403, 'retourne False au lieu de RegistreInjoignable'),
+-  (500, 'retourne False au lieu de RegistreInjoignable')] : 401/403/500 non traités en infrastructure : [(401, 'retourne False au lieu de RegistreInjoignable'), (403, 'retourne False au lieu de RegistreInjoignable'), (500, 'retourne False au lieu de RegistreInjoignable')]
+
+======================================================================
+FAIL: test_vue_valider_401_rend_503_pas_409 (dtests.tests_portail.D06RegistreTests.test_vue_valider_401_rend_503_pas_409)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Siradiou\saas-souverain\tools\dtests\tests_portail.py", line 401, in test_vue_valider_401_rend_503_pas_409
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        r.status_code, status.HTTP_503_SERVICE_UNAVAILABLE,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"registre 401 : attendu 503, obtenu {r.status_code} ; corps={r.content!r}",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: 409 != 503 : registre 401 : attendu 503, obtenu 409 ; corps=b'{"detail":"Image absente du registre : editeurs/facturation@sha256:abababababababababababababababababababababababababababababababab. Publiez-la d\'abord."}'
+
+======================================================================
+FAIL: test_manifestes_dangereux_refuses (dtests.tests_portail.D05ManifesteDangereuxTests.test_manifestes_dangereux_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Siradiou\saas-souverain\tools\dtests\tests_portail.py", line 312, in test_manifestes_dangereux_refuses
+    self.assertEqual(acceptes, [], f"manifestes dangereux ACCEPTÉS : {acceptes}")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['volume docker.sock', 'volume /etc', 'vol[67 chars]://'] != []
+
+First list contains 6 additional elements.
+First extra element 0:
+'volume docker.sock'
+
++ []
+- ['volume docker.sock',
+-  'volume /etc',
+-  'volume /proc',
+-  'commande sh -c curl',
+-  'schema file://',
+-  'schema gopher://'] : manifestes dangereux ACCEPTÉS : ['volume docker.sock', 'volume /etc', 'volume /proc', 'commande sh -c curl', 'schema file://', 'schema gopher://']
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.702s
+
+FAILED (failures=6)
+Destroying test database for alias 'default' ('C:\Users\Siradiou\AppData\Local\Temp\amane-d-tests\test-amane-d.sqlite3')...
+ OK
+System check identified no issues (0 silenced).
+
+=== 6 échec(s)/erreur(s) ===

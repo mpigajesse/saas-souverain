@@ -1,4 +1,5 @@
 import ipaddress
+import logging
 import uuid
 
 from django.conf import settings
@@ -10,6 +11,8 @@ from rest_framework import status
 
 from tenants.models import Tenant
 from .models import Device
+
+logger = logging.getLogger(__name__)
 
 
 def _ip_client(request) -> str:
@@ -204,6 +207,25 @@ def device_register(request):
             'is_active': True,
         },
     )
+
+    # `installation_id` est unique pour tout le portail : une machine retrouvée
+    # qui appartient à un autre tenant ne doit jamais être modifiée avec ce
+    # jeton (usurpation, D-01). Le motif reste neutre pour ne pas révéler
+    # l'existence de l'installation chez un autre client.
+    if not created and device.tenant_id != tenant.id:
+        logger.warning(
+            "Enregistrement refusé : installation %s rattachée à un autre tenant "
+            "(jeton du tenant %s, IP %s)",
+            installation_id, tenant.id, ip_client,
+        )
+        return Response(
+            {
+                'status': 'refused',
+                'reason': 'installation_refusee',
+                'message': "Cette installation ne peut pas être enregistrée avec ce jeton.",
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
     # Si la machine existait déjà, mettre à jour les champs et last_seen (auto_now)
     if not created:

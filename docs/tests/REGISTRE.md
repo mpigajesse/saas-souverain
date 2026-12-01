@@ -28,7 +28,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | C — socle cryptographique | C | 6 | 3 | 2 | 1 | 0 | 0 |
 | N — nœud PME | N | 6 | 3 | 3 | 0 | 0 | 0 |
 | R — relais zero-knowledge | R | 3 | 2 | 1 | 0 | 0 | 0 |
-| D — portail éditeur | D | 6 | 1 | 5 | 0 | 0 | 0 |
+| D — portail éditeur | D | 6 | 2 | 4 | 0 | 0 | 0 |
 | HA — haute disponibilité | HA | 6 | 6 | 0 | 0 | 0 | 0 |
 | E — chaos | E | 4 | 2 | 1 | 1 | 0 | 0 |
 | M — acceptation E2E | M | 3 | 3 | 0 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | R-01 | Isolation multi-tenant : jeton A sur blob de B (GET/PUT/DELETE), HMAC du tenant_id | R | FAIL | docs/tests/artifacts-r01/r01-sortie.txt | 2026-11-25 | R-01 |
 | R-02 | Coupure TCP à 20 % d'un blob de 500 Mo : aucun résidu, GET=404, ré-émission | R | PASS | docs/tests/artifacts-r01/r02-preuves-complementaires.md | 2026-11-25 | R-01 |
 | R-03 | Liaison cryptographique : blob amane copié en application refusé (AAD tenant/base/date) | R | PASS | docs/tests/artifacts-r01/r03-sortie.txt | 2026-11-25 | R-01 |
-| D-01 | Jeton valide du tenant B + installation_id du tenant A (usurpation) | D | FAIL | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |
+| D-01 | Jeton valide du tenant B + installation_id du tenant A (usurpation) | D | PASS | docs/tests/artifacts-securite/d01-apres.txt | 2026-12-01 | SEC-1.1 |
 | D-02 | Enregistrement sur licence expirée (403 license_expired, is_active=False prioritaire) | D | FAIL | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |
 | D-03 | Deux POST register concurrents, licence à 1 siège (1×201, 1×403, actif=1) | D | FAIL | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |
 | D-04 | Confinement du compose généré (réseau internal, app sans port, PG/etcd ailleurs) | D | PASS | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |

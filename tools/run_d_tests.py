@@ -5,7 +5,8 @@ Usage (depuis la racine du dépôt) :
     python3 tools/run_d_tests.py            # tous les tests D-01 → D-06
     python3 tools/run_d_tests.py D01 D03    # une sélection de classes
 
-La base de test est un fichier SQLite sous /tmp/opencode, créé puis détruit par
+La base de test est un fichier SQLite sous le dossier temporaire du système
+(`AMANE_DTESTS_DIR` pour le changer), créé puis détruit par
 Django. La base PostgreSQL de production n'est jamais ouverte, la pile `amane-*`
 n'est jamais touchée.
 """
@@ -21,12 +22,14 @@ sys.path.insert(0, str(RACINE / 'tools'))
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'dtests.settings_test')
 
-# Dossier de la base jetable.
-os.makedirs('/tmp/opencode/d-tests', exist_ok=True)
-
 import django  # noqa: E402
 
 django.setup()
+
+from dtests.settings_test import DOSSIER_TESTS  # noqa: E402
+
+# Dossier de la base jetable.
+os.makedirs(DOSSIER_TESTS, exist_ok=True)
 
 from django.conf import settings  # noqa: E402
 from django.test.utils import get_runner  # noqa: E402
