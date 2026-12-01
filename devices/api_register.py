@@ -3,6 +3,7 @@ import logging
 import uuid
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -144,11 +145,21 @@ def device_register(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    # Vérifier la licence active
-    active_license = tenant.licenses.filter(is_active=True).order_by('-created_at').first()
-    if active_license is None:
+    # Vérifier la licence active. Une licence désactivée l'emporte (no_license) ;
+    # parmi les actives, seule compte une licence non expirée : `expires_at` est
+    # le dernier jour valide, une licence sans date n'expire pas (D-02).
+    licences_actives = tenant.licenses.filter(is_active=True).order_by('-created_at')
+    if not licences_actives.exists():
         return Response(
             {'status': 'refused', 'reason': 'no_license', 'message': 'Aucune licence active pour ce tenant.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    active_license = licences_actives.filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gte=timezone.localdate()),
+    ).first()
+    if active_license is None:
+        return Response(
+            {'status': 'refused', 'reason': 'license_expired', 'message': 'La licence de ce tenant a expiré.'},
             status=status.HTTP_403_FORBIDDEN,
         )
 

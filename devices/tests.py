@@ -57,3 +57,49 @@ class UsurpationInstallationTests(TestCase):
         self.machine_a.refresh_from_db()
         self.assertEqual(self.machine_a.hostname, 'machine-a-renommee')
         self.assertEqual(self.machine_a.node_addr, '192.168.1.11:9001')
+
+
+class LicenceExpireeTests(TestCase):
+    """D-02 : seule une licence active **et** non expirée autorise l'annonce."""
+
+    def _tenant(self, *licences):
+        tenant = Tenant.objects.create(name='PME', email='pme@pme.fr', employee_count=2)
+        for est_active, expiration in licences:
+            License.objects.create(tenant=tenant, plan='starter', seats=5, is_active=est_active,
+                                   starts_at=date.today() - timedelta(days=60), expires_at=expiration)
+        return tenant
+
+    def _annoncer(self, tenant):
+        return self.client.post(URL_REGISTER, {
+            'tenant_token': str(tenant.registration_token),
+            'installation_id': 'b0000000-0000-4000-8000-000000000001',
+        }, content_type='application/json')
+
+    def test_expiree_hier_refusee_sans_creer_de_machine(self):
+        tenant = self._tenant((True, date.today() - timedelta(days=1)))
+        r = self._annoncer(tenant)
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN, r.content)
+        self.assertEqual(r.json()['reason'], 'license_expired')
+        self.assertFalse(Device.objects.filter(tenant=tenant).exists())
+
+    def test_expire_aujourd_hui_encore_valide(self):
+        r = self._annoncer(self._tenant((True, date.today())))
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.content)
+
+    def test_sans_date_d_expiration_valide(self):
+        r = self._annoncer(self._tenant((True, None)))
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.content)
+
+    def test_licence_inactive_prioritaire(self):
+        r = self._annoncer(self._tenant((False, date.today() + timedelta(days=10))))
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN, r.content)
+        self.assertEqual(r.json()['reason'], 'no_license')
+
+    def test_licence_renouvelee_l_emporte_sur_l_expiree(self):
+        # Une ancienne licence expirée plus récente ne masque pas une licence valide.
+        tenant = self._tenant((True, date.today() + timedelta(days=30)))
+        License.objects.create(tenant=tenant, plan='pro', seats=5, is_active=True,
+                               starts_at=date.today() - timedelta(days=60),
+                               expires_at=date.today() - timedelta(days=1))
+        r = self._annoncer(tenant)
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.content)

@@ -33,16 +33,17 @@ avant/après, commit.
 |---|---|---|---|---|---|
 | F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans mot de passe maître, avec le mot de passe superutilisateur | Critique | 2 | 🔴 Ouvert |
 | F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🔴 Ouvert |
-| D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (commit en attente) |
+| D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🔴 Ouvert |
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🔴 Ouvert |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🔴 Ouvert |
-| D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🔴 Ouvert |
+| D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (commit en attente) |
 | N-01 | Disponibilité | Deux leaders simultanés non détectés par la garde de quorum | Élevée | 3 | 🔴 Ouvert |
 | D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🔴 Ouvert |
 | C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🔴 Ouvert |
 | C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🔴 Ouvert |
+| CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🔴 Ouvert |
 | F3 | Secrets | `RELAY_AUTH_TOKEN`, `REGISTRATION_TOKEN` en clair dans l'environnement de `ss-node` | Moyenne | 2 | 🔴 Ouvert |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🔴 Ouvert |
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🔴 Ouvert |
@@ -78,6 +79,24 @@ ramène à **Moyenne** :
 (`install-linux.sh.tmpl:170`, `install-windows.bat.tmpl:243-246`). etcd n'ayant
 pas d'authentification, tout poste du LAN peut écrire dans le DCS et forcer une
 bascule.
+
+### Contrôles de sécurité qui tiennent
+
+Testés pendant la campagne et conformes ; ils ne demandent pas de correctif
+mais doivent rester verts après chaque lot (non-régression).
+
+| Test | Groupe | Ce qui est prouvé |
+|---|---|---|
+| C-01 | Socle crypto | Une part Shamir altérée reconstruit une fausse KEK, mais l'AEAD de `unwrap_dek` la rejette (`DecryptionFailed`) |
+| C-03 | Socle crypto | Sealed box tronquée (0/31/32/79 octets) → `InvalidSealedBox` ; clé éphémère altérée → `DecryptionFailed` ; aucun panic |
+| C-04 | Socle crypto | `Dek`, `Kek`, `ShamirShare`, `SecretAccessKey` : 32 octets à zéro après `drop` (`ZeroizeOnDrop`) |
+| N-02 | Nœud | Ancien primaire revenu (timeline inférieure) : fencé, écriture interdite, sauvegarde annulée |
+| N-05 | Nœud | Blob altéré d'un bit → déchiffrement en échec **avant** `pg_restore` |
+| N-06 | Nœud | Proxy : en-têtes hop-by-hop retirés, console `/amane/admin` isolée de l'application, 502 si application absente |
+| R-02 | Relais | Coupure TCP à 20 % d'un blob de 500 Mo : aucun fichier partiel, `GET` = 404 |
+| R-03 | Relais | Blob déplacé sous un autre nom de base refusé : l'en-tête tenant/base/date est authentifié par l'AEAD |
+| D-04 | Portail | Compose généré : réseau `internal`, application sans port publié, PostgreSQL et etcd hors de son réseau |
+| A-05 | Pile | Application sans Internet ni accès à l'hôte ; aucun conteneur privilégié ni socket Docker ; secrets de la pile non montés dans l'application ; écriture refusée sans quorum |
 
 ---
 
@@ -163,6 +182,13 @@ au lieu de `RegistreInjoignable` (→ 503).
 `count_frames` (l. 163) s'arrête sans erreur sur une trame qui dépasse le
 fichier ; `read_range` (l. 113) alloue `vec![0u8; len]` sans borne, puis
 s'arrête sans erreur sur `UnexpectedEof` (l. 116).
+
+**CI-01 — Socle Rust hors CI.** Aucun des six workflows de
+`.github/workflows/` n'exécute `cargo test` : `ss-crypto`, `ss-journal`,
+`ss-consensus`, le nœud et le relais ne sont vérifiés que manuellement. La
+campagne a versionné des tests qui échouent (`tests_c01::c02`, `c05`, `c06`
+dans `spike/crates/`), donc `cargo test` sur le workspace `spike/` est
+actuellement rouge, sans qu'aucune alerte ne le signale.
 
 **C-06 — Époque.** `JournalError` (`error.rs`) n'a pas de variante
 `EpochRegression` ; `append` n'impose aucun ordre sur `epoch`.
@@ -456,7 +482,16 @@ Compilation et tests via Docker (`rust:1.88-bookworm`), depuis `spike/`.
    bien l'écriture (déjà couvert par `quorum_perdu_interdit_l_ecriture`).
 5. **Après** : tests `ss-consensus` et `node` ; registre N-01 → PASS.
 
-#### 3.5 R-01 — 401 ou 403
+#### 3.5 CI-01 — Tests Rust en CI
+
+1. Ajouter un workflow `.github/workflows/build-rust.yml` : `cargo test` sur
+   les workspaces `spike/` et `core-rust/` (image `rust:1.88`, cache Cargo),
+   plus `cargo clippy -- -D warnings` si le code le permet.
+2. Le placer **après** C-02, C-05, C-06 et N-01 : il doit démarrer vert.
+3. **Après** : workflow vert sur `main3` ; un test volontairement cassé le fait
+   échouer.
+
+#### 3.6 R-01 — 401 ou 403
 
 Pas de correctif de code recommandé (voir points à arbitrer). Si la décision
 est de produire 403, il faut que la requête indique le tenant du jeton, sans
@@ -531,7 +566,7 @@ Une entrée par correctif, ajoutée au moment où il est prouvé.
 
 ### 2026-12-01 — D-01 — Usurpation d'installation
 
-- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Statut** : 🟢 Corrigé
 - **Fichiers** : `devices/api_register.py`, `devices/tests.py`
 - **Correctif** : juste après `get_or_create`, si la machine existait déjà et
   appartient à un autre tenant que celui du jeton, la requête est refusée en
@@ -559,8 +594,44 @@ Une entrée par correctif, ajoutée au moment où il est prouvé.
   correctif ne protège pas l'`installation_id` lui-même : il reste un
   identifiant, pas un secret (l'authentification de la machine reste celle du
   jeton du tenant, cf. S2).
-- **Commit** : en attente.
+- **Commit** : `3baef99` — `fix(securite): D-01 — refuser l'annonce d'une installation d'un autre tenant` (poussé sur `main3`).
 - **Registre** : `docs/tests/REGISTRE.md`, ligne D-01 → PASS.
+
+### 2026-12-01 — D-02 — Licence expirée
+
+- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Fichiers** : `devices/api_register.py`, `devices/tests.py`
+- **Correctif** : l'annonce cherche d'abord une licence active (`is_active`) ;
+  aucune → 403 `no_license` (inchangé, prioritaire). Parmi les actives, seule
+  compte une licence **non expirée** : `expires_at` vide ou postérieur ou égal
+  à la date du jour (`expires_at` est le dernier jour valide). Si toutes les
+  licences actives sont expirées → **403 `license_expired`**, avant toute
+  création ou mise à jour de machine.
+- **Preuve avant** : `python tools/run_d_tests.py D02` →
+  `test_licence_expiree_refusee` en échec : 201 au lieu de 403
+  (`docs/tests/artifacts-securite/lot1-d-avant.txt`).
+- **Preuve après** : `python tools/run_d_tests.py D02` → 2 tests OK
+  (`docs/tests/artifacts-securite/d02-apres.txt`).
+- **Tests ajoutés** : `devices/tests.py` (`LicenceExpireeTests`, 5 tests) —
+  expirée la veille → 403 `license_expired` sans machine créée ; expirant le
+  jour même → acceptée ; sans date → acceptée ; inactive → `no_license`
+  prioritaire ; une licence expirée plus récente ne masque pas une licence
+  renouvelée encore valide.
+- **Non-régression** : `manage.py test` → **143 tests OK** ; suite D →
+  4 échecs restants, tous connus (D-05, D-06 ×3).
+- **Effets de bord / limites** :
+  - **Les clusters déjà installés ne s'arrêtent pas.** Le nœud (`ss-node`,
+    `annoncer_au_saas`) absorbe le refus de son battement de cœur, et
+    l'orchestrateur ne le remonte qu'à l'amorçage. Une licence expirée bloque
+    donc les **nouvelles** installations et fige l'état remonté au portail,
+    mais la PME garde l'accès à ses données (point à arbitrer D-02c).
+  - Refus immédiat, sans délai de grâce : recommandation D-02b appliquée par
+    défaut, à confirmer.
+  - L'expiration n'est encore affichée nulle part : `Tenant.licence_status`
+    (tableau de bord, vue des clusters) ne regarde que les sièges. À traiter
+    avec D-02c.
+- **Commit** : en attente.
+- **Registre** : `docs/tests/REGISTRE.md`, ligne D-02 → PASS.
 
 ---
 
@@ -570,7 +641,8 @@ Une entrée par correctif, ajoutée au moment où il est prouvé.
 |---|---|---|---|
 | A-09 | Protection du code de l'éditeur tiers face à la PME | Voir la note ci-dessous | — |
 | D-05c | Faut-il filtrer le contenu de `commande` et `hooks.pre_start` (`sh -c …`) ? | Non : l'image appartient à l'éditeur tiers, qui peut déjà y mettre ce qu'il veut, et le réseau `internal` bloque la sortie. Un filtre casserait des applications légitimes sans gain réel | — |
-| D-02b | Délai de grâce à l'expiration d'une licence ? | Refus immédiat au prochain heartbeat, avec alerte au portail J-30 / J-7 | — |
+| D-02b | Délai de grâce à l'expiration d'une licence ? | Refus immédiat au prochain heartbeat, avec alerte au portail J-30 / J-7 | Refus immédiat appliqué par défaut (D-02, 2026-12-01) ; délai de grâce et alertes à confirmer |
+| D-02c | Que doit faire un cluster déjà en service dont la licence expire ? | Aujourd'hui il continue de tourner (le nœud absorbe le refus) : la PME garde l'accès à ses données. Recommandé : le garder, et l'afficher au portail et dans la console `/amane/` | — |
 | R-01 | 401 ou 403 pour un jeton valide d'un autre tenant ? | Garder 401 et amender le plan : le relais ne sait pas à quel tenant appartient un jeton, et 403 révélerait l'existence de la ressource | — |
 | F4b | Imposer un uid non root à l'application tierce ? | Non par défaut (casse des images) ; `cap_drop: [ALL]` + `no-new-privileges` systématiques, `user:` optionnel dans le manifeste | — |
 | F6 | Comment protéger l'AK au repos ? | Exiger le chiffrement de disque (bloquant à l'installation, pas seulement remonté) ; TPM plus tard | — |
