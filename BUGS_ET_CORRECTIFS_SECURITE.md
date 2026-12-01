@@ -46,7 +46,7 @@ avant/après, commit.
 | C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🔴 Ouvert |
 | C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🔴 Ouvert |
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🔴 Ouvert |
-| F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (commit en attente) ; argument : F3b |
+| F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
 | F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🔴 Ouvert |
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (`78d4749`) ; commande non filtrée (décision D-05c) |
@@ -1078,8 +1078,8 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
 
 ### 2026-12-01 — Lot 2 — F3 — Jetons de la pile
 
-- **Statut** : 🟡 Fichiers protégés et jeton du relais sorti du compose
-  (commit en attente du feu vert) ; l'orchestrateur lit `AMANE_JETON`. Reste
+- **Statut** : 🟡 Fichiers protégés et jeton du relais sorti du compose ;
+  l'orchestrateur lit `AMANE_JETON`. Reste
   **F3b** : faire passer le gabarit de `-jeton=` à `AMANE_JETON`, après
   republication de l'image de l'orchestrateur.
 - **Requalification** : le constat d'A-05 (`docker inspect` montre les
@@ -1150,7 +1150,7 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
     la pile ne démarre pas) ;
   - `docker inspect ss-node` montre toujours les jetons : accepté, l'accès à
     Docker vaut root.
-- **Commit** : en attente.
+- **Commit** : `c3242ef` — `fix(securite): F3 — dossier d'installation protégé, jeton du relais hors du compose` (poussé sur `main3`).
 
 ### 2026-12-01 — Note — test Go cassé par la rédaction des secrets
 
@@ -1160,8 +1160,22 @@ En lançant `go test ./...` dans `orchestrator-go` pendant F3 :
 d'essai (`s3cr3t-Base64_url`) par `MOTDEPASSE_DB_REDACT` dans l'**assertion**
 seulement, pas dans la donnée d'entrée. Ce n'était pas un secret réel. Échec
 antérieur à ce suivi, sans lien avec F3, resté invisible faute de CI qui
-lance ce paquet sur chaque commit. Correctif proposé : rétablir la valeur
-attendue (une ligne), dans un commit séparé.
+lance ce paquet sur chaque commit. **Corrigé** (commit séparé) : la valeur
+attendue du jeu d'essai est rétablie ; `go test ./...` dans `orchestrator-go`
+→ **14 paquets OK, aucun échec**.
+
+Le même commit `633f1b4` a remplacé d'autres valeurs **fictives ou de
+laboratoire** par des marqueurs, avec des effets similaires (relevé le
+2026-12-01, non corrigé dans ce commit) :
+
+| Fichier | Effet |
+|---|---|
+| `spike/node/src/sauvegarde.rs` (test `url_du_superutilisateur…`, l. 426) | Assertion `MOTDEPASSE_DB_REDACT` contre la donnée d'essai `abc-123` : **test Rust en échec** |
+| `spike/docker-compose.yml` (`PG_URL` ×3) | Mot de passe `pgpass` du laboratoire remplacé : le nœud du spike ne joint plus sa base |
+| `ha-lab/docker-compose.yml` (`DATABASE_URL` ×4) | Défaut `MOTDEPASSE_DB_REDACT` alors que la base du laboratoire a `postgres` (l. 65, 68) : sans `.env`, les applications du laboratoire ne joignent plus leur base |
+| `ha-lab/app-*/main_test.go` (×3) | URL de base par défaut des tests locaux remplacée : tests d'intégration en échec sans variable |
+| `tools/a07-rejouer-generation.py` | Jeton d'essai `JETON_A` remplacé : le rejeu A-07 n'est plus fidèle |
+| `spike/node/src/config.rs` | Commentaire seulement : sans effet |
 
 ---
 

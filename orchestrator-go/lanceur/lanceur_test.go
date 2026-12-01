@@ -49,7 +49,8 @@ func TestRendreDatabaseURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("rendu: %v", err)
 	}
-	if rendus["DATABASE_URL"] != "postgres://application:MOTDEPASSE_DB_REDACT@amane-haproxy:5000/application" {
+	// Mot de passe fictif du jeu d'essai (secretsEssai), pas un secret réel.
+	if rendus["DATABASE_URL"] != "postgres://application:s3cr3t-Base64_url@amane-haproxy:5000/application" {
 		t.Fatalf("DATABASE_URL inattendue : %s", rendus["DATABASE_URL"])
 	}
 	if rendus["DB_HOST"] != "amane-haproxy" {
