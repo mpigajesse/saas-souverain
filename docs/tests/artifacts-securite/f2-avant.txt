@@ -1,0 +1,32 @@
+# F2 avant correctif — tenants.tests.PortsDuClusterTests sur les gabarits d'origine
+
+  test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='serveur', publication='2379:2379') ... FAIL
+  test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='serveur', publication='2380:2380') ... FAIL
+  test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='serveur', publication='5432:5432') ... FAIL
+  test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='serveur', publication='8008:8008') ... FAIL
+  test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='temoin', publication='2379:2379') ... FAIL
+  test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='temoin', publication='2380:2380') ... FAIL
+  test_pare_feu_windows_limite_au_reseau_local (tenants.tests.PortsDuClusterTests.test_pare_feu_windows_limite_au_reseau_local) (machine='serveur') ... FAIL
+  test_pare_feu_windows_limite_au_reseau_local (tenants.tests.PortsDuClusterTests.test_pare_feu_windows_limite_au_reseau_local) (machine='temoin') ... FAIL
+  test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='serveur', service='amane-etcd', publication='2379:2379') ... FAIL
+  test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='serveur', service='amane-etcd', publication='2380:2380') ... FAIL
+  test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='serveur', service='amane-postgresql', publication='5432:5432') ... FAIL
+  test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='serveur', service='amane-postgresql', publication='8008:8008') ... FAIL
+  test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='temoin', service='amane-etcd', publication='2379:2379') ... FAIL
+  test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='temoin', service='amane-etcd', publication='2380:2380') ... FAIL
+FAIL: test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='serveur', publication='2379:2379')
+FAIL: test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='serveur', publication='2380:2380')
+FAIL: test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='serveur', publication='5432:5432')
+FAIL: test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='serveur', publication='8008:8008')
+FAIL: test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='temoin', publication='2379:2379')
+FAIL: test_aucun_port_du_cluster_sur_toutes_les_interfaces (tenants.tests.PortsDuClusterTests.test_aucun_port_du_cluster_sur_toutes_les_interfaces) (machine='temoin', publication='2380:2380')
+FAIL: test_pare_feu_windows_limite_au_reseau_local (tenants.tests.PortsDuClusterTests.test_pare_feu_windows_limite_au_reseau_local) (machine='serveur')
+FAIL: test_pare_feu_windows_limite_au_reseau_local (tenants.tests.PortsDuClusterTests.test_pare_feu_windows_limite_au_reseau_local) (machine='temoin')
+FAIL: test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='serveur', service='amane-etcd', publication='2379:2379')
+FAIL: test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='serveur', service='amane-etcd', publication='2380:2380')
+FAIL: test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='serveur', service='amane-postgresql', publication='5432:5432')
+FAIL: test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='serveur', service='amane-postgresql', publication='8008:8008')
+FAIL: test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='temoin', service='amane-etcd', publication='2379:2379')
+FAIL: test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) (machine='temoin', service='amane-etcd', publication='2380:2380')
+Ran 3 tests in 0.064s
+FAILED (failures=14)

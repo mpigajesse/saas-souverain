@@ -74,7 +74,12 @@ services:
     networks: [amane]
     # Configuration (ETCD_*) produite par l'amorçage.
     command: ["sh", "-c", ". /amane/etcd/etcd.env && exec etcd"]
-    ports: ["2379:2379", "2380:2380"]
+    # Publiés sur l'IP de la machine seulement, pas sur toutes ses interfaces
+    # (F2) : etcd n'a pas d'authentification, il ne doit être joint que par
+    # les machines du cluster.
+    ports:
+      - "${NODE_IP:?NODE_IP absent du .env}:2379:2379"
+      - "${NODE_IP:?NODE_IP absent du .env}:2380:2380"
     volumes:
       - etcd-data:/etcd-data
       - etcd-conf:/amane/etcd
@@ -121,7 +126,11 @@ services:
     hostname: "${NODE_HOSTNAME}"
     restart: unless-stopped
     networks: [amane]
-    ports: ["5432:5432", "8008:8008"]
+    # Réplication et API Patroni, jointes par les autres serveurs : IP de la
+    # machine seulement (F2).
+    ports:
+      - "${NODE_IP:?NODE_IP absent du .env}:5432:5432"
+      - "${NODE_IP:?NODE_IP absent du .env}:8008:8008"
     # Mots de passe du cluster, écrits par l'orchestrateur local.
     command:
       - /bin/sh

@@ -171,8 +171,10 @@ class ComposeServeurTests(BasePile):
         self.assertIn('-portail=${SAAS_URL}', init)
 
     def test_etcd_et_postgresql_joignables_par_les_autres_machines(self):
-        self.assertEqual(self.doc['services']['amane-etcd']['ports'], ['2379:2379', '2380:2380'])
-        self.assertEqual(self.doc['services']['amane-postgresql']['ports'], ['5432:5432', '8008:8008'])
+        # Par l'IP de la machine seulement (F2), pas sur toutes ses interfaces.
+        ip = '${NODE_IP:?NODE_IP absent du .env}'
+        self.assertEqual(self.doc['services']['amane-etcd']['ports'], [f'{ip}:2379:2379', f'{ip}:2380:2380'])
+        self.assertEqual(self.doc['services']['amane-postgresql']['ports'], [f'{ip}:5432:5432', f'{ip}:8008:8008'])
         self.assertNotIn('ports', self.doc['services']['amane-haproxy'])
 
     def test_voie_par_jeton_identique_a_la_voie_par_session(self):
@@ -234,8 +236,8 @@ class InstalleursTests(BasePile):
     def test_pare_feu(self):
         serveur = self.textes('serveur')
         self.assertIn('2379 2380 5432 8008', serveur['linux'][0])
-        self.assertIn('localport=2379,2380', serveur['windows'][0])
-        self.assertIn('localport=5432,8008', serveur['windows'][0])
+        self.assertIn('-LocalPort 2379,2380', serveur['windows'][0])
+        self.assertIn('-LocalPort 5432,8008', serveur['windows'][0])
 
     def test_ancienne_pile_arretee_sans_perdre_ses_volumes(self):
         for os_type, (texte, _) in self.textes().items():
@@ -828,6 +830,54 @@ class ManifesteDurciTests(TestCase):
         for fichier in presents:
             with self.subTest(manifeste=fichier.parent.name):
                 valider(json.loads(fichier.read_text(encoding='utf-8')))
+
+
+class PortsDuClusterTests(BasePile):
+    """F2 — etcd, PostgreSQL et Patroni publiés sur l'IP de la machine
+    seulement, jamais sur toutes les interfaces ; pare-feu Windows limité au
+    réseau local (et au réseau Tailscale du banc)."""
+
+    textes = InstalleursTests.textes
+
+    PORTS_CLUSTER = {'2379', '2380', '5432', '8008'}
+
+    def _publications(self, type_machine):
+        doc = yaml.safe_load(corps(self.compose(type_machine)))
+        for nom, service in doc['services'].items():
+            for publication in service.get('ports', []):
+                yield nom, str(publication)
+
+    def test_ports_du_cluster_lies_a_node_ip(self):
+        for type_machine, attendus in (('serveur', self.PORTS_CLUSTER), ('temoin', {'2379', '2380'})):
+            vus = set()
+            for nom, publication in self._publications(type_machine):
+                port = publication.rsplit(':', 1)[-1]
+                if port in self.PORTS_CLUSTER:
+                    vus.add(port)
+                    with self.subTest(machine=type_machine, service=nom, publication=publication):
+                        self.assertTrue(publication.startswith('${NODE_IP:?'), publication)
+            self.assertEqual(vus, attendus, type_machine)
+
+    def test_aucun_port_du_cluster_sur_toutes_les_interfaces(self):
+        for type_machine in ('serveur', 'temoin'):
+            for nom, publication in self._publications(type_machine):
+                if publication.rsplit(':', 1)[-1] in self.PORTS_CLUSTER:
+                    with self.subTest(machine=type_machine, publication=publication):
+                        self.assertNotRegex(publication, r'^\d+:\d+$')
+                        self.assertFalse(publication.startswith('0.0.0.0:'))
+
+    def test_pare_feu_windows_limite_au_reseau_local(self):
+        for type_machine in ('serveur', 'temoin'):
+            texte = self.textes(type_machine)['windows'][0]
+            regles = [l for l in texte.splitlines() if 'New-NetFirewallRule' in l]
+            with self.subTest(machine=type_machine):
+                self.assertTrue(regles)
+                for regle in regles:
+                    self.assertIn('-RemoteAddress LocalSubnet,100.64.0.0/10', regle)
+                # Les règles ouvertes à tous des versions précédentes sont retirées.
+                for nom in ('Amane-PME-etcd', 'Amane-PME-PostgreSQL', 'Amane-PME-Noeud'):
+                    self.assertIn(f'netsh advfirewall firewall delete rule name="{nom}"', texte)
+                self.assertNotIn('netsh advfirewall firewall add rule', texte)
 
 
 class PgAdminConfineTests(BasePile):

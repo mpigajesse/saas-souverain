@@ -31,9 +31,10 @@ avant/après, commit.
 
 | ID | Domaine | Problème (résumé) | Gravité | Lot | Statut |
 |---|---|---|---|---|---|
-| F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans connexion (mode bureau), avec tous les mots de passe PostgreSQL dans son environnement | Critique | 2 | 🟢 Corrigé (commit en attente) |
+| F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans connexion (mode bureau), avec tous les mots de passe PostgreSQL dans son environnement | Critique | 2 | 🟢 Corrigé (`bd0ba02`) |
 | F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🔴 Ouvert |
-| F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🔴 Ouvert |
+| F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés (commit en attente) ; filtrage Linux : F2b ; authentification et TLS : lot 4 |
+| F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🔴 Ouvert — traité par le maillage WireGuard (décision du 2026-12-01) |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
@@ -519,6 +520,10 @@ tenant ».
 ### Lot 4 — Transport (TLS)
 
 Lot d'architecture : il commence par une décision (points à arbitrer S3).
+**Il s'ouvre par le maillage WireGuard du cluster** (décision F2b du
+2026-12-01) : etcd, PostgreSQL et Patroni publiés sur l'interface WireGuard
+seulement, ce qui ferme aussi l'exposition au réseau local sous Linux, où le
+pare-feu ne filtre pas les ports publiés par Docker.
 
 1. **Portail éditeur** : reverse proxy TLS (Caddy ou Traefik) avec certificat
    public ; backend servi par gunicorn (ou uvicorn) au lieu de `runserver`,
@@ -930,7 +935,7 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
 
 ### 2026-12-01 — Lot 2 — F1 — pgAdmin
 
-- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Statut** : 🟢 Corrigé
 - **Constat aggravé à la lecture du gabarit** : au-delà de ce que relevait
   A-05, `PGADMIN_CONFIG_SERVER_MODE: "False"` met pgAdmin en **mode bureau,
   sans aucune page de connexion** (le mot de passe pgAdmin généré n'était
@@ -997,6 +1002,72 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
     dans cette étape ;
   - le profil `outils` suppose Docker Compose v2 (profils) : c'est déjà le
     cas des deux installeurs (`docker compose`).
+- **Commit** : `bd0ba02` — `fix(securite): F1 — pgAdmin local, désactivé par défaut, connexion obligatoire` (poussé sur `main3`).
+
+### 2026-12-01 — Lot 2 — F2 — Services du cluster (première partie)
+
+- **Statut** : 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés (commit en
+  attente du feu vert). Restent : **F2b** (filtrage Linux, décision
+  attendue) et l'authentification et le chiffrement d'etcd, PostgreSQL et
+  Patroni (**lot 4**).
+- **Constat nouveau** : sous Linux, **ufw et firewalld ne filtrent pas les
+  ports publiés par Docker**, qui passent par ses propres règles iptables
+  (DNAT puis chaîne `FORWARD`), avant celles du pare-feu. Les `ufw allow`
+  de l'installeur n'ouvraient donc rien de plus, et un `ufw deny` n'aurait
+  rien fermé : sur une machine Linux, etcd, PostgreSQL et Patroni étaient
+  joignables depuis **toutes** les interfaces, quel que soit le pare-feu.
+  Sous Windows, Docker Desktop publie les ports par un processus de l'hôte :
+  le pare-feu Windows s'applique.
+- **Fichiers** : `templates/tenants/docker-compose.yml.tmpl`,
+  `templates/tenants/docker-compose-temoin.yml.tmpl`,
+  `templates/tenants/install-windows.bat.tmpl`,
+  `templates/tenants/install-linux.sh.tmpl`, `tenants/tests.py`
+- **Correctif** :
+  - **liaison à l'IP de la machine** : etcd (2379, 2380, serveur et témoin),
+    PostgreSQL (5432) et Patroni (8008) publiés sur
+    `${NODE_IP:?NODE_IP absent du .env}` au lieu de toutes les interfaces.
+    Efficace sous Linux comme sous Windows : plus d'exposition sur les autres
+    cartes (Wi-Fi public, VPN, réseaux de VM). Sans `NODE_IP`, la pile refuse
+    de démarrer avec un message explicite au lieu de publier partout ;
+  - **pare-feu Windows limité en source** : règles recréées par
+    `New-NetFirewallRule … -RemoteAddress LocalSubnet,100.64.0.0/10` (réseau
+    local de la machine + réseau Tailscale du banc), après suppression des
+    règles des versions précédentes, ouvertes à toute adresse. `100.64.0.0/10`
+    est nécessaire : l'interface Tailscale est en /32 sous Windows, et
+    `LocalSubnet` seul aurait exclu les pairs du banc ;
+  - **installeur Linux** : commentaire corrigé, il ne prétend plus que ufw
+    protège ces ports.
+- **Preuve avant** : `PortsDuClusterTests` → **14 échecs** (6 publications
+  sur toutes les interfaces, règles Windows sans restriction de source)
+  (`docs/tests/artifacts-securite/f2-avant.txt`).
+- **Preuve après** (`docs/tests/artifacts-securite/f2-apres.txt`) :
+  - `PortsDuClusterTests` → 3 tests OK ;
+  - `docker compose config` sur les composes générés : `host_ip` = `NODE_IP`
+    pour les 6 publications ; sans `NODE_IP` → `rc=1`, « NODE_IP absent du
+    .env » ;
+  - **Docker Desktop sous Windows respecte la liaison** (cas d'enorah) :
+    serveur publié sur `192.168.7.7` → 200 par cette IP, connexion refusée
+    par `127.0.0.1`, l'Ethernet et Tailscale ;
+  - syntaxe de la règle Windows validée par `-WhatIf` (aucune règle créée).
+- **Non-régression** : `manage.py test` → **179 tests OK** (ordre normal et
+  `--reverse`) ; suite D 12/12. `test_etcd_et_postgresql_joignables_par_les_autres_machines`
+  et `test_pare_feu` adaptés à la nouvelle forme.
+- **Effets de bord / limites** :
+  - sur le serveur lui-même, etcd, PostgreSQL et Patroni ne répondent plus
+    sur `127.0.0.1` : passer par `NODE_IP` ou par `docker exec` (les
+    installeurs et la pile n'utilisent pas `localhost`, vérifié) ;
+  - si l'IP de la machine change (DHCP), la pile ne démarre plus. Elle était
+    déjà inutilisable dans ce cas (les membres etcd et Patroni annoncent
+    `NODE_IP`), mais l'échec est maintenant immédiat : IP fixe à exiger
+    dans la fiche d'installation ;
+  - **la restriction de source ne vaut que sous Windows** tant que F2b n'est
+    pas traité. Décision du 2026-12-01 (option 2) : pas de règles iptables
+    `DOCKER-USER` ; F2b est traité au lot 4 par le maillage WireGuard, qui
+    ouvre ce lot ;
+  - **etcd reste sans authentification et PostgreSQL sans TLS** : une machine
+    du réseau local peut encore écrire dans etcd. Seuls l'authentification
+    et le chiffrement (lot 4 : TLS etcd, SSL PostgreSQL, authentification
+    Patroni, ou maillage WireGuard) ferment ce risque.
 - **Commit** : en attente.
 
 ---
@@ -1014,6 +1085,7 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
 | F6 | Comment protéger l'AK au repos ? | Exiger le chiffrement de disque (bloquant à l'installation, pas seulement remonté) ; TPM plus tard | — |
 | C-05 | Trame tronquée en fin de journal : erreur ou réparation automatique ? | Erreur par défaut + réparation explicite au démarrage du nœud, journalisée | — |
 | S3 | TLS : reverse proxy, TLS natif ou maillage WireGuard ? | Reverse proxy pour le portail et le relais ; certificat auto-signé pour la console ; WireGuard pour le cluster | — |
+| F2b | Filtrage par source sous Linux (ports publiés par Docker) | Règles dans la chaîne `DOCKER-USER` (seule chaîne que Docker laisse à l'administrateur), posées par l'installeur et rejouées au démarrage par le service `amane-pme` : ports 2379, 2380, 5432, 8008 acceptés depuis le sous-réseau de `NODE_IP` (et `100.64.0.0/10`), refusés sinon. À valider sur une machine Linux du banc avant diffusion. Alternative : attendre le maillage WireGuard du lot 4 et ne publier ces ports que sur l'interface WireGuard | **Option 2 validée le 2026-12-01** : pas de règles iptables ; le lot 4 commence par le maillage WireGuard, et les ports du cluster ne seront publiés que sur l'interface WireGuard |
 
 ### Note A-09 — Protection du code de l'éditeur tiers
 

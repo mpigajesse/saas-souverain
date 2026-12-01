@@ -1,0 +1,32 @@
+# F2 après correctif
+
+## manage.py test tenants.tests.PortsDuClusterTests -v 2
+
+test_pare_feu_windows_limite_au_reseau_local (tenants.tests.PortsDuClusterTests.test_pare_feu_windows_limite_au_reseau_local) ... ok
+test_ports_du_cluster_lies_a_node_ip (tenants.tests.PortsDuClusterTests.test_ports_du_cluster_lies_a_node_ip) ... ok
+Ran 3 tests in 0.090s
+OK
+
+## docker compose config sur les composes générés par le portail (NODE_IP=192.168.7.10)
+
+serveur : host_ip 192.168.7.10 pour 2379, 2380, 5432, 8008
+témoin  : host_ip 192.168.7.10 pour 2379, 2380
+
+## Sans NODE_IP dans le .env : refus explicite (rc=1)
+
+error while interpolating services.amane-etcd.ports.[]: required variable NODE_IP is missing a value: NODE_IP absent du .env
+error while interpolating services.amane-postgresql.ports.[]: required variable NODE_IP is missing a value: NODE_IP absent du .env
+
+## Docker Desktop sous Windows respecte la liaison à une IP (poste éditeur)
+
+docker run -p 192.168.7.7:55379:8080 busybox httpd
+192.168.7.7 (Wi-Fi, IP liée) -> 200
+127.0.0.1                    -> connexion refusée
+192.168.1.1 (Ethernet)       -> connexion refusée
+100.64.0.6 (Tailscale)       -> connexion refusée
+
+## Pare-feu Windows : syntaxe validée sans effet (-WhatIf)
+
+New-NetFirewallRule -DisplayName 'Amane-PME-essai' -Direction Inbound -Protocol TCP -LocalPort 2379,2380 -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow -WhatIf
+-> paramètres acceptés. L'interface Tailscale de ce poste est en /32 (100.64.0.6/32) :
+   LocalSubnet seul n'inclurait pas les pairs Tailscale, d'où 100.64.0.0/10.

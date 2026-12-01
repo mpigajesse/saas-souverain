@@ -239,14 +239,18 @@ exit /b 1
 :: [7/8] Pare-feu : etcd 2379/2380 sur toutes les machines ; sur un serveur,
 :: PostgreSQL 5432, API Patroni 8008 et noeud en plus. pgAdmin (5050) n'ecoute
 :: que sur 127.0.0.1 : il n'est jamais ouvert au reseau (F1).
+:: Sources admises (F2) : le reseau local de la machine et le reseau Tailscale
+:: (100.64.0.0/10) du banc. Les regles des versions precedentes, ouvertes a
+:: toute adresse, sont retirees puis recreees.
 :: ---------------------------------------------------------------------------
-echo [7/8] Ouverture du pare-feu...
-netsh advfirewall firewall add rule name="Amane-PME-etcd" protocol=TCP dir=in localport=2379,2380 action=allow >nul 2>&1
-if /I not "!TYPE_MACHINE!"=="serveur" goto PAREFEU_READY
-netsh advfirewall firewall add rule name="Amane-PME-PostgreSQL" protocol=TCP dir=in localport=5432,8008 action=allow >nul 2>&1
-:: La regle des versions precedentes ouvrait aussi 5050 : la remplacer.
+echo [7/8] Ouverture du pare-feu (reseau local)...
+netsh advfirewall firewall delete rule name="Amane-PME-etcd" >nul 2>&1
+netsh advfirewall firewall delete rule name="Amane-PME-PostgreSQL" >nul 2>&1
 netsh advfirewall firewall delete rule name="Amane-PME-Noeud" >nul 2>&1
-netsh advfirewall firewall add rule name="Amane-PME-Noeud" protocol=TCP dir=in localport=!WEB_PORT! action=allow >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-etcd' -Direction Inbound -Protocol TCP -LocalPort 2379,2380 -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
+if /I not "!TYPE_MACHINE!"=="serveur" goto PAREFEU_READY
+powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-PostgreSQL' -Direction Inbound -Protocol TCP -LocalPort 5432,8008 -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-Noeud' -Direction Inbound -Protocol TCP -LocalPort !WEB_PORT! -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
 
 :PAREFEU_READY
 

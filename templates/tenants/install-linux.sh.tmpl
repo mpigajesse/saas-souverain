@@ -168,6 +168,11 @@ fi
 # etcd 2379/2380 sur toutes les machines ; sur un serveur, PostgreSQL 5432,
 # API Patroni 8008 et nœud en plus. pgAdmin (5050) n'écoute que sur
 # 127.0.0.1 : il n'est jamais ouvert au réseau (F1).
+# ATTENTION (F2) : ufw et firewalld ne filtrent PAS les ports publiés par
+# Docker, qui passent par ses propres règles iptables. Ces règles n'ouvrent
+# donc rien de plus ; ce qui limite l'exposition, c'est la publication sur
+# NODE_IP seulement (docker-compose.yml). Le filtrage par source se fait dans
+# la chaîne DOCKER-USER (point F2b de BUGS_ET_CORRECTIFS_SECURITE.md).
 if [ "$TYPE_MACHINE" = "serveur" ]; then
     PORTS="2379 2380 5432 8008 ${WEB_PORT}"
 else
