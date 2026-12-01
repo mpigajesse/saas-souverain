@@ -6,6 +6,9 @@ avant/après, commit.
 
 - **Ouvert le** : 2026-12-01
 - **Base** : `main3` @ `2127715` (fusion de la campagne de tests du 2026-11-25)
+- **Branche de travail** : `correctifs-securite`, créée le 2026-12-01 depuis
+  `main3` @ `adfd372` (elle contient tous les correctifs déjà faits, aussi
+  présents sur `main3`) ; les correctifs suivants y sont poussés
 - **Sources** : `docs/tests/REGISTRE.md`, `docs/tests/{C-CRYPTO,N-NOEUD,R-RELAIS,D-PORTAIL,SECURITE,SOUVERAINETE,L-02-12}.md`,
   plus une relecture du code (points marqués « hors campagne »).
 
