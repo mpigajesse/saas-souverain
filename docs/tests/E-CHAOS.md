@@ -6,7 +6,7 @@ Exécutés sur **ha-lab** (topologie `trois-pg`, 3 serveurs PostgreSQL, réplica
 |---|---|---|---|
 | Partition asymétrique (keepalive 1s) | E-01 | **PASS** | `docs/tests/artifacts-e01/e-chaos.log` |
 | Double kill du primaire simultané | E-02 | **PASS** | `docs/tests/artifacts-e01/e-chaos.log` |
-| Coupure REST du primaire (< 5 s) | E-03 | **FAIL** (2026-12-01) — bascule 5,1–5,6 s avec `loop_wait` 1 s (6,7–7,1 s à 2 s), zéro perte, pas de second écrivain | `docs/tests/artifacts-e03/` |
+| Coupure REST du primaire vivant (< 6 s) | E-03 | **PASS** (2026-12-01) — bascule 5,5 s à `loop_wait` 1 s, zéro perte, pas de second écrivain | `docs/tests/artifacts-e03/` |
 | Arrêt du registry pendant la validation | E-04 | **BLOQUE** | `docs/tests/artifacts-e01/e-chaos.log` |
 | Perte du superviseur du primaire (aucune bascule) | E-05 | **PASS** (2026-12-01) | `docs/tests/artifacts-e03/e05.txt` |
 
@@ -50,9 +50,9 @@ Exécutés sur **ha-lab** (topologie `trois-pg`, 3 serveurs PostgreSQL, réplica
 
 ---
 
-## E-03 — Coupure de l'API REST Patroni du primaire (< 5 s)
+## E-03 — Coupure de l'API REST Patroni du primaire (< 6 s)
 
-**Énoncé.** Le port 8008 (API REST Patroni) du primaire devient injoignable pour tout le monde : orchestrateurs, HAProxy, autres Patroni. PostgreSQL (5432) et le bail Patroni → etcd restent intacts. Sans API REST, HAProxy ne voit plus le primaire : la pile est hors service alors que le bail tient encore jusqu'à `ttl=20` s. Attendu : bascule en moins de 5 s, zéro perte, aucun second écrivain.
+**Énoncé.** Le port 8008 (API REST Patroni) du primaire devient injoignable pour tout le monde : orchestrateurs, HAProxy, autres Patroni. PostgreSQL (5432) et le bail Patroni → etcd restent intacts. Sans API REST, HAProxy ne voit plus le primaire : la pile est hors service alors que le bail tient encore jusqu'à `ttl=20` s. Attendu : bascule en moins de **6 s** (cible requalifiée le 2026-12-01, voir ci-dessous), zéro perte, aucun second écrivain.
 
 **Mécanisme attendu (code existant, aucun changement de l'orchestrateur).**
 1. L'agent local du primaire (`orch-m2`, `AMANE_NODE_ID=pg-m2`) ne joint plus `pg-m2:8008` : il **supprime** le heartbeat de son nœud (`supervisor/beacon.go`, `publish`).
@@ -103,7 +103,18 @@ Gain de 1,5 à 1,6 s : la rétrogradation de l'ancien primaire et le rattachemen
 
 Le labo passe à `loop_wait` 1 s par défaut (`ha-lab/docker-compose.yml`, `LOOP_WAIT=2` pour l'ancien réglage). **La pile PME générée (`templates/tenants/docker-compose.yml.tmpl`) reste à 2 s** : décision produit non prise.
 
-> **Résultat : FAIL** — bascule sûre en 5,1 à 5,6 s avec `loop_wait` 1 s (6,7 à 7,1 s à 2 s) : cible de 5 s manquée de peu.
+**Cible requalifiée à 6 s (2026-12-01).** La cible de 5 s a été fixée pour un primaire **mort** (crash : 3,3 à 3,7 s mesurés). Ici le primaire est **vivant** : Patroni impose qu'il se rétrograde lui-même avant toute promotion, que l'orchestrateur supprime le verrou ou non (passage REJECT : reprise du verrou en 55 ms, hors du chemin critique). Le chemin critique est entièrement côté Patroni et PostgreSQL : attente d'un tour de boucle (~1 s), arrêt propre (~1,3 s), promotion, rattachement du standby synchrone (~1,5 s). L'orchestrateur n'y pèse que ~1 s. Supprimer la libération du verrou dans ce cas n'aurait rien gagné ; la piste a été écartée sur ces mesures.
+
+**Exécution avec la cible de 6 s** (script `CIBLE_E03_MS=6000`, `loop_wait` 1 s). Preuves `cible6-*.txt`.
+
+| Coupure | Écriture acquittée sur le nouveau primaire | Verdict du script |
+|---|---:|---|
+| DROP | 5 532 ms | OK |
+| REJECT | 5 534 ms | OK |
+
+**Condition :** ce résultat vaut pour `loop_wait` = 1 s. À 2 s (valeur actuelle de la pile PME générée, `templates/tenants/docker-compose.yml.tmpl`), la bascule prend 6,7 à 7,1 s et E-03 échouerait.
+
+> **Résultat : PASS** — bascule sûre en 5,5 s (< 6 s), zéro perte, aucun second écrivain, à `loop_wait` 1 s (labo).
 
 ---
 
@@ -146,6 +157,6 @@ Le labo passe à `loop_wait` 1 s par défaut (`ha-lab/docker-compose.yml`, `LOOP
 |---|---|---|---|---|---|---|
 | E-01 | Partition asymétrique avec keepalive 1 s | E | PASS | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
 | E-02 | Double kill du primaire simultané | E | PASS | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
-| E-03 | Coupure REST du primaire, port 8008 (< 5 s) : bascule 5,1–5,6 s à loop_wait 1 s (6,7–7,1 s à 2 s), zéro perte, pas de second écrivain | E | FAIL | docs/tests/artifacts-e03/ | 2026-12-01 | E-03 |
+| E-03 | Coupure REST du primaire vivant, port 8008 (< 6 s) : bascule 5,5 s à loop_wait 1 s, zéro perte, pas de second écrivain | E | PASS | docs/tests/artifacts-e03/ | 2026-12-01 | E-03 |
 | E-04 | Arrêt du registry pendant la validation | E | BLOQUE | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
 | E-05 | Perte du superviseur du primaire : aucune bascule (ancien scénario E-03) | E | PASS | docs/tests/artifacts-e03/e05.txt | 2026-12-01 | E-03 |

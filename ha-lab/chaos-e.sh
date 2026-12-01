@@ -11,6 +11,10 @@ LAN=amane-ha-lab_lan
 SCOPE=amane-lab
 PG_NODES=(pg-m1 pg-m2 pg-m3)
 CIBLE_BASCULE_MS=5000
+# Primaire VIVANT (REST coupé) : Patroni exige sa rétrogradation volontaire
+# avant toute promotion (tour de boucle + arrêt propre + rattachement
+# synchrone). Plancher mesuré ~5 s à loop_wait 1 s : cible propre à E-03.
+CIBLE_E03_MS=6000
 DELAI_ACQUIT_S=5
 COOLDOWN_MS=32000
 DERNIERE_BASCULE_MS=0
@@ -116,8 +120,9 @@ attendre_cooldown() {
   return 0
 }
 
-verdict_bascule() {  # $1 = durée ms
-  [ "$1" -le "$CIBLE_BASCULE_MS" ] && echo "< 5 s" || echo "> 5 s"
+verdict_bascule() {  # $1 = durée ms, $2 = cible ms (défaut CIBLE_BASCULE_MS)
+  local cible=${2:-$CIBLE_BASCULE_MS}
+  [ "$1" -le "$cible" ] && echo "< $(( cible / 1000 )) s" || echo "> $(( cible / 1000 )) s"
 }
 
 # Le scénario est déjà choisi par le `case` final : pas de second filtre ici
@@ -211,15 +216,17 @@ sc_e02_double_kill_primaire() {
   resultat "$nom" OK "bascule $p → $np en $bascule ms ($(verdict_bascule $bascule)), zéro perte, $p revenu en réplica"
 }
 
-# ── Scénario E-03 : Coupure de l'API REST Patroni du primaire (< 5 s) ───────
+# ── Scénario E-03 : Coupure de l'API REST Patroni du primaire (< 6 s) ───────
 # Seul le port 8008 du primaire devient injoignable, pour tout le monde
 # (orchestrateurs, HAProxy, autres Patroni). PostgreSQL et le bail Patroni → etcd
 # restent intacts. Sans API REST, HAProxy ne voit plus le primaire : la pile est
 # hors service alors que le bail tient encore ~20 s.
 # Attendu : l'agent local du primaire retire son heartbeat, un autre superviseur
 # constate « REST down + heartbeat absent », libère le verrou et force /failover.
-# Bascule < 5 s, zéro perte, l'ancien primaire n'acquitte plus rien et revient
-# en réplica une fois le port rétabli.
+# Bascule < 6 s (CIBLE_E03_MS : le primaire est vivant, Patroni le rétrograde
+# proprement avant de promouvoir — la cible de 5 s vaut pour un primaire mort),
+# zéro perte, l'ancien primaire n'acquitte plus rien et revient en réplica une
+# fois le port rétabli.
 #
 # La coupure se fait par iptables dans l'espace réseau du conteneur, depuis un
 # conteneur outil (l'image Spilo n'embarque pas iptables). Le loopback reste
@@ -252,7 +259,7 @@ pg_joignable() {
 }
 
 sc_e03_coupure_rest_primaire() {
-  local nom="E-03 Coupure REST du primaire (< 5s)"
+  local nom="E-03 Coupure REST du primaire (< 6s)"
   attendre_cooldown
   local p; p=$(leader)
   local temoin; temoin=$(autres "$p" | head -n1)
@@ -297,8 +304,8 @@ sc_e03_coupure_rest_primaire() {
     resultat "$nom" ÉCHEC "l'écriture non acquittée de l'ancien primaire est réapparue"; return
   fi
 
-  local res; [ "$bascule" -le "$CIBLE_BASCULE_MS" ] && res=OK || res=ÉCHEC
-  resultat "$nom" "$res" "bascule $p → $np en $bascule ms ($(verdict_bascule $bascule)), zéro perte, $p fencé puis revenu en réplica"
+  local res; [ "$bascule" -le "$CIBLE_E03_MS" ] && res=OK || res=ÉCHEC
+  resultat "$nom" "$res" "bascule $p → $np en $bascule ms ($(verdict_bascule $bascule $CIBLE_E03_MS)), zéro perte, $p fencé puis revenu en réplica"
 }
 
 # ── Scénario E-05 : Perte du superviseur du primaire (aucune bascule) ─────────

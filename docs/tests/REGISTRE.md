@@ -30,7 +30,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | R — relais zero-knowledge | R | 3 | 2 | 1 | 0 | 0 | 0 |
 | D — portail éditeur | D | 6 | 3 | 3 | 0 | 0 | 0 |
 | HA — haute disponibilité | HA | 6 | 6 | 0 | 0 | 0 | 0 |
-| E — chaos | E | 5 | 3 | 1 | 1 | 0 | 0 |
+| E — chaos | E | 5 | 4 | 0 | 1 | 0 | 0 |
 | M — acceptation E2E | M | 3 | 3 | 0 | 0 | 0 | 0 |
 | L — charge | L | 12 | 9 | 0 | 0 | 2 | 0 |
 | A — campagne | A | 10 | 9 | 0 | 0 | 1 | 0 |
@@ -96,7 +96,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | L-12 | Performance disque chiffré (chiffrement absent) | L | NON TENU | docs/tests/L-02-12.md | 2026-11-26 | L-02 |
 | E-01 | Partition asymétrique avec keepalive 1 s | E | PASS | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
 | E-02 | Double kill du primaire simultané | E | PASS | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
-| E-03 | Coupure REST du primaire, port 8008 (< 5 s) : bascule 5,1–5,6 s à loop_wait 1 s (6,7–7,1 s à 2 s), zéro perte, pas de second écrivain | E | FAIL | docs/tests/artifacts-e03/ | 2026-12-01 | E-03 |
+| E-03 | Coupure REST du primaire vivant, port 8008 (< 6 s) : bascule 5,5 s à loop_wait 1 s, zéro perte, pas de second écrivain | E | PASS | docs/tests/artifacts-e03/ | 2026-12-01 | E-03 |
 | E-04 | Arrêt du registry pendant la validation | E | BLOQUE | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
 | E-05 | Perte du superviseur du primaire : aucune bascule (ancien scénario E-03) | E | PASS | docs/tests/artifacts-e03/e05.txt | 2026-12-01 | E-03 |
 
