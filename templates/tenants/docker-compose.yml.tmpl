@@ -232,9 +232,10 @@ services:
     # (manifeste) puis exécute la commande d'origine de l'image.
     entrypoint: ["/amane/bin/orchestrator", "lancer", "-secrets=/amane/secrets-application/application.env", "--"]
     command: {{ application.commande }}
-{% endif %}{% if application.environnement %}    environment:
+{% endif %}{% if application.environnement or application.pre_start %}    environment:
 {% for nom, valeur in application.environnement %}      {{ nom }}: {{ valeur }}
-{% endfor %}{% endif %}    volumes:
+{% endfor %}{% if application.pre_start %}      AMANE_PRE_START: {{ application.pre_start }}
+{% endif %}{% endif %}    volumes:
 {% if application.base %}      # Ses seuls identifiants : jamais le volume `secrets` du cluster, qui
       # contient le mot de passe du superutilisateur PostgreSQL (joignable par
       # HAProxy depuis le réseau de l'application).
