@@ -18,6 +18,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework import status
 
@@ -159,6 +160,9 @@ class RoleBoundaryTests(TestCase):
 class AuthEndpointTests(TestCase):
     """`/api/auth/` — forme de l'objet User et cycle login/me/logout."""
 
+    def setUp(self):
+        cache.clear()  # limites de tentatives (S1)
+
     @classmethod
     def setUpTestData(cls):
         cls.staff = User.objects.create_user(
@@ -240,6 +244,11 @@ class RegisterTests(TestCase):
         'password': 'MotDePasseSolide!2026',
         'password_confirm': 'MotDePasseSolide!2026',
     }
+
+    def setUp(self):
+        # Les limites de tentatives (S1) comptent dans le cache : chaque test
+        # repart de zéro, quel que soit l'ordre d'exécution.
+        cache.clear()
 
     def test_inscription_cree_compte_tenant_et_licence_dessai(self):
         response = self.client.post('/api/auth/register/', self.PAYLOAD)
@@ -489,6 +498,7 @@ class NodeImagePmeDownloadTests(TestCase):
         )
 
     def setUp(self):
+        cache.clear()  # limites de tentatives (S1)
         tmp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(tmp_dir.cleanup)
         self.media_root = Path(tmp_dir.name)
@@ -654,3 +664,99 @@ class DetectionAdresseNoeudTests(TestCase):
 
         d = Device.objects.get(installation_id='aaaaaaaa-0000-0000-0000-000000000005')
         self.assertEqual(d.node_addr, '10.128.177.88:9001')
+
+
+class LimitesDeTentativesTests(TestCase):
+    """S1 — limites de tentatives sur les routes publiques (`api/limites.py`)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User.objects.create_user(username='editeur', password='bon-mot-de-passe')
+        User.objects.create_user(username='autre', password='autre-mot-de-passe')
+
+    def setUp(self):
+        cache.clear()
+
+    def _connexion(self, nom, mot_de_passe, ip='10.0.0.1', **entetes):
+        return self.client.post('/api/auth/login/', {'username': nom, 'password': mot_de_passe},
+                                content_type='application/json', REMOTE_ADDR=ip, **entetes)
+
+    def test_connexion_limitee_par_ip(self):
+        for i in range(10):
+            self.assertEqual(self._connexion(f'inconnu{i}', 'x').status_code, 400)
+        r = self._connexion('editeur', 'bon-mot-de-passe')
+        self.assertEqual(r.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertIn('Retry-After', r)
+        self.assertTrue(r.json()['detail'].startswith('Trop de tentatives. Réessayez dans '), r.json())
+        # Une autre adresse n'est pas concernée.
+        self.assertEqual(self._connexion('editeur', 'bon-mot-de-passe', ip='10.0.0.2').status_code, 200)
+
+    def test_compte_bloque_apres_dix_echecs_quelle_que_soit_l_ip(self):
+        for i in range(10):
+            self.assertEqual(self._connexion('editeur', 'faux', ip=f'10.0.1.{i}').status_code, 400)
+        r = self._connexion('editeur', 'bon-mot-de-passe', ip='10.0.2.1')
+        self.assertEqual(r.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        # Les autres comptes ne sont pas touchés.
+        self.assertEqual(self._connexion('autre', 'autre-mot-de-passe', ip='10.0.2.2').status_code, 200)
+
+    def test_compte_inexistant_traite_comme_un_autre(self):
+        # Pas d'énumération : un nom inconnu est compté et bloqué de la même façon.
+        for i in range(10):
+            self._connexion('personne', 'faux', ip=f'10.0.3.{i}')
+        self.assertEqual(self._connexion('personne', 'faux', ip='10.0.4.1').status_code, 429)
+
+    def test_connexion_reussie_remet_le_compteur_a_zero(self):
+        for i in range(9):
+            self._connexion('editeur', 'faux', ip=f'10.0.5.{i}')
+        self.assertEqual(self._connexion('editeur', 'bon-mot-de-passe', ip='10.0.6.1').status_code, 200)
+        for i in range(9):
+            self.assertEqual(self._connexion('editeur', 'faux', ip=f'10.0.7.{i}').status_code, 400)
+        self.assertEqual(self._connexion('editeur', 'bon-mot-de-passe', ip='10.0.8.1').status_code, 200)
+
+    def test_x_forwarded_for_forge_en_direct_ignore(self):
+        # Connexion directe sur :8000 (pas un proxy de confiance) : l'en-tête
+        # est ignoré, c'est l'adresse de la connexion qui compte.
+        for i in range(10):
+            self._connexion(f'inconnu{i}', 'x', ip='192.168.1.50', HTTP_X_FORWARDED_FOR=f'203.0.113.{i}')
+        r = self._connexion('editeur', 'bon-mot-de-passe', ip='192.168.1.50',
+                            HTTP_X_FORWARDED_FOR='203.0.113.99')
+        self.assertEqual(r.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_derriere_nginx_chaque_client_a_son_compteur(self):
+        # nginx (réseau Docker, proxy de confiance) ajoute l'IP réelle en
+        # dernière position ; ce qui précède vient du client et ne compte pas.
+        nginx = '172.18.0.5'
+        for i in range(10):
+            self._connexion(f'inconnu{i}', 'x', ip=nginx, HTTP_X_FORWARDED_FOR=f'203.0.113.{i}, 192.168.1.10')
+        r = self._connexion('editeur', 'bon-mot-de-passe', ip=nginx,
+                            HTTP_X_FORWARDED_FOR='203.0.113.99, 192.168.1.10')
+        self.assertEqual(r.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        # Un autre utilisateur de la console, derrière le même nginx, passe.
+        r = self._connexion('editeur', 'bon-mot-de-passe', ip=nginx, HTTP_X_FORWARDED_FOR='192.168.1.11')
+        self.assertEqual(r.status_code, 200)
+
+    def test_inscription_limitee_par_ip(self):
+        for _ in range(5):
+            r = self.client.post('/api/auth/register/', {}, REMOTE_ADDR='10.0.10.1')
+            self.assertEqual(r.status_code, 400)
+        r = self.client.post('/api/auth/register/', {}, REMOTE_ADDR='10.0.10.1')
+        self.assertEqual(r.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_routes_a_jeton_limitees_par_ip(self):
+        for _ in range(120):
+            r = self.client.get('/api/devices/cluster-status/?token=pas-un-uuid', REMOTE_ADDR='10.0.11.1')
+            self.assertEqual(r.status_code, 400)
+        r = self.client.get('/api/devices/cluster-status/?token=pas-un-uuid', REMOTE_ADDR='10.0.11.1')
+        self.assertEqual(r.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        # L'annonce des machines partage la même limite (même portée).
+        r = self.client.post('/api/devices/register/', {}, content_type='application/json',
+                             REMOTE_ADDR='10.0.11.1')
+        self.assertEqual(r.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_telechargements_pme_limites_par_ip(self):
+        for _ in range(30):
+            r = self.client.get('/api/tenants/pme/compose/', REMOTE_ADDR='10.0.12.1')
+            self.assertEqual(r.status_code, 400)
+        r = self.client.get('/api/node-image/telecharger/', REMOTE_ADDR='10.0.12.1')
+        self.assertEqual(r.status_code, status.HTTP_429_TOO_MANY_REQUESTS)

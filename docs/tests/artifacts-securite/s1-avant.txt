@@ -1,0 +1,26 @@
+# S1 avant correctif — api.tests.LimitesDeTentativesTests (8 tests, première version) sur le code d'origine
+# python manage.py test api.tests.LimitesDeTentativesTests -v 2 (SQLite)
+
+test_compte_inexistant_traite_comme_un_autre (api.tests.LimitesDeTentativesTests.test_compte_inexistant_traite_comme_un_autre) ... FAIL
+test_connexion_limitee_par_ip (api.tests.LimitesDeTentativesTests.test_connexion_limitee_par_ip) ... FAIL
+test_connexion_reussie_remet_le_compteur_a_zero (api.tests.LimitesDeTentativesTests.test_connexion_reussie_remet_le_compteur_a_zero) ... ok
+test_inscription_limitee_par_ip (api.tests.LimitesDeTentativesTests.test_inscription_limitee_par_ip) ... FAIL
+test_routes_a_jeton_limitees_par_ip (api.tests.LimitesDeTentativesTests.test_routes_a_jeton_limitees_par_ip) ... FAIL
+test_telechargements_pme_limites_par_ip (api.tests.LimitesDeTentativesTests.test_telechargements_pme_limites_par_ip) ... FAIL
+test_x_forwarded_for_forge_ne_contourne_pas_la_limite (api.tests.LimitesDeTentativesTests.test_x_forwarded_for_forge_ne_contourne_pas_la_limite) ... FAIL
+FAIL: test_compte_bloque_apres_dix_echecs_quelle_que_soit_l_ip (api.tests.LimitesDeTentativesTests.test_compte_bloque_apres_dix_echecs_quelle_que_soit_l_ip)
+AssertionError: 200 != 429
+FAIL: test_compte_inexistant_traite_comme_un_autre (api.tests.LimitesDeTentativesTests.test_compte_inexistant_traite_comme_un_autre)
+AssertionError: 400 != 429
+FAIL: test_connexion_limitee_par_ip (api.tests.LimitesDeTentativesTests.test_connexion_limitee_par_ip)
+AssertionError: 200 != 429
+FAIL: test_inscription_limitee_par_ip (api.tests.LimitesDeTentativesTests.test_inscription_limitee_par_ip)
+AssertionError: 400 != 429
+FAIL: test_routes_a_jeton_limitees_par_ip (api.tests.LimitesDeTentativesTests.test_routes_a_jeton_limitees_par_ip)
+AssertionError: 400 != 429
+FAIL: test_telechargements_pme_limites_par_ip (api.tests.LimitesDeTentativesTests.test_telechargements_pme_limites_par_ip)
+AssertionError: 400 != 429
+FAIL: test_x_forwarded_for_forge_ne_contourne_pas_la_limite (api.tests.LimitesDeTentativesTests.test_x_forwarded_for_forge_ne_contourne_pas_la_limite)
+AssertionError: 200 != 429
+Ran 8 tests in 0.090s
+FAILED (failures=7)

@@ -99,7 +99,27 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    # Limites de tentatives par IP sur les routes publiques (S1, `api/limites.py`).
+    # Le nœud s'annonce au plus toutes les 10 s : 120/min laisse passer une PME
+    # entière derrière une seule adresse.
+    'DEFAULT_THROTTLE_RATES': {
+        'connexion': '10/min',
+        'inscription': '5/hour',
+        'jeton_pme': '120/min',
+        'telechargement_pme': '30/hour',
+    },
+    'EXCEPTION_HANDLER': 'api.limites.gestionnaire_exceptions',
 }
+
+# Proxys de confiance pour les limites de tentatives (S1, `api/limites.py`) :
+# `X-Forwarded-For` n'est lu que si la connexion vient de l'un de ces réseaux
+# (nginx de la console, sur le réseau Docker). Les nœuds PME joignent Django
+# directement sur :8000 : pour eux, comme pour quiconque, c'est l'adresse de
+# la connexion qui compte, et un en-tête forgé est ignoré.
+PROXYS_DE_CONFIANCE = config(
+    'PROXYS_DE_CONFIANCE', default='172.16.0.0/12',
+    cast=lambda v: [r.strip() for r in v.split(',') if r.strip()],
+)
 
 # ---------------------------------------------------------------------------
 # Ouverture au réseau local (banc de test)

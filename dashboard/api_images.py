@@ -18,10 +18,11 @@ from pathlib import Path
 
 from django.conf import settings
 from django.http import FileResponse
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from api.limites import LimiteTelechargementPme
 from api.permissions import IsStaffUser
 from tenants.models import Tenant
 from tenants.services import _saas_host_port
@@ -152,6 +153,7 @@ def node_image_download(request):
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
+@throttle_classes([LimiteTelechargementPme])
 def node_image_telecharger_pme(request):
     """`GET /api/node-image/telecharger/?token=<registration_token>`.
 

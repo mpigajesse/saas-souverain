@@ -1,0 +1,13 @@
+# S1 après correctif — api.tests.LimitesDeTentativesTests (9 tests)
+# python manage.py test api.tests.LimitesDeTentativesTests -v 2 (SQLite)
+
+test_compte_inexistant_traite_comme_un_autre (api.tests.LimitesDeTentativesTests.test_compte_inexistant_traite_comme_un_autre) ... ok
+test_connexion_limitee_par_ip (api.tests.LimitesDeTentativesTests.test_connexion_limitee_par_ip) ... ok
+test_connexion_reussie_remet_le_compteur_a_zero (api.tests.LimitesDeTentativesTests.test_connexion_reussie_remet_le_compteur_a_zero) ... ok
+test_derriere_nginx_chaque_client_a_son_compteur (api.tests.LimitesDeTentativesTests.test_derriere_nginx_chaque_client_a_son_compteur) ... ok
+test_inscription_limitee_par_ip (api.tests.LimitesDeTentativesTests.test_inscription_limitee_par_ip) ... ok
+test_routes_a_jeton_limitees_par_ip (api.tests.LimitesDeTentativesTests.test_routes_a_jeton_limitees_par_ip) ... ok
+test_telechargements_pme_limites_par_ip (api.tests.LimitesDeTentativesTests.test_telechargements_pme_limites_par_ip) ... ok
+test_x_forwarded_for_forge_en_direct_ignore (api.tests.LimitesDeTentativesTests.test_x_forwarded_for_forge_en_direct_ignore) ... ok
+Ran 9 tests in 0.110s
+OK

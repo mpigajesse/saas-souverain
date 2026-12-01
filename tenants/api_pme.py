@@ -5,9 +5,11 @@ seulement le jeton d'enregistrement du tenant.
 """
 import uuid
 
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+
+from api.limites import LimiteTelechargementPme
 
 from .api_espace import reponse_pile_non_publiee, type_machine_demande
 from .models import Tenant
@@ -17,6 +19,7 @@ from .services import build_compose_response
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
+@throttle_classes([LimiteTelechargementPme])
 def compose_telecharger_pme(request):
     """`GET /api/tenants/pme/compose/?token=<registration_token>[&type=temoin]`.
 

@@ -6,11 +6,12 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 
+from api.limites import LimiteJetonPme
 from tenants.models import Tenant
 from .models import Device
 
@@ -115,6 +116,7 @@ def _resoudre_adresse(annoncee: str, ip_client: str, port_defaut: str) -> str:
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([LimiteJetonPme])
 @transaction.atomic
 def device_register(request):
     """

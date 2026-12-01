@@ -34,13 +34,13 @@ avant/après, commit.
 | F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans mot de passe maître, avec le mot de passe superutilisateur | Critique | 2 | 🔴 Ouvert |
 | F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🔴 Ouvert |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
-| S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🔴 Ouvert |
+| S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (commit en attente) |
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🔴 Ouvert |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🔴 Ouvert |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
-| N-01 | Disponibilité | Deux leaders simultanés non détectés par la garde de quorum | Élevée | 3 | 🔴 Ouvert |
-| D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🟢 Corrigé (commit en attente) |
+| N-01 | Disponibilité | Deux leaders simultanés non détectés par la garde de quorum | Élevée | 3 | 🟢 Corrigé (`b8e0f2a`, équipe) |
+| D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🟢 Corrigé (`022077e`) |
 | C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🔴 Ouvert |
 | C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🔴 Ouvert |
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🔴 Ouvert |
@@ -49,6 +49,7 @@ avant/après, commit.
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🔴 Ouvert |
 | D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🔴 Ouvert |
 | S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🔴 Ouvert |
+| S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🔴 Ouvert |
 | F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ À arbitrer |
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | ⚪ À arbitrer |
 | A-09 | Propriété intellectuelle | Le code de l'éditeur tiers est extractible par la PME | — | — | ⚪ À arbitrer |
@@ -152,6 +153,14 @@ source par les deux installeurs.
 **S3 — Pas de TLS (hors campagne).** `spike/node` et `spike/relay` n'embarquent
 aucune pile TLS ; `SESSION_COOKIE_SECURE` et `CSRF_COOKIE_SECURE` sont à
 `False` par défaut (`config/settings.py:196-197`).
+
+**S5 — `runserver` en service (relevé pendant S1).** Le backend du portail
+démarre avec `manage.py runserver 0.0.0.0:8000` (`Dockerfile`,
+`docker-compose.yml:117`), le serveur de développement de Django, non prévu
+pour la production (performances, robustesse), et le port 8000 est publié sur
+toutes les interfaces : les nœuds PME l'utilisent directement
+(`ACCES-INTERFACES.md`). À traiter au lot 4 avec le TLS : serveur WSGI/ASGI
+(gunicorn ou uvicorn) derrière le proxy TLS, API jointe par ce seul proxy.
 
 **S4 — Registre HTTP (hors campagne).** `install-linux.sh.tmpl:101-111`
 déclare le registre en `insecure-registries`. Atténuation existante : les
@@ -303,8 +312,10 @@ sous SQLite et sous PostgreSQL.
    propre à chaque processus. Si le backend tourne avec plusieurs workers,
    configurer un cache partagé (base de données ou Redis) — à vérifier dans le
    `Dockerfile` du backend.
-4. Vérifier que l'IP vue est la bonne derrière un proxy (`NUM_PROXIES`), sinon
-   tous les clients partagent le même compteur.
+4. Vérifier que l'IP vue est la bonne derrière un proxy, sinon tous les
+   clients partagent le même compteur — et qu'un `X-Forwarded-For` forgé ne
+   permet pas de choisir son IP (les nœuds joignent Django en direct sur
+   :8000).
 5. **Après** : le test reçoit 429 au-delà du seuil ; un heartbeat normal (une
    annonce toutes les N secondes par machine) reste sous le seuil.
 
@@ -509,7 +520,9 @@ tenant ».
 Lot d'architecture : il commence par une décision (points à arbitrer S3).
 
 1. **Portail éditeur** : reverse proxy TLS (Caddy ou Traefik) avec certificat
-   public ; `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, HSTS à `True` en
+   public ; backend servi par gunicorn (ou uvicorn) au lieu de `runserver`,
+   port 8000 non publié, API jointe par ce seul proxy (S5) — avec plusieurs
+   workers, passer le cache des limites S1 sur un cache partagé ; `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, HSTS à `True` en
    production ; `SECURE_PROXY_SSL_HEADER` est déjà en place.
 2. **Relais** (`relay-deploy/`) : même reverse proxy TLS.
 3. **Console `ss-node`** sur le LAN : certificat auto-signé généré au premier
@@ -639,7 +652,7 @@ Une entrée par correctif, ajoutée au moment où il est prouvé.
 
 ### 2026-12-01 — D-03 — Sièges concurrents
 
-- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Statut** : 🟢 Corrigé
 - **Fichiers** : `devices/api_register.py`, `devices/tests.py`,
   `tools/dtests/settings_test.py`, `tools/dtests/settings_test_pg.py` (nouveau),
   `tools/run_d_tests.py`
@@ -691,8 +704,99 @@ Une entrée par correctif, ajoutée au moment où il est prouvé.
   - si le portail tournait un jour sur SQLite avec plusieurs workers, il
     faudrait aussi `transaction_mode: IMMEDIATE` dans `config/settings.py`
     (la production est sur PostgreSQL).
-- **Commit** : en attente.
+- **Commit** : `022077e` — `fix(securite): D-03 — contrôle des sièges atomique à l'annonce`, poussé avec la fusion `cb03381`.
 - **Registre** : `docs/tests/REGISTRE.md`, ligne D-03 → PASS.
+
+### 2026-12-01 — N-01 — Split-brain (corrigé par l'équipe)
+
+- **Statut** : 🟢 Corrigé, hors de ce suivi : commit `b8e0f2a`
+  (`fix(consensus): détecter le split-brain dans la garde de quorum (N-01)`),
+  arrivé sur `main3` pendant le lot 1 et fusionné dans `cb03381`.
+- **Fichiers** : `spike/crates/ss-consensus/src/quorum.rs`,
+  `spike/node/src/cmd/run.rs`
+- **Correctif** (relu) : conforme à la procédure 3.4 — `Motif::SplitBrain`
+  ajouté ; `evaluer_quorum` compte les primaires **en service** : 0 →
+  `Perdu(AucunPrimaire)`, plus d'un → `Perdu(SplitBrain)`, testé **avant** le
+  standby synchrone ; un ancien leader arrêté n'est pas compté (pas de fausse
+  alerte pendant une bascule). Côté nœud, `decider()` interdit l'écriture.
+- **Preuve après** : `docs/tests/artifacts-n01/n01-split-brain-cargo-test.txt`
+  (`ss-consensus` : 10 tests OK, dont `deux_primaires_signifient_split_brain`
+  et `un_ancien_leader_arrete_n_est_pas_un_split_brain`).
+- **Vérification de ce suivi** : code et tests relus ; non rejoué localement
+  (pas de toolchain Rust sur ce poste) — il le sera avec le lot 3 et la CI
+  Rust (CI-01).
+- **Registre** : N-01 → PASS (mis à jour par l'équipe).
+
+### 2026-12-01 — S1 — Limite de tentatives
+
+- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Fichiers** : `api/limites.py` (nouveau), `api/auth.py`, `config/settings.py`,
+  `devices/api_register.py`, `devices/api_cluster_status.py`,
+  `tenants/api_pme.py`, `dashboard/api_images.py`, `api/tests.py`
+- **Correctif** :
+  - **par adresse IP** (throttling DRF, taux dans
+    `REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']`) :
+
+    | Portée | Routes | Taux |
+    |---|---|---|
+    | `connexion` | `POST /api/auth/login/` | 10/min |
+    | `inscription` | `POST /api/auth/register/` | 5/h |
+    | `jeton_pme` | `POST /api/devices/register/`, `GET /api/devices/cluster-status/` | 120/min |
+    | `telechargement_pme` | `GET /api/tenants/pme/compose/`, `GET /api/node-image/telecharger/` | 30/h |
+
+    120/min laisse passer une PME entière derrière une seule adresse (le nœud
+    s'annonce au plus toutes les 10 s, 60 s par défaut) ;
+  - **par compte**, à la connexion : 10 **échecs** en 15 min → 429 pour ce nom,
+    quelle que soit l'IP (attaque répartie). Seuls les échecs comptent ; une
+    connexion réussie remet le compteur à zéro. Le compteur porte sur le nom
+    saisi, existant ou non : pas d'énumération des comptes. Le nom n'entre
+    dans le cache que sous forme d'empreinte SHA-256 ;
+  - **IP du client** : `X-Forwarded-For` n'est lu que si la connexion vient
+    d'un proxy de confiance (`PROXYS_DE_CONFIANCE`, par défaut
+    `172.16.0.0/12`, le réseau Docker où vit le nginx de la console), et
+    seulement sa **dernière** entrée, celle ajoutée par ce proxy. Ailleurs —
+    les nœuds PME joignent Django en direct sur :8000 — c'est l'adresse de la
+    connexion qui compte. Le réglage DRF `NUM_PROXIES` a été écarté : à 1, un
+    client direct sur :8000 choisissait son IP en forgeant l'en-tête ; à 0,
+    tous les utilisateurs de la console partageaient l'IP de nginx ;
+  - **message en français** pour les refus 429 (`Trop de tentatives.
+    Réessayez dans N s.`), avec `Retry-After` : la console affiche `detail`
+    tel quel (gestionnaire `api.limites.gestionnaire_exceptions`).
+- **Preuve avant** : sur le code d'origine, 7 des 8 tests de la première
+  version échouent (aucune limite : 200 ou 400 au lieu de 429) ; seul « une
+  connexion réussie remet le compteur à zéro » passe, trivialement
+  (`docs/tests/artifacts-securite/s1-avant.txt`).
+- **Preuve après** : `api.tests.LimitesDeTentativesTests` → **9 tests OK**
+  (`docs/tests/artifacts-securite/s1-apres.txt`) : limite par IP à la
+  connexion (et message français), compte bloqué après 10 échecs depuis
+  10 IP, nom inexistant traité pareil, remise à zéro après succès,
+  `X-Forwarded-For` forgé ignoré en direct, un compteur par client derrière
+  nginx, inscription, routes à jeton, téléchargements.
+- **Non-régression** : `manage.py test` → **157 tests OK** sous SQLite (ordre
+  normal et `--reverse`) et sous PostgreSQL ; suite D → 4 échecs connus ;
+  D-03 toujours vert sous PostgreSQL (30 annonces par exécution, sous la
+  limite).
+- **Tests existants adaptés** : `api/tests.py` — `cache.clear()` en début de
+  test dans `AuthEndpointTests`, `RegisterTests` et
+  `NodeImagePmeDownloadTests`. Les compteurs vivent dans le cache et
+  survivent d'un test à l'autre : `RegisterTests` fait déjà 5 inscriptions,
+  exactement la limite horaire.
+- **Effets de bord / limites** :
+  - les compteurs sont dans le cache **local du processus** : valable avec le
+    `runserver` actuel (un seul processus) ; avec plusieurs workers, il faudra
+    un cache partagé (base de données ou Redis), sinon chaque worker a ses
+    propres compteurs ;
+  - blocage par compte : un attaquant peut empêcher un utilisateur précis de
+    se connecter pendant 15 min en échouant 10 fois à sa place. C'est le prix
+    de toute protection par compte ; la fenêtre est courte et ne se prolonge
+    pas ;
+  - si le portail est un jour placé derrière un autre proxy que le nginx du
+    réseau Docker, il faudra l'ajouter à `PROXYS_DE_CONFIANCE` ;
+  - nouveau constat **S5** (backend en `runserver`, :8000 publié) ajouté au
+    tableau de bord, à traiter au lot 4.
+- **Commit** : en attente.
+- **Registre** : S1 n'a pas de ligne au registre de la campagne (constat hors
+  campagne) ; preuves dans `docs/tests/artifacts-securite/`.
 
 ---
 

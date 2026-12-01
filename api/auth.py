@@ -6,12 +6,17 @@ Session Django + cookie CSRF, pas de JWT. `register` valide avec
 """
 from django.contrib.auth import authenticate, login as django_login, logout as django_logout
 from django.middleware.csrf import get_token
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 
 from tenants.forms import InscriptionForm
+
+from .limites import (
+    FENETRE_COMPTE_S, LimiteConnexion, LimiteInscription,
+    compte_bloque, effacer_echecs, noter_echec,
+)
 from tenants.services import _create_tenant_account
 
 from .serializers import serialize_user
@@ -27,12 +32,25 @@ def csrf_view(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([LimiteConnexion])
 def login_view(request):
     username = request.data.get('username')
     password = request.data.get('password')
+    identifiant = username if isinstance(username, str) else ''
+    # Compte visé par trop d'échecs : refusé sans même vérifier le mot de passe,
+    # quelle que soit l'IP. Le compteur porte sur le nom saisi, qu'il existe ou
+    # non : la réponse ne révèle pas l'existence du compte.
+    if compte_bloque(identifiant):
+        return Response(
+            {'detail': 'Trop de tentatives de connexion pour ce compte. Réessayez plus tard.'},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={'Retry-After': str(FENETRE_COMPTE_S)},
+        )
     user = authenticate(request, username=username, password=password)
     if user is None:
+        noter_echec(identifiant)
         return Response({'detail': 'Identifiants invalides.'}, status=status.HTTP_400_BAD_REQUEST)
+    effacer_echecs(identifiant)
     django_login(request, user)
     return Response(serialize_user(user))
 
@@ -54,6 +72,7 @@ def me_view(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([LimiteInscription])
 def register_view(request):
     form = InscriptionForm(request.data)
     if not form.is_valid():
