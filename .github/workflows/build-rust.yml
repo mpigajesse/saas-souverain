@@ -1,0 +1,67 @@
+# build-rust — tests du socle Rust (CI-01, BUGS_ET_CORRECTIFS_SECURITE.md).
+#
+# Avant ce workflow, aucune CI n'exécutait `cargo test` : le socle
+# cryptographique (ss-crypto), le journal (ss-journal), la garde de quorum
+# (ss-consensus), le nœud et le relais n'étaient vérifiés qu'à la main.
+#
+# Même image que le Dockerfile du nœud (rust:1.88-bookworm) : ce qui passe ici
+# compile aussi dans l'image distribuée aux PME. Deux workspaces distincts :
+# `spike/` (socle A, nœud, relais) et `core-rust/` (SDK client B, qui dépend
+# des crates du spike par chemin relatif).
+#
+# Déclenché aussi sur `main3`, la branche de la refonte V3.
+
+name: build-rust
+
+on:
+  push:
+    branches: [main, main3]
+  pull_request:
+
+concurrency:
+  group: build-rust-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    name: spike (socle, nœud, relais)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: rust:1.88-bookworm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/cargo/registry
+            spike/target
+          key: rust-spike-${{ hashFiles('spike/Cargo.lock') }}
+          restore-keys: rust-spike-
+
+      - name: Tests du workspace
+        working-directory: spike
+        run: cargo test --workspace --locked --no-fail-fast
+
+  core-rust:
+    name: core-rust (SDK client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: rust:1.88-bookworm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/cargo/registry
+            core-rust/target
+          key: rust-core-${{ hashFiles('core-rust/Cargo.lock', 'spike/Cargo.lock') }}
+          restore-keys: rust-core-
+
+      - name: Tests du SDK client
+        working-directory: core-rust
+        run: cargo test -p ss-client --locked --no-fail-fast

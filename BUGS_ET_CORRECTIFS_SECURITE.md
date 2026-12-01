@@ -38,14 +38,15 @@ avant/après, commit.
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
-| C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🟢 Corrigé (commit en cours) |
+| C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🟢 Corrigé (`4563934`) |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (`d134c53`) ; le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
 | N-01 | Disponibilité | Deux leaders simultanés non détectés par la garde de quorum | Élevée | 3 | 🟢 Corrigé (`b8e0f2a`, équipe) |
 | D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🟢 Corrigé (`022077e`) |
-| C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🟢 Corrigé (commit en cours) |
-| C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🟢 Corrigé (commit en cours) |
-| CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🔴 Ouvert |
+| C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🟢 Corrigé (`6e9a6cc`) |
+| C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🟢 Corrigé (`6e9a6cc`) |
+| CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🟢 Corrigé (commit en cours) |
+| CI-02 | Intégrité | Les workflows `build-go`, `integration-tests`, `proto-contract` et `security-scan` ne se déclenchent que sur `main` : rien ne vérifie `main3`, la branche de travail (régressions `lanceur` et compilation du nœud passées inaperçues) | Moyenne | 3 | 🔴 Ouvert — à étendre à `main3` après remise au vert de `tests/` (`go mod tidy`) |
 | F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
 | F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (`14035c8`) ; services du cluster : F4b |
@@ -507,7 +508,7 @@ Compilation et tests via Docker (`rust:1.88-bookworm`), depuis `spike/`.
    bien l'écriture (déjà couvert par `quorum_perdu_interdit_l_ecriture`).
 5. **Après** : tests `ss-consensus` et `node` ; registre N-01 → PASS.
 
-#### 3.5 CI-01 — Tests Rust en CI
+#### 3.5 CI-01 — Tests Rust en CI (fait le 2026-12-01, `build-rust.yml`)
 
 1. Ajouter un workflow `.github/workflows/build-rust.yml` : `cargo test` sur
    les workspaces `spike/` et `core-rust/` (image `rust:1.88`, cache Cargo),
@@ -1389,7 +1390,7 @@ portail : publier l'image d'abord ne casse rien.
   `ss-consensus` 21, `ss-crypto` 36, `ss-journal` 4) et `core-rust`
   (`ss-client` 7) verts, via `rust:1.88-bookworm`.
 - **Registre** : C-02 → PASS.
-- **Commit** : voir ci-dessous.
+- **Commit** : `4563934` — `fix(securite): C-02 — refuser les clés X25519 de petit ordre au scellement de la DEK` (poussé sur `main3`).
 
 ### 2026-12-01 — Lot 3 — C-05 / C-06 — Journal : trames bornées, fin tronquée réparable, époque monotone
 
@@ -1430,6 +1431,27 @@ portail : publier l'image d'abord ne casse rien.
   - `ss-node delist` ouvre le journal sans réparation : une fin tronquée y
     remonte en erreur, à l'administrateur de relancer le nœud (qui répare).
 - **Registre** : C-05 → PASS, C-06 → BLOQUE → PASS ; groupe C **6/6 PASS**.
+- **Commit** : `6e9a6cc` — `fix(securite): C-05/C-06 — journal : trames bornées, fin tronquée réparable, époque monotone` (poussé sur `main3`).
+
+### 2026-12-01 — Lot 3 — CI-01 — Tests Rust en CI
+
+- **Statut** : 🟢 Corrigé (commit et push autonomes) ; premier passage sur
+  GitHub : voir ci-dessous.
+- **Fichier** : `.github/workflows/build-rust.yml` (nouveau)
+- **Correctif** : deux jobs dans l'image `rust:1.88-bookworm` (celle du
+  Dockerfile du nœud) — `spike` : `cargo test --workspace --locked
+  --no-fail-fast` (socle, nœud, relais) ; `core-rust` : `cargo test -p
+  ss-client --locked`. Cache du registre Cargo et des `target/`. Déclenché
+  sur `main`, **`main3`** et les pull requests. Placé après C-02, C-05, C-06
+  et N-01 : il démarre vert.
+- **Preuve** : commandes de la CI rejouées à l'identique dans la même image
+  → `spike` : 5 paquets verts (nœud 40, relais 7, `ss-consensus` 21,
+  `ss-crypto` 36, `ss-journal` 4) ; `core-rust` : `ss-client` 7 ; YAML
+  validé.
+- **Constat CI-02** (nouveau, Moyenne) : les autres workflows ne se
+  déclenchent que sur `main`. Les étendre à `main3` est une ligne par
+  fichier, mais `proto-contract` échouerait aujourd'hui (le module `tests/`
+  demande `go mod tidy`) : à faire après sa remise au vert.
 - **Commit** : voir ci-dessous.
 ---
 
