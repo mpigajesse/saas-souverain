@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Scénarios de chaos additionnels — Groupe E du plan exhaustif
 # À exécuter sur ha-lab (topologie trois-pg déjà démarrée) ou sur le banc A-00.
-# Usage : bash ha-lab/chaos-e.sh [E-01|E-02|E-03|E-04|tout]   (défaut : tout)
+# Usage : bash ha-lab/chaos-e.sh [E-01|E-02|E-03|E-04|E-05|tout]   (défaut : tout)
+# E-03 a besoin d'une image outil avec iptables (E03_IMAGE_RESEAU, défaut nicolaka/netshoot).
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")"
@@ -119,7 +120,9 @@ verdict_bascule() {  # $1 = durée ms
   [ "$1" -le "$CIBLE_BASCULE_MS" ] && echo "< 5 s" || echo "> 5 s"
 }
 
-executer() { [[ "$FILTRE" = "tout" || "$1" == *"$FILTRE"* ]] && "$1"; return 0; }
+# Le scénario est déjà choisi par le `case` final : pas de second filtre ici
+# (l'ancien filtre comparait « E-03 » au nom sc_e03_… et n'exécutait rien).
+executer() { "$1"; return 0; }
 
 # ── Scénario E-01 : Partition asymétrique avec keepalive 1s ───────────────────
 # Le primaire est isolé du réseau LAN (donc d'etcd majoritaire) MAIS conserve
@@ -208,40 +211,135 @@ sc_e02_double_kill_primaire() {
   resultat "$nom" OK "bascule $p → $np en $bascule ms ($(verdict_bascule $bascule)), zéro perte, $p revenu en réplica"
 }
 
-# ── Scénario E-03 : Failover pour coupure REST (< 5s) ─────────────────────────
-# Couper l'accès à l'API REST Patroni du primaire (port 8008) depuis l'orchestrateur.
-# L'orchestrateur ne peut plus superviser le primaire via REST.
-# Attendu : détection et bascule en moins de 5s.
+# ── Scénario E-03 : Coupure de l'API REST Patroni du primaire (< 5 s) ───────
+# Seul le port 8008 du primaire devient injoignable, pour tout le monde
+# (orchestrateurs, HAProxy, autres Patroni). PostgreSQL et le bail Patroni → etcd
+# restent intacts. Sans API REST, HAProxy ne voit plus le primaire : la pile est
+# hors service alors que le bail tient encore ~20 s.
+# Attendu : l'agent local du primaire retire son heartbeat, un autre superviseur
+# constate « REST down + heartbeat absent », libère le verrou et force /failover.
+# Bascule < 5 s, zéro perte, l'ancien primaire n'acquitte plus rien et revient
+# en réplica une fois le port rétabli.
+#
+# La coupure se fait par iptables dans l'espace réseau du conteneur, depuis un
+# conteneur outil (l'image Spilo n'embarque pas iptables). Le loopback reste
+# ouvert : les sondes du script (docker exec … localhost:8008) continuent.
 
-sc_e03_failover_rest() {
-  local nom="E-03 Failover coupure REST (< 5s)"
+IMAGE_OUTIL_RESEAU="${E03_IMAGE_RESEAU:-nicolaka/netshoot:v0.13}"
+# DROP (défaut) : paquets avalés, le cas le plus dur (pare-feu, lien noir).
+# REJECT (E03_COUPURE=reject) : refus immédiat, comme un service REST arrêté.
+case "${E03_COUPURE:-drop}" in
+  reject) REGLE_REST=(INPUT -p tcp --dport 8008 ! -i lo -j REJECT --reject-with tcp-reset) ;;
+  *)      REGLE_REST=(INPUT -p tcp --dport 8008 ! -i lo -j DROP) ;;
+esac
+
+outil_reseau() {  # $1 = conteneur dont on emprunte l'espace réseau, puis commande
+  local cible=$1; shift
+  docker run --rm --network "container:$cible" --cap-add NET_ADMIN "$IMAGE_OUTIL_RESEAU" "$@"
+}
+
+rest_couper()    { outil_reseau "$1" iptables -I "${REGLE_REST[@]}" >/dev/null 2>&1; }
+rest_retablir()  { outil_reseau "$1" iptables -D "${REGLE_REST[@]}" >/dev/null 2>&1; return 0; }
+
+# REST du conteneur $1 joignable depuis le réseau, vu d'un pair ($2) ?
+rest_joignable() {
+  outil_reseau "$2" curl -sfm 1 "http://$(ip_lan "$1"):8008/patroni" >/dev/null 2>&1
+}
+
+# PostgreSQL du conteneur $1 joignable depuis le pair $2 ?
+pg_joignable() {
+  docker exec "$2" pg_isready -q -t 1 -h "$(ip_lan "$1")" -p 5432 >/dev/null 2>&1
+}
+
+sc_e03_coupure_rest_primaire() {
+  local nom="E-03 Coupure REST du primaire (< 5s)"
   attendre_cooldown
-  local p; p=$(leader)  # pg-m2
-  local m; m=$(machine "$p")  # m2
-  log "$nom : primaire=$p, machine=$m"
+  local p; p=$(leader)
+  local temoin; temoin=$(autres "$p" | head -n1)
+  log "$nom : primaire=$p, pair d'observation=$temoin"
   ecriture_acquittee "$p" "e03-avant" || { resultat "$nom" ÉCHEC "écriture de référence refusée"; return; }
 
-  # Couper la connectivité REST entre orchestrateur et Patroni du primaire
-  # On isole seulement le conteneur orch-m2 du réseau lan (il ne voit plus pg-m2:8008)
-  # Mais pg-m2 reste connecté au lan (etcd, autres pg)
-  local orch_conteneur="orch-$m"
-  docker network disconnect "$LAN" "$orch_conteneur" >/dev/null
+  docker image inspect "$IMAGE_OUTIL_RESEAU" >/dev/null 2>&1 || docker pull -q "$IMAGE_OUTIL_RESEAU" >/dev/null 2>&1     || { resultat "$nom" BLOQUE "image outil $IMAGE_OUTIL_RESEAU indisponible (E03_IMAGE_RESEAU)"; return; }
 
+  # Contrôle AVANT la coupure : après, une bascule rapide redémarre déjà
+  # l'ancien primaire en réplica et son 5432 peut être fermé un instant
+  # (faux « banc invalide » constaté en mode REJECT le 2026-12-01).
+  rest_joignable "$p" "$temoin" && pg_joignable "$p" "$temoin"     || { resultat "$nom" BLOQUE "banc invalide avant coupure : REST ou PostgreSQL de $p injoignable depuis $temoin"; return; }
+
+  rest_couper "$p" || { resultat "$nom" BLOQUE "règle iptables non posée dans $p"; return; }
+  # Chronomètre après la pose : le `docker run` de l'outil coûte ~1 s qui ne
+  # relève pas de la bascule (constaté le 2026-12-01).
   local t0; t0=$(now_ms)
-  # Attendre que l'orchestrateur détecte l'indisponibilité du primaire et force une bascule
+  log "$nom : port 8008 de $p coupé (${REGLE_REST[*]: -1})"
+
+  # La règle ne vise que le port 8008 ; on vérifie seulement qu'elle mord.
+  if rest_joignable "$p" "$temoin"; then
+    rest_retablir "$p"; resultat "$nom" ÉCHEC "coupure inopérante : $p:8008 répond encore depuis $temoin"; return
+  fi
+
   local np; np=$(attendre_nouveau_primaire "$t0" $(autres "$p")) || {
-    resultat "$nom" ÉCHEC "aucune bascule en 60 s"; docker network connect --ip "$(ip_lan "$orch_conteneur")" "$LAN" "$orch_conteneur" >/dev/null; attendre_sain; return; }
+    rest_retablir "$p"; attendre_sain; resultat "$nom" ÉCHEC "aucune bascule en 60 s"; return; }
   local bascule=$(( $(now_ms) - t0 )); DERNIERE_BASCULE_MS=$(now_ms)
 
-  present "$np" "e03-avant" || { resultat "$nom" ÉCHEC "perte de données : marqueur absent de $np"; docker network connect --ip "$(ip_lan "$orch_conteneur")" "$LAN" "$orch_conteneur" >/dev/null; attendre_sain; return; }
+  present "$np" "e03-avant" || {
+    rest_retablir "$p"; attendre_sain; resultat "$nom" ÉCHEC "perte de données : marqueur absent de $np"; return; }
 
-  # Reconnecter l'orchestrateur
-  docker network connect --ip "$(ip_lan "$orch_conteneur")" "$LAN" "$orch_conteneur" >/dev/null
+  # Pas de second écrivain : l'ancien primaire ne doit plus rien acquitter.
+  if ecriture_acquittee "$p" "e03-ancien" 3; then
+    rest_retablir "$p"; attendre_sain; resultat "$nom" ÉCHEC "split-brain : $p acquitte encore après la bascule"; return
+  fi
+
+  rest_retablir "$p"
+  attendre_sain || { resultat "$nom" ÉCHEC "le cluster ne se reforme pas après rétablissement du REST"; return; }
+  [ "$(role "$p")" = "replica" ] || { resultat "$nom" ÉCHEC "$p n'est pas revenu en réplica"; return; }
+  local l; l=$(leader)
+  if present "$l" "e03-ancien"; then
+    resultat "$nom" ÉCHEC "l'écriture non acquittée de l'ancien primaire est réapparue"; return
+  fi
+
+  local res; [ "$bascule" -le "$CIBLE_BASCULE_MS" ] && res=OK || res=ÉCHEC
+  resultat "$nom" "$res" "bascule $p → $np en $bascule ms ($(verdict_bascule $bascule)), zéro perte, $p fencé puis revenu en réplica"
+}
+
+# ── Scénario E-05 : Perte du superviseur du primaire (aucune bascule) ─────────
+# Ancien E-03 (exécution du 26/11) : seul l'orchestrateur de la machine du
+# primaire est débranché du LAN. Le primaire reste sain et joignable par les
+# autres superviseurs. Attendu : AUCUNE bascule — perdre un superviseur ne doit
+# jamais déclencher de failover d'un primaire sain (garde de sûreté).
+
+FENETRE_E05_MS=15000  # > 5 cycles complets de détection (sonde 0,5 s × 2 + heartbeat 2 s)
+
+sc_e05_perte_superviseur_primaire() {
+  local nom="E-05 Perte du superviseur du primaire (pas de bascule)"
+  attendre_cooldown
+  local p; p=$(leader)
+  local m; m=$(machine "$p")
+  local orch="orch-$m"
+  log "$nom : primaire=$p, superviseur débranché=$orch"
+  ecriture_acquittee "$p" "e05-avant" || { resultat "$nom" ÉCHEC "écriture de référence refusée"; return; }
+
+  docker network disconnect "$LAN" "$orch" >/dev/null
+  local t0 n intrus=""
+  t0=$(now_ms)
+  while [ $(( $(now_ms) - t0 )) -lt "$FENETRE_E05_MS" ]; do
+    [ "$(leader)" = "$p" ] || { intrus="leader etcd devenu $(leader)"; break; }
+    for n in $(autres "$p"); do
+      [ "$(role "$n")" = "primary" ] && { intrus="$n promu"; break 2; }
+    done
+    sleep 0.5
+  done
+  if [ -z "$intrus" ] && ! ecriture_acquittee "$p" "e05-pendant"; then
+    intrus="$p n'acquitte plus pendant la coupure"
+  fi
+
+  docker network connect --ip "$(ip_lan "$orch")" "$LAN" "$orch" >/dev/null
+  if [ -n "$intrus" ]; then
+    DERNIERE_BASCULE_MS=$(now_ms); attendre_sain
+    resultat "$nom" ÉCHEC "bascule intempestive : $intrus"; return
+  fi
   attendre_sain || { resultat "$nom" ÉCHEC "le cluster ne se reforme pas"; return; }
-
-  local verdict="$(verdict_bascule $bascule)"
-  [ "$bascule" -le "$CIBLE_BASCULE_MS" ] && local res=OK || local res=ÉCHEC
-  resultat "$nom" "$res" "bascule vers $np en $bascule ms ($verdict), zéro perte"
+  [ "$(leader)" = "$p" ] || { resultat "$nom" ÉCHEC "leader changé après reconnexion de $orch"; return; }
+  resultat "$nom" OK "$p resté primaire $(( FENETRE_E05_MS / 1000 )) s sans superviseur local, écritures acquittées, aucune bascule"
 }
 
 # ── Scénario E-04 : Arrêt du registry pendant la validation ───────────────────
@@ -265,10 +363,11 @@ sc_e04_registry_stop() {
 case "${1:-tout}" in
   E-01) executer sc_e01_partition_asymetrique ;;
   E-02) executer sc_e02_double_kill_primaire ;;
-  E-03) executer sc_e03_failover_rest ;;
+  E-03) executer sc_e03_coupure_rest_primaire ;;
   E-04) executer sc_e04_registry_stop ;;
-  tout) executer sc_e01_partition_asymetrique; executer sc_e02_double_kill_primaire; executer sc_e03_failover_rest; executer sc_e04_registry_stop ;;
-  *) echo "usage : $0 [E-01|E-02|E-03|E-04|tout]" >&2; exit 2 ;;
+  E-05) executer sc_e05_perte_superviseur_primaire ;;
+  tout) executer sc_e01_partition_asymetrique; executer sc_e02_double_kill_primaire; executer sc_e03_coupure_rest_primaire; executer sc_e04_registry_stop; executer sc_e05_perte_superviseur_primaire ;;
+  *) echo "usage : $0 [E-01|E-02|E-03|E-04|E-05|tout]" >&2; exit 2 ;;
 esac
 
 echo

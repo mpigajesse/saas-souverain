@@ -26,11 +26,11 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | Groupe | Plan | Prévus | Passés | Échecs | Bloqués | Non tenus | Ignorés |
 |---|---|---:|---:|---:|---:|---:|---:|
 | C — socle cryptographique | C | 6 | 3 | 2 | 1 | 0 | 0 |
-| N — nœud PME | N | 6 | 3 | 3 | 0 | 0 | 0 |
+| N — nœud PME | N | 6 | 4 | 2 | 0 | 0 | 0 |
 | R — relais zero-knowledge | R | 3 | 2 | 1 | 0 | 0 | 0 |
 | D — portail éditeur | D | 6 | 3 | 3 | 0 | 0 | 0 |
 | HA — haute disponibilité | HA | 6 | 6 | 0 | 0 | 0 | 0 |
-| E — chaos | E | 4 | 2 | 1 | 1 | 0 | 0 |
+| E — chaos | E | 5 | 3 | 1 | 1 | 0 | 0 |
 | M — acceptation E2E | M | 3 | 3 | 0 | 0 | 0 | 0 |
 | L — charge | L | 12 | 9 | 0 | 0 | 2 | 0 |
 | A — campagne | A | 10 | 9 | 0 | 0 | 1 | 0 |
@@ -45,7 +45,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | C-04 | Zéroïsation mémoire (ZeroizeOnDrop) inspectée en unsafe après drop | C | PASS | docs/tests/artifacts-c01/ | 2026-11-25 | C-01 |
 | C-05 | Torn write (len=256) et en-tête DoS (len=0xFFFFFFFF) dans ss-journal | C | FAIL | docs/tests/artifacts-c01/ | 2026-11-25 | C-01 |
 | C-06 | Régression d'époque (epoch=4 après epoch=5, JournalError::EpochRegression) | C | BLOQUE | docs/tests/artifacts-c01/ | 2026-11-25 | C-01 |
-| N-01 | Split-brain dans la garde de quorum (deux Role=Leader) | N | FAIL | docs/tests/artifacts-n01/harness-n01-n05.log | 2026-11-25 | N-01 |
+| N-01 | Split-brain dans la garde de quorum (deux Role=Leader) | N | PASS | docs/tests/artifacts-n01/n01-split-brain-cargo-test.txt | 2026-12-01 | N-01 |
 | N-02 | Fencing continu par timeline PostgreSQL (locale 2, cluster 3) | N | PASS | docs/tests/artifacts-n01/harness-n01-n05.log | 2026-11-25 | N-01 |
 | N-03 | DoS codes d'enrôlement (5 requêtes invalides, rate-limit, temps constant) | N | FAIL | docs/tests/artifacts-n01/node-tests-nocapture.log | 2026-11-25 | N-01 |
 | N-04 | Streaming mémoire backup pg_dump 5 Go (RSS<128 Mo, AEAD par morceau) | N | FAIL | docs/tests/N-NOEUD.md | 2026-11-25 | N-01 |
@@ -96,8 +96,9 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | L-12 | Performance disque chiffré (chiffrement absent) | L | NON TENU | docs/tests/L-02-12.md | 2026-11-26 | L-02 |
 | E-01 | Partition asymétrique avec keepalive 1 s | E | PASS | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
 | E-02 | Double kill du primaire simultané | E | PASS | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
-| E-03 | Failover pour coupure REST (< 5 s) | E | FAIL | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
+| E-03 | Coupure REST du primaire, port 8008 (< 5 s) : bascule 6,7–7,1 s, zéro perte, pas de second écrivain | E | FAIL | docs/tests/artifacts-e03/ | 2026-12-01 | E-03 |
 | E-04 | Arrêt du registry pendant la validation | E | BLOQUE | docs/tests/artifacts-e01/e-chaos.log | 2026-11-26 | E-01 |
+| E-05 | Perte du superviseur du primaire : aucune bascule (ancien scénario E-03) | E | PASS | docs/tests/artifacts-e03/e05.txt | 2026-12-01 | E-03 |
 
 ## Campagnes
 

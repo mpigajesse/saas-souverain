@@ -1,0 +1,2 @@
+{"time":"2026-12-01T17:19:46.007246577Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"pg-m3","candidate":"pg-m1","detection_ms":856,"total_ms":4187,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-01T17:20:43.367405917Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"pg-m1","candidate":"pg-m2","detection_ms":827,"total_ms":1080,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
