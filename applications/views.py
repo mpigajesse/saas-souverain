@@ -41,8 +41,8 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                             status=status.HTTP_409_CONFLICT)
         try:
             presente = image_presente(app.image)
-        except RegistreInjoignable:
-            return Response({'detail': "Registre injoignable : impossible de vérifier l'image."},
+        except RegistreInjoignable as e:
+            return Response({'detail': f"Registre indisponible : impossible de vérifier l'image ({e})."},
                             status=status.HTTP_503_SERVICE_UNAVAILABLE)
         if not presente:
             return Response({'detail': f"Image absente du registre : {app.image}. Publiez-la d'abord."},

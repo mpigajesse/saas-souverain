@@ -1,6 +1,8 @@
 """Catalogue des applications hébergées (refonte V3, étape 5, ADR-009)."""
-import urllib.error
+import contextlib
+import threading
 from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 from django.contrib.auth.models import User
@@ -172,25 +174,99 @@ class RattachementTests(BaseApplications):
         self.assertIsNone(application_du_tenant(self.tenant))
 
 
-class RegistreTests(TestCase):
+@contextlib.contextmanager
+def serveur_http_local(statut=200, location=None):
+    """Vrai serveur HTTP sur 127.0.0.1 (port libre) : répond `statut` à toute
+    requête, avec un en-tête `Location` si fourni, et enregistre les chemins
+    demandés. Sert de registre factice ou de cible de redirection (D-06)."""
+    recues = []
+
+    class Gestionnaire(BaseHTTPRequestHandler):
+        def _repondre(self):
+            recues.append((self.command, self.path))
+            self.send_response(statut)
+            if location:
+                self.send_header('Location', location)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+
+        do_HEAD = do_GET = _repondre
+
+        def log_message(self, *args):  # silence dans la sortie des tests
+            pass
+
+    serveur = ThreadingHTTPServer(('127.0.0.1', 0), Gestionnaire)
+    fil = threading.Thread(target=serveur.serve_forever, kwargs={'poll_interval': 0.05}, daemon=True)
+    fil.start()
+    try:
+        yield f'http://127.0.0.1:{serveur.server_address[1]}', recues
+    finally:
+        serveur.shutdown()
+        serveur.server_close()
+
+
+def _registre(base):
+    """Les deux adresses candidates du registre pointent sur `base`. (Le
+    second candidat réel est `localhost` : sous Windows il passe d'abord par
+    `::1`, où le serveur de test n'écoute pas, et chaque refus coûte ~2 s.)"""
+    return mock.patch('applications.registre._candidats', return_value=[base, base])
+
+
+class RegistreReelTests(TestCase):
+    """D-06 — `image_presente` contre de vrais serveurs HTTP locaux."""
 
     IMAGE = 'editeurs/facturation@' + DIGEST
 
-    def test_image_presente(self):
-        reponse = mock.MagicMock(status=200)
-        reponse.__enter__.return_value = reponse
-        with mock.patch('urllib.request.urlopen', return_value=reponse) as ouvrir:
+    def test_200_presente_404_absente(self):
+        with serveur_http_local(200) as (base, recues), _registre(base):
             self.assertTrue(image_presente(self.IMAGE))
-        requete = ouvrir.call_args[0][0]
-        self.assertEqual(requete.get_method(), 'HEAD')
-        self.assertTrue(requete.full_url.endswith('/v2/editeurs/facturation/manifests/' + DIGEST))
-
-    def test_image_absente(self):
-        erreur = urllib.error.HTTPError('u', 404, 'absent', {}, None)
-        with mock.patch('urllib.request.urlopen', side_effect=erreur):
+        self.assertEqual(recues[0], ('HEAD', '/v2/editeurs/facturation/manifests/' + DIGEST))
+        with serveur_http_local(404) as (base, _), _registre(base):
             self.assertFalse(image_presente(self.IMAGE))
 
+    def test_401_403_500_sont_des_pannes_d_infrastructure(self):
+        for code in (401, 403, 500, 503):
+            with self.subTest(code=code), serveur_http_local(code) as (base, _), _registre(base):
+                with self.assertRaises(RegistreInjoignable) as ctx:
+                    image_presente(self.IMAGE)
+                self.assertIn(str(code), str(ctx.exception))
+
+    def test_redirection_jamais_suivie(self):
+        # La cible enregistre toute requête : elle ne doit en recevoir aucune.
+        # (Le cas réel visé est http://169.254.169.254/ ; on ne l'interroge pas.)
+        with serveur_http_local(200) as (cible, recues_cible):
+            for code in (301, 302, 307, 308):
+                with self.subTest(code=code),                         serveur_http_local(code, location=cible + '/latest/meta-data/') as (base, _),                         _registre(base):
+                    with self.assertRaises(RegistreInjoignable) as ctx:
+                        image_presente(self.IMAGE)
+                    self.assertIn('redirection refusée', str(ctx.exception))
+        self.assertEqual(recues_cible, [])
+
     def test_registre_injoignable(self):
-        with mock.patch('urllib.request.urlopen', side_effect=urllib.error.URLError('refusé')):
-            with self.assertRaises(RegistreInjoignable):
-                image_presente(self.IMAGE)
+        with serveur_http_local(200) as (base, _):
+            pass  # serveur arrêté : le port ne répond plus
+        with _registre(base), self.assertRaises(RegistreInjoignable):
+            image_presente(self.IMAGE)
+
+
+class ValiderRegistreReelTests(BaseApplications):
+    """D-06 au niveau HTTP : la validation rend 503 si le registre refuse
+    l'accès ou redirige, 409 seulement si l'image est réellement absente."""
+
+    def _valider(self, statut, location=None):
+        app_id = self.creer().json()['id']
+        with serveur_http_local(statut, location) as (base, _), _registre(base):
+            return self.client.post(f'/api/applications/{app_id}/valider/')
+
+    def test_401_rend_503(self):
+        r = self._valider(401)
+        self.assertEqual(r.status_code, status.HTTP_503_SERVICE_UNAVAILABLE, r.content)
+        self.assertIn('401', r.json()['detail'])
+
+    def test_302_rend_503(self):
+        r = self._valider(302, 'http://127.0.0.1:9/')
+        self.assertEqual(r.status_code, status.HTTP_503_SERVICE_UNAVAILABLE, r.content)
+
+    def test_404_rend_409(self):
+        r = self._valider(404)
+        self.assertEqual(r.status_code, status.HTTP_409_CONFLICT, r.content)

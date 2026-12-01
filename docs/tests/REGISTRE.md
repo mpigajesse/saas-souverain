@@ -28,7 +28,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | C — socle cryptographique | C | 6 | 3 | 2 | 1 | 0 | 0 |
 | N — nœud PME | N | 6 | 4 | 2 | 0 | 0 | 0 |
 | R — relais zero-knowledge | R | 3 | 2 | 1 | 0 | 0 | 0 |
-| D — portail éditeur | D | 6 | 4 | 2 | 0 | 0 | 0 |
+| D — portail éditeur | D | 6 | 5 | 1 | 0 | 0 | 0 |
 | HA — haute disponibilité | HA | 6 | 6 | 0 | 0 | 0 | 0 |
 | E — chaos | E | 5 | 4 | 0 | 1 | 0 | 0 |
 | M — acceptation E2E | M | 3 | 3 | 0 | 0 | 0 | 0 |
@@ -59,7 +59,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | D-03 | Deux POST register concurrents, licence à 1 siège (1×201, 1×403, actif=1) | D | PASS | docs/tests/artifacts-securite/d03-apres.txt | 2026-12-01 | SEC-1.3 |
 | D-04 | Confinement du compose généré (réseau internal, app sans port, PG/etcd ailleurs) | D | PASS | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |
 | D-05 | Manifeste dangereux (docker.sock, /etc, /proc, sh -c curl, file://, gopher://) | D | FAIL | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |
-| D-06 | Registre 401/403/500 (infrastructure, pas 409) et SSRF 302 vers 169.254.169.254 | D | FAIL | docs/tests/artifacts-d01/ | 2026-11-25 | D-01 |
+| D-06 | Registre 401/403/500 (infrastructure, pas 409) et SSRF 302 vers 169.254.169.254 | D | PASS | docs/tests/artifacts-securite/d06-apres.txt | 2026-12-01 | SEC-1.5 |
 | HA-01 | Élection de lease etcd : un seul leader, followers, aucune double promotion | HA | PASS | docs/tests/artifacts-ha01/ha01-election.log | 2026-11-25 | HA-01 |
 | HA-02 | Mutex « force-right » : un opérateur ne peut pas forcer deux bascules | HA | PASS | docs/tests/artifacts-ha01/ha02-06-harness.log | 2026-11-25 | HA-01 |
 | HA-03 | Keepalive gRPC : session survit à une coupure courte, reprise sans double enrôlement | HA | PASS | docs/tests/artifacts-ha01/ha02-06-harness.log | 2026-11-25 | HA-01 |

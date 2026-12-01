@@ -4,10 +4,13 @@ Une application n'est validée que si son image, épinglée par digest, peut
 effectivement être tirée par les machines des PME : on interroge l'API v2 du
 registre (`HEAD /v2/<dépôt>/manifests/<digest>`).
 """
+import logging
 import urllib.error
 import urllib.request
 
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 # Les formats de manifeste qu'un registre peut servir pour un digest.
 _ACCEPT = ', '.join([
@@ -19,7 +22,24 @@ _ACCEPT = ', '.join([
 
 
 class RegistreInjoignable(RuntimeError):
-    """Aucune adresse du registre n'a répondu."""
+    """Le registre n'a pas donné de réponse exploitable : injoignable, accès
+    refusé (401/403), erreur serveur (5xx) ou redirection. C'est une panne
+    d'infrastructure (503), jamais une image absente (409)."""
+
+
+class _SansRedirection(urllib.request.HTTPRedirectHandler):
+    """Ne suit aucune redirection : le HEAD d'un manifeste par digest n'a
+    aucune raison légitime d'être renvoyé ailleurs, et suivre une redirection
+    ferait interroger par le portail une adresse choisie par le registre
+    (169.254.169.254, service interne : SSRF, D-06). La 3xx remonte alors en
+    `HTTPError`."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        logger.warning('Registre : redirection %s vers %s refusée (%s)', code, newurl, req.full_url)
+        return None
+
+
+_OUVREUR = urllib.request.build_opener(_SansRedirection)
 
 
 def _candidats() -> list[str]:
@@ -33,22 +53,25 @@ def _candidats() -> list[str]:
 
 
 def image_presente(image: str) -> bool:
-    """`dépôt@sha256:…` est-il publié dans le registre ? Lève
-    `RegistreInjoignable` si le registre ne répond pas."""
+    """`dépôt@sha256:…` est-il publié dans le registre ? `True` sur 2xx,
+    `False` sur 404 ; toute autre issue lève `RegistreInjoignable` avec le
+    motif de chaque adresse essayée."""
     depot, digest = image.split('@', 1)
-    joint = False
+    echecs = []
     for base in _candidats():
         url = f"{base.rstrip('/')}/v2/{depot}/manifests/{digest}"
         requete = urllib.request.Request(url, method='HEAD', headers={'Accept': _ACCEPT})
         try:
-            with urllib.request.urlopen(requete, timeout=3) as reponse:
-                return 200 <= reponse.status < 300
+            with _OUVREUR.open(requete, timeout=3) as reponse:
+                if 200 <= reponse.status < 300:
+                    return True
+                echecs.append(f'{base} : HTTP {reponse.status}')
         except urllib.error.HTTPError as e:
-            joint = True
+            e.close()
             if e.code == 404:
                 return False
+            motif = ' (redirection refusée)' if 300 <= e.code < 400 else ''
+            echecs.append(f'{base} : HTTP {e.code}{motif}')
         except (urllib.error.URLError, TimeoutError, OSError):
-            continue
-    if joint:
-        return False
-    raise RegistreInjoignable('registre injoignable')
+            echecs.append(f'{base} : injoignable')
+    raise RegistreInjoignable(' ; '.join(echecs) or 'registre injoignable')

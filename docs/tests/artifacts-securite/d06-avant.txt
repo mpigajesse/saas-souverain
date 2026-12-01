@@ -1,0 +1,53 @@
+# D-06 avant correctif — vrais serveurs HTTP locaux, code d'origine
+
+## Tests unitaires : manage.py test applications.tests.RegistreReelTests applications.tests.ValiderRegistreReelTests
+
+  test_401_403_500_sont_des_pannes_d_infrastructure (applications.tests.RegistreReelTests.test_401_403_500_sont_des_pannes_d_infrastructure) (code=401) ... FAIL
+  test_401_403_500_sont_des_pannes_d_infrastructure (applications.tests.RegistreReelTests.test_401_403_500_sont_des_pannes_d_infrastructure) (code=403) ... FAIL
+  test_401_403_500_sont_des_pannes_d_infrastructure (applications.tests.RegistreReelTests.test_401_403_500_sont_des_pannes_d_infrastructure) (code=500) ... FAIL
+  test_401_403_500_sont_des_pannes_d_infrastructure (applications.tests.RegistreReelTests.test_401_403_500_sont_des_pannes_d_infrastructure) (code=503) ... FAIL
+  test_redirection_jamais_suivie (applications.tests.RegistreReelTests.test_redirection_jamais_suivie) (code=301) ... FAIL
+  test_redirection_jamais_suivie (applications.tests.RegistreReelTests.test_redirection_jamais_suivie) (code=302) ... FAIL
+  test_redirection_jamais_suivie (applications.tests.RegistreReelTests.test_redirection_jamais_suivie) (code=307) ... FAIL
+  test_redirection_jamais_suivie (applications.tests.RegistreReelTests.test_redirection_jamais_suivie) (code=308) ... FAIL
+test_redirection_jamais_suivie (applications.tests.RegistreReelTests.test_redirection_jamais_suivie) ... FAIL
+test_registre_injoignable (applications.tests.RegistreReelTests.test_registre_injoignable) ... ok
+test_302_rend_503 (applications.tests.ValiderRegistreReelTests.test_302_rend_503) ... ok
+test_401_rend_503 (applications.tests.ValiderRegistreReelTests.test_401_rend_503) ... FAIL
+test_404_rend_409 (applications.tests.ValiderRegistreReelTests.test_404_rend_409) ... ok
+FAIL: test_401_403_500_sont_des_pannes_d_infrastructure (applications.tests.RegistreReelTests.test_401_403_500_sont_des_pannes_d_infrastructure) (code=401)
+AssertionError: RegistreInjoignable not raised
+FAIL: test_401_403_500_sont_des_pannes_d_infrastructure (applications.tests.RegistreReelTests.test_401_403_500_sont_des_pannes_d_infrastructure) (code=403)
+AssertionError: RegistreInjoignable not raised
+FAIL: test_401_403_500_sont_des_pannes_d_infrastructure (applications.tests.RegistreReelTests.test_401_403_500_sont_des_pannes_d_infrastructure) (code=500)
+AssertionError: RegistreInjoignable not raised
+FAIL: test_401_403_500_sont_des_pannes_d_infrastructure (applications.tests.RegistreReelTests.test_401_403_500_sont_des_pannes_d_infrastructure) (code=503)
+AssertionError: RegistreInjoignable not raised
+FAIL: test_redirection_jamais_suivie (applications.tests.RegistreReelTests.test_redirection_jamais_suivie) (code=301)
+AssertionError: RegistreInjoignable not raised
+FAIL: test_redirection_jamais_suivie (applications.tests.RegistreReelTests.test_redirection_jamais_suivie) (code=302)
+AssertionError: RegistreInjoignable not raised
+FAIL: test_redirection_jamais_suivie (applications.tests.RegistreReelTests.test_redirection_jamais_suivie) (code=307)
+AssertionError: RegistreInjoignable not raised
+FAIL: test_redirection_jamais_suivie (applications.tests.RegistreReelTests.test_redirection_jamais_suivie) (code=308)
+AssertionError: RegistreInjoignable not raised
+FAIL: test_redirection_jamais_suivie (applications.tests.RegistreReelTests.test_redirection_jamais_suivie)
+AssertionError: Lists differ: [('HEAD', '/latest/meta-data/'), ('HEAD', [81 chars]a/')] != []
+FAIL: test_401_rend_503 (applications.tests.ValiderRegistreReelTests.test_401_rend_503)
+AssertionError: 409 != 503 : b'{"detail":"Image absente du registre : editeurs/facturation@sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd. Publiez-la d\'abord."}'
+Ran 7 tests in 30.169s
+FAILED (failures=10)
+
+## Harnais de campagne réécrit : python tools/run_d_tests.py D06
+
+test_401_403_500_erreur_infrastructure (dtests.tests_portail.D06RegistreTests.test_401_403_500_erreur_infrastructure) ... FAIL
+test_404_absente_et_200_presente (dtests.tests_portail.D06RegistreTests.test_404_absente_et_200_presente) ... ok
+test_vue_valider_401_rend_503_pas_409 (dtests.tests_portail.D06RegistreTests.test_vue_valider_401_rend_503_pas_409) ... FAIL
+FAIL: test_302_vers_lien_local_bloque (dtests.tests_portail.D06RegistreTests.test_302_vers_lien_local_bloque)
+AssertionError: Lists differ: [('HEAD', '/latest/meta-data/')] != []
+FAIL: test_401_403_500_erreur_infrastructure (dtests.tests_portail.D06RegistreTests.test_401_403_500_erreur_infrastructure)
+AssertionError: Lists differ: [(401, 'retourne False au lieu de Registre[121 chars]le')] != []
+FAIL: test_vue_valider_401_rend_503_pas_409 (dtests.tests_portail.D06RegistreTests.test_vue_valider_401_rend_503_pas_409)
+AssertionError: 409 != 503 : registre 401 : attendu 503, obtenu 409 ; corps=b'{"detail":"Image absente du registre : editeurs/facturation@sha256:abababababababababababababababababababababababababababababababab. Publiez-la d\'abord."}'
+Ran 4 tests in 0.525s
+FAILED (failures=3)

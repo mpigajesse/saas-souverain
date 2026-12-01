@@ -34,7 +34,7 @@ avant/après, commit.
 | F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans mot de passe maître, avec le mot de passe superutilisateur | Critique | 2 | 🔴 Ouvert |
 | F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🔴 Ouvert |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
-| S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (commit en attente) |
+| S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🔴 Ouvert |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🔴 Ouvert |
@@ -47,14 +47,14 @@ avant/après, commit.
 | F3 | Secrets | `RELAY_AUTH_TOKEN`, `REGISTRATION_TOKEN` en clair dans l'environnement de `ss-node` | Moyenne | 2 | 🔴 Ouvert |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🔴 Ouvert |
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🔴 Ouvert |
-| D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🔴 Ouvert |
+| D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (commit en attente) |
 | S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🔴 Ouvert |
 | S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🔴 Ouvert |
 | F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ À arbitrer |
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | ⚪ À arbitrer |
 | A-09 | Propriété intellectuelle | Le code de l'éditeur tiers est extractible par la PME | — | — | ⚪ À arbitrer |
 | L-12 | Chiffrement au repos | Chiffrement de disque jamais testé (banc sans LUKS) | — | 5 | ⚪ À tester |
-| N-03 | Authentification | Brute force des codes d'enrôlement | Élevée | — | 🟢 Corrigé (`00066a6`), à re-tester |
+| N-03 | Authentification | Brute force des codes d'enrôlement | Élevée | — | 🟢 Corrigé (`00066a6`, compilation rétablie par `57c2a1f`), à re-tester |
 | F5 | Authentification | Compte `admin/admin` par défaut | Élevée | — | 🟢 Corrigé (mot de passe aléatoire, `spike/node/src/auth/mod.rs:161`) |
 
 ### Requalifications après relecture du code
@@ -729,7 +729,7 @@ Une entrée par correctif, ajoutée au moment où il est prouvé.
 
 ### 2026-12-01 — S1 — Limite de tentatives
 
-- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Statut** : 🟢 Corrigé
 - **Fichiers** : `api/limites.py` (nouveau), `api/auth.py`, `config/settings.py`,
   `devices/api_register.py`, `devices/api_cluster_status.py`,
   `tenants/api_pme.py`, `dashboard/api_images.py`, `api/tests.py`
@@ -794,9 +794,67 @@ Une entrée par correctif, ajoutée au moment où il est prouvé.
     réseau Docker, il faudra l'ajouter à `PROXYS_DE_CONFIANCE` ;
   - nouveau constat **S5** (backend en `runserver`, :8000 publié) ajouté au
     tableau de bord, à traiter au lot 4.
-- **Commit** : en attente.
+- **Commit** : `c06eb75` — `fix(securite): S1 — limites de tentatives sur les routes publiques du portail`, poussé avec la fusion `915fdbc`.
 - **Registre** : S1 n'a pas de ligne au registre de la campagne (constat hors
   campagne) ; preuves dans `docs/tests/artifacts-securite/`.
+
+### 2026-12-01 — Note — N-03/N-04 : le correctif ne compilait pas
+
+La fusion `915fdbc` a apporté `57c2a1f` (`fix: rétablir la compilation du nœud
+(N-03/N-04)`) : le correctif `00066a6` cassait la compilation de `spike/node`.
+Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5.
+
+### 2026-12-01 — D-06 — Registre : redirections et codes d'erreur
+
+- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Fichiers** : `applications/registre.py`, `applications/views.py`,
+  `applications/tests.py`, `tools/dtests/tests_portail.py`
+- **Correctif** :
+  - les requêtes au registre passent par un ouvreur urllib qui **ne suit
+    aucune redirection** (`_SansRedirection`) : une 3xx remonte en erreur et
+    la tentative est journalisée ; le portail n'interroge jamais l'adresse
+    choisie par le registre ;
+  - `True` sur 2xx, `False` **uniquement** sur 404 ; 401, 403, 5xx,
+    redirection et adresse injoignable → `RegistreInjoignable`, avec le motif
+    de chaque adresse essayée (par exemple `HTTP 401`, `HTTP 302 (redirection
+    refusée)`, `injoignable`) ;
+  - la vue de validation rend 503 avec ce motif dans `detail` ; 409 est
+    réservé à une image réellement absente.
+- **Preuve avant** — **sur de vrais serveurs HTTP locaux**, plus seulement en
+  simulant `urlopen` comme la campagne : la redirection 302 a été
+  **réellement suivie** (la cible a reçu `HEAD /latest/meta-data/`, pour 301,
+  302, 307 et 308) ; 401/403/500/503 → `False` (« image absente ») ;
+  validation avec registre 401 → 409 (`docs/tests/artifacts-securite/d06-avant.txt`,
+  10 échecs sur les nouveaux tests, 3 sur le harnais de campagne réécrit).
+- **Preuve après** : `manage.py test applications` → 19 tests OK ;
+  `python tools/run_d_tests.py D06` → 4 tests OK
+  (`docs/tests/artifacts-securite/d06-apres.txt`).
+- **Tests** :
+  - `applications/tests.py` : `serveur_http_local` (vrai serveur sur
+    `127.0.0.1`, port libre, enregistre les requêtes reçues),
+    `RegistreReelTests` (200/404, 401/403/500/503, 301/302/307/308 jamais
+    suivies, registre arrêté) et `ValiderRegistreReelTests` (401 → 503,
+    302 → 503, 404 → 409). L'ancienne classe `RegistreTests`, qui simulait
+    `urllib.request.urlopen`, est retirée : le module n'appelle plus
+    `urlopen`, ses faux n'auraient plus rien intercepté et ses tests auraient
+    réussi sans rien prouver ;
+  - harnais de campagne `D06RegistreTests` réécrit sur les mêmes serveurs
+    locaux, avec **les mêmes noms et les mêmes assertions**. La cible de
+    redirection est un serveur local qui joue `169.254.169.254` : l'adresse
+    réelle n'est jamais interrogée.
+- **Non-régression** : `manage.py test` → **161 tests OK** sous SQLite (ordre
+  normal et `--reverse`) et sous PostgreSQL ; suite D → 10/11, seul D-05
+  reste, sur les deux bases.
+- **Effets de bord / limites** :
+  - un registre qui exigerait une authentification (401 + jeton, comme Docker
+    Hub) est désormais signalé « indisponible » au lieu d'« image absente » :
+    c'est le registre AMANE qui est visé, sans authentification aujourd'hui ;
+  - sous Windows, un refus de connexion coûte ~2 s et `localhost` essaie
+    d'abord `::1` : en `runserver` sur l'hôte, une validation peut prendre
+    quelques secondes quand le premier candidat (`registry:5000`) est
+    absent. Comportement antérieur, inchangé.
+- **Commit** : en attente.
+- **Registre** : `docs/tests/REGISTRE.md`, ligne D-06 → PASS.
 
 ---
 

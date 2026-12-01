@@ -12,11 +12,8 @@ seulement si toutes ses assertions sont vérifiées.
 import json
 import tempfile
 import threading
-import urllib.error
-import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
-from unittest import mock
 
 import yaml
 from django.contrib.auth.models import User
@@ -25,6 +22,7 @@ from rest_framework import status
 
 from applications.models import Application
 from applications.registre import RegistreInjoignable, image_presente
+from applications.tests import _registre, serveur_http_local
 from devices.models import Device
 from licenses.models import License
 from tenants.manifeste import ManifesteInvalide, valider
@@ -323,32 +321,24 @@ class D05ManifesteDangereuxTests(SimpleTestCase):
 # ────────────────────────────────────────────────────────────────────────────
 
 IMAGE = 'editeurs/facturation@' + DIGEST
-LINK_LOCAL = 'http://169.254.169.254/latest/meta-data/'
-
-
-class _FakeResp:
-    def __init__(self, status_code):
-        self.status = status_code
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
 
 
 class D06RegistreTests(TestCase):
     """Un registre qui répond 401/403/500 est une panne d'infrastructure (erreur,
     pas « image absente »/409). Une redirection 302 vers l'adresse lien-local
-    (169.254.169.254) ne doit pas être suivie (SSRF bloqué)."""
+    (169.254.169.254) ne doit pas être suivie (SSRF bloqué).
+
+    Depuis le correctif D-06 (2026-12-01), ces tests visent de **vrais**
+    serveurs HTTP locaux (`applications.tests.serveur_http_local`) au lieu de
+    simuler `urllib.request.urlopen` : la redirection est réellement émise et
+    la cible enregistre toute requête reçue."""
 
     def test_401_403_500_erreur_infrastructure(self):
         # Attendu : `image_presente` signale une infrastructure injoignable
         # (RegistreInjoignable -> 503), pas une image absente (False -> 409).
         non_conformes = []
         for code in (401, 403, 500):
-            err = urllib.error.HTTPError('http://registry:5000/v2/x/manifests/y', code, 'err', {}, None)
-            with mock.patch('urllib.request.urlopen', side_effect=err):
+            with serveur_http_local(code) as (base, _), _registre(base):
                 try:
                     res = image_presente(IMAGE)
                     non_conformes.append((code, f"retourne {res!r} au lieu de RegistreInjoignable"))
@@ -357,33 +347,25 @@ class D06RegistreTests(TestCase):
         self.assertEqual(non_conformes, [], f"401/403/500 non traités en infrastructure : {non_conformes}")
 
     def test_302_vers_lien_local_bloque(self):
-        # Faux urlopen fidèle au comportement par défaut d'urllib : il SUIT la
-        # redirection 302 vers la cible. On enregistre chaque URL demandée.
-        demandees = []
-
-        def faux_urlopen(req, timeout=0):
-            url = req.full_url
-            demandees.append(url)
-            if url.startswith('http://registry:5000/') or ':5000' in url:
-                # Le registre répond 302 vers l'adresse lien-local.
-                return faux_urlopen(urllib.request.Request(LINK_LOCAL, method='HEAD'), timeout)
-            return _FakeResp(200)
-
-        with mock.patch('urllib.request.urlopen', side_effect=faux_urlopen):
-            image_presente(IMAGE)
-
-        self.assertFalse(
-            any(u.startswith('http://169.254.169.254') for u in demandees),
-            f"SSRF : redirection vers 169.254.169.254 suivie (URL demandées : {demandees})",
+        # Le registre répond 302 ; la cible (stand-in local de
+        # http://169.254.169.254/latest/meta-data/, qu'on n'interroge jamais
+        # réellement) enregistre chaque requête reçue.
+        with serveur_http_local(200) as (cible, recues_cible):
+            with serveur_http_local(302, location=cible + '/latest/meta-data/') as (base, _), _registre(base):
+                try:
+                    image_presente(IMAGE)
+                except RegistreInjoignable:
+                    pass
+        self.assertEqual(
+            recues_cible, [],
+            f"SSRF : redirection suivie, la cible a reçu {recues_cible}",
         )
 
     def test_404_absente_et_200_presente(self):
         # Contrôles positifs du harnais.
-        err404 = urllib.error.HTTPError('u', 404, 'absent', {}, None)
-        with mock.patch('urllib.request.urlopen', side_effect=err404):
+        with serveur_http_local(404) as (base, _), _registre(base):
             self.assertFalse(image_presente(IMAGE))
-        ok = _FakeResp(200)
-        with mock.patch('urllib.request.urlopen', return_value=ok):
+        with serveur_http_local(200) as (base, _), _registre(base):
             self.assertTrue(image_presente(IMAGE))
 
     def test_vue_valider_401_rend_503_pas_409(self):
@@ -395,10 +377,10 @@ class D06RegistreTests(TestCase):
             'nom': 'Facturation', 'editeur': 'Lumière', 'version': '1.0', 'manifeste': MANIFESTE_APP,
         }, content_type='application/json')
         app_id = r.json()['id']
-        err = urllib.error.HTTPError('http://registry:5000/v2/x/manifests/y', 401, 'err', {}, None)
-        with mock.patch('urllib.request.urlopen', side_effect=err):
+        with serveur_http_local(401) as (base, _), _registre(base):
             r = self.client.post(f'/api/applications/{app_id}/valider/')
         self.assertEqual(
             r.status_code, status.HTTP_503_SERVICE_UNAVAILABLE,
             f"registre 401 : attendu 503, obtenu {r.status_code} ; corps={r.content!r}",
         )
+

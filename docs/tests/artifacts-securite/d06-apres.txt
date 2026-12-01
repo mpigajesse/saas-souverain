@@ -1,0 +1,30 @@
+# D-06 après correctif
+
+## manage.py test applications -v 2
+
+test_manifeste_invalide_refuse (applications.tests.CatalogueTests.test_manifeste_invalide_refuse) ... ok
+test_nom_et_version_uniques (applications.tests.CatalogueTests.test_nom_et_version_uniques) ... ok
+test_reserve_aux_comptes_editeur (applications.tests.CatalogueTests.test_reserve_aux_comptes_editeur) ... ok
+test_l_espace_pme_voit_l_application_hebergee (applications.tests.RattachementTests.test_l_espace_pme_voit_l_application_hebergee) ... ok
+test_licence_inactive_n_heberge_rien (applications.tests.RattachementTests.test_licence_inactive_n_heberge_rien) ... ok
+test_retrait (applications.tests.RattachementTests.test_retrait) ... ok
+test_seule_une_application_validee_se_rattache (applications.tests.RattachementTests.test_seule_une_application_validee_se_rattache) ... ok
+test_une_application_hebergee_ne_se_supprime_pas (applications.tests.RattachementTests.test_une_application_hebergee_ne_se_supprime_pas) ... ok
+test_200_presente_404_absente (applications.tests.RegistreReelTests.test_200_presente_404_absente) ... ok
+test_401_403_500_sont_des_pannes_d_infrastructure (applications.tests.RegistreReelTests.test_401_403_500_sont_des_pannes_d_infrastructure) ... ok
+test_registre_injoignable (applications.tests.RegistreReelTests.test_registre_injoignable) ... ok
+test_brouillon_modifiable (applications.tests.ValidationTests.test_brouillon_modifiable) ... ok
+test_manifeste_fige_apres_validation (applications.tests.ValidationTests.test_manifeste_fige_apres_validation) ... ok
+test_validation_si_l_image_est_dans_le_registre (applications.tests.ValidationTests.test_validation_si_l_image_est_dans_le_registre) ... ok
+test_401_rend_503 (applications.tests.ValiderRegistreReelTests.test_401_rend_503) ... ok
+test_404_rend_409 (applications.tests.ValiderRegistreReelTests.test_404_rend_409) ... ok
+Ran 19 tests in 5.191s
+OK
+
+## python tools/run_d_tests.py D06
+
+test_401_403_500_erreur_infrastructure (dtests.tests_portail.D06RegistreTests.test_401_403_500_erreur_infrastructure) ... ok
+test_404_absente_et_200_presente (dtests.tests_portail.D06RegistreTests.test_404_absente_et_200_presente) ... ok
+test_vue_valider_401_rend_503_pas_409 (dtests.tests_portail.D06RegistreTests.test_vue_valider_401_rend_503_pas_409) ... ok
+Ran 4 tests in 0.546s
+OK
