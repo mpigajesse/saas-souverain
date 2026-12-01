@@ -32,14 +32,14 @@ avant/après, commit.
 | ID | Domaine | Problème (résumé) | Gravité | Lot | Statut |
 |---|---|---|---|---|---|
 | F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans connexion (mode bureau), avec tous les mots de passe PostgreSQL dans son environnement | Critique | 2 | 🟢 Corrigé (`bd0ba02`) |
-| F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🔴 Ouvert |
+| F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🟡 Orchestrateur prêt (commit en cours) ; gabarit à basculer avec F3b |
 | F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés (`de18341`) ; filtrage Linux : F2b ; authentification et TLS : lot 4 |
 | F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🔴 Ouvert — traité par le maillage WireGuard (décision du 2026-12-01) |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🔴 Ouvert |
-| S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (commit en cours) ; le compose ne donne plus le jeton du relais depuis F3 |
+| S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (`d134c53`) ; le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
 | N-01 | Disponibilité | Deux leaders simultanés non détectés par la garde de quorum | Élevée | 3 | 🟢 Corrigé (`b8e0f2a`, équipe) |
 | D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🟢 Corrigé (`022077e`) |
@@ -48,7 +48,8 @@ avant/après, commit.
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🔴 Ouvert |
 | F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
 | F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
-| F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🔴 Ouvert |
+| F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (commit en cours) ; services du cluster : F4b |
+| F4b | Confinement | `ss-node`, etcd, Spilo, orchestrateur : root, sans `no-new-privileges` ni retrait de capacités | Moyenne | 2 | 🔴 Ouvert — exige de reconstruire les images et un essai sur le banc |
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (`78d4749`) ; commande non filtrée (décision D-05c) |
 | D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (`280aa0f`) |
 | S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🔴 Ouvert |
@@ -1280,7 +1281,89 @@ laboratoires doivent tourner depuis la même configuration.
   - le jeton du relais n'en dépend pas (dérivé de l'identifiant du tenant,
     ADR-011) : sa rotation reste à prévoir à part (compteur de version dans
     la dérivation).
+- **Commit** : `d134c53` — `fix(securite): S2b — rotation du jeton d'enregistrement avec recouvrement de 7 jours` (poussé sur `main3`).
+
+### 2026-12-01 — Lot 2 — F4 — Moindre privilège de l'application hébergée
+
+- **Statut** : 🟡 Application durcie (commit et push autonomes). Les services
+  du cluster deviennent **F4b** (voir limites).
+- **Fichiers** : `templates/tenants/docker-compose.yml.tmpl`, `tenants/tests.py`
+- **Correctif** : service `amane-application` —
+  `security_opt: ["no-new-privileges:true"]` (aucune élévation par binaire
+  setuid) et `cap_drop: [NET_RAW, MKNOD, SYS_CHROOT, SETFCAP, SETPCAP,
+  AUDIT_WRITE]`. `NET_RAW` retiré : plus de socket brute, donc plus
+  d'usurpation ARP ou IP sur le réseau interne partagé avec le nœud et
+  HAProxy. **Pas de `cap_drop: ALL`** : les images qui démarrent en root
+  puis changent d'utilisateur (`gosu`, `su-exec`, `setpriv`) s'arrêteraient.
+- **Preuve avant** : `test_l_application_est_privee_des_privileges_inutiles`
+  → échec (`security_opt` absent) (`docs/tests/artifacts-securite/f4-avant.txt`).
+- **Preuve après** (`docs/tests/artifacts-securite/f4-apres.txt`) :
+  `PileAvecApplicationTests` → 8 tests OK ; **vraies images** :
+  `redis:7-alpine` (root puis `su-exec redis`) fonctionne avec ces options
+  (`PONG`, processus sous `redis`) mais **s'arrête avec `cap_drop: ALL`**
+  (`setresuid failed`, code 127) ; `ping` refusé sans `NET_RAW`, possible
+  sans les options.
+- **Non-régression** : `manage.py test` → **196 tests OK** ; suite D 12/12.
+- **Effets de bord / limites** :
+  - une application qui a besoin d'une socket brute (`ping`, outils réseau)
+    ou de binaires setuid (`sudo`) ne fonctionnera plus ; aucune des
+    applications du laboratoire n'est concernée (manifestes relus) ;
+  - l'uid de l'application reste celui de son image (décision F4b
+    recommandée : pas d'uid imposé, `user:` facultatif dans le manifeste) ;
+  - **F4b** : `ss-node`, etcd, Spilo et l'orchestrateur restent en root sans
+    ces options. Les durcir exige de reconstruire les images (`USER` non root
+    pour `ss-node`, droits des volumes préparés par `amane-init`) et de
+    vérifier la bascule PostgreSQL sur le banc : non fait à l'aveugle.
 - **Commit** : voir ci-dessous.
+
+### 2026-12-01 — Lot 2 — F1b — Fichier de secrets dédié à pgAdmin (partie orchestrateur)
+
+- **Statut** : 🟡 Orchestrateur prêt et testé ; le **gabarit** bascule avec
+  F3b, après republication de l'image (voir « Bascule à la prochaine
+  publication des images »).
+- **Fichiers** : `orchestrator-go/bootstrap/secrets.go`,
+  `orchestrator-go/cmd/orchestrator/main.go`,
+  `orchestrator-go/cmd/orchestrator/pme.go`, tests Go associés
+- **Correctif** :
+  - `bootstrap.EcrireEnvPgAdmin` : fichier contenant le **seul**
+    `PGADMIN_DEFAULT_PASSWORD` ;
+  - orchestrateur : drapeau `-secrets-pgadmin <fichier>`, écrit juste après
+    le fichier des secrets du cluster ;
+  - `init` : drapeau `-dossier-secrets-pgadmin <dossier>`, préparé avec les
+    mêmes droits que les autres dossiers de secrets.
+- **Pourquoi pas le gabarit tout de suite** : avec l'image actuelle de
+  l'orchestrateur, un drapeau inconnu arrête `init` (`flag provided but not
+  defined`, constaté dans la preuve avant) et donc **toute la pile**, pas
+  seulement pgAdmin.
+- **Preuve avant** (`docs/tests/artifacts-securite/f1b-avant.txt`) :
+  `undefined: EcrireEnvPgAdmin` ; `flag provided but not defined:
+  -dossier-secrets-pgadmin`.
+- **Preuve après** (`docs/tests/artifacts-securite/f1b-apres.txt`) :
+  `TestEcrireEnvPgAdminSeulSonMotDePasse` (aucun mot de passe du cluster
+  dans le fichier), `TestCmdInitPrepareLesSecretsDePgAdmin` → OK ;
+  `go test ./...` → 14 paquets OK.
+- **Commit** : voir ci-dessous.
+
+### Bascule à la prochaine publication des images (F3b, F1b)
+
+À faire **dans cet ordre** : 1) reconstruire et publier l'image de
+l'orchestrateur (`scripts/publier-pile.sh`), qui contient `AMANE_JETON` (F3),
+`-secrets-pgadmin` et `-dossier-secrets-pgadmin` (F1b) ; 2) seulement ensuite,
+appliquer au gabarit et déployer le portail :
+
+- **F3b** — `amane-init` et `amane-temoin` (serveur et témoin) : retirer
+  `-jeton=${REGISTRATION_TOKEN}` de `command` et ajouter
+  `environment: { AMANE_JETON: "${REGISTRATION_TOKEN}" }` ;
+- **F1b** — `amane-init` : ajouter `-dossier-secrets-pgadmin=/amane/secrets-pgadmin`
+  et le volume `secrets-pgadmin:/amane/secrets-pgadmin` ;
+  `amane-orchestrateur` : ajouter `-secrets-pgadmin=/amane/secrets-pgadmin/pgadmin.env`
+  et le même volume ; `pgadmin` : remplacer `secrets:/amane/secrets:ro` par
+  `secrets-pgadmin:/amane/secrets-pgadmin:ro` et lire
+  `/amane/secrets-pgadmin/pgadmin.env` dans son point d'entrée ; déclarer le
+  volume `secrets-pgadmin`.
+
+Le repli de S2a (en-tête puis URL) rend l'image compatible avec l'ancien
+portail : publier l'image d'abord ne casse rien.
 ---
 
 ## 5. Points à arbitrer

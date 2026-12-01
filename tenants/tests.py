@@ -538,6 +538,17 @@ class PileAvecApplicationTests(BasePile):
         self.texte = corps(r)
         self.doc = yaml.safe_load(self.texte)
 
+    def test_l_application_est_privee_des_privileges_inutiles(self):
+        # F4 : image tierce, non modifiable. Sans cap_drop: ALL (les images qui
+        # démarrent en root puis changent d'utilisateur — gosu, su-exec —
+        # s'arrêteraient), mais sans élévation possible ni socket brute.
+        app = self.doc['services']['amane-application']
+        self.assertEqual(app.get('security_opt'), ['no-new-privileges:true'])
+        self.assertEqual(sorted(app.get('cap_drop', [])),
+                         sorted(['NET_RAW', 'MKNOD', 'SYS_CHROOT', 'SETFCAP', 'SETPCAP', 'AUDIT_WRITE']))
+        self.assertNotIn('cap_add', app)
+        self.assertNotIn('privileged', app)
+
     def test_l_application_n_a_aucun_montage_de_l_hote(self):
         # Verrou de D-05 : les volumes du manifeste deviennent des volumes
         # NOMMÉS. Un chemin de l'hôte (bind mount, source absolue ou relative)

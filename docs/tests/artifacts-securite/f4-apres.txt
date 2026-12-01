@@ -1,0 +1,19 @@
+# F4 après correctif — tenants.tests.PileAvecApplicationTests
+
+test_aucun_secret_de_l_application_dans_la_pile (tenants.tests.PileAvecApplicationTests.test_aucun_secret_de_l_application_dans_la_pile) ... ok
+test_l_application_est_privee_des_privileges_inutiles (tenants.tests.PileAvecApplicationTests.test_l_application_est_privee_des_privileges_inutiles) ... ok
+test_l_application_n_a_aucun_montage_de_l_hote (tenants.tests.PileAvecApplicationTests.test_l_application_n_a_aucun_montage_de_l_hote) ... ok
+test_l_application_ne_voit_pas_les_secrets_du_cluster (tenants.tests.PileAvecApplicationTests.test_l_application_ne_voit_pas_les_secrets_du_cluster) ... ok
+test_le_noeud_sert_l_application (tenants.tests.PileAvecApplicationTests.test_le_noeud_sert_l_application) ... ok
+test_le_temoin_n_heberge_jamais_l_application (tenants.tests.PileAvecApplicationTests.test_le_temoin_n_heberge_jamais_l_application) ... ok
+test_service_de_l_application (tenants.tests.PileAvecApplicationTests.test_service_de_l_application) ... ok
+Ran 8 tests in 0.138s
+OK
+
+## Vérification sur de vraies images (Docker Desktop)
+
+Options : --cap-drop NET_RAW,MKNOD,SYS_CHROOT,SETFCAP,SETPCAP,AUDIT_WRITE --security-opt no-new-privileges:true
+redis:7-alpine (démarre en root puis su-exec redis) : PONG, processus redis-server sous l'utilisateur redis
+redis:7-alpine avec cap_drop ALL                    : exited code=127, « setpriv: setresuid failed: Operation not permitted »
+busybox ping (socket brute), options proposées      : refusé
+busybox ping, sans options                          : possible

@@ -241,6 +241,13 @@ services:
     container_name: amane-application
     restart: unless-stopped
     networks: [amane-application]
+    # Moindre privilège (F4) : aucune élévation par binaire setuid, pas de
+    # socket brute (usurpation ARP/IP sur le réseau interne), ni mknod,
+    # chroot ou manipulation de capacités. Pas de cap_drop: ALL : les images
+    # qui démarrent en root puis changent d'utilisateur (gosu, su-exec)
+    # s'arrêteraient (setresuid refusé).
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [NET_RAW, MKNOD, SYS_CHROOT, SETFCAP, SETPCAP, AUDIT_WRITE]
 {% if application.base %}    # Point d'entrée : le lanceur AMANE compose les variables de la base
     # (manifeste) puis exécute la commande d'origine de l'image.
     entrypoint: ["/amane/bin/orchestrator", "lancer", "-secrets=/amane/secrets-application/application.env", "--"]

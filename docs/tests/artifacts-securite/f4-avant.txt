@@ -1,0 +1,6 @@
+# F4 avant correctif — test_l_application_est_privee_des_privileges_inutiles
+
+FAIL: test_l_application_est_privee_des_privileges_inutiles (tenants.tests.PileAvecApplicationTests.test_l_application_est_privee_des_privileges_inutiles)
+AssertionError: None != ['no-new-privileges:true']
+Ran 1 test in 0.031s
+FAILED (failures=1)
