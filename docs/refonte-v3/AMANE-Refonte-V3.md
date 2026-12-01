@@ -2,10 +2,10 @@
 titre: AMANE — Refonte V3
 sous-titre: Faire d'AMANE une enveloppe d'exécution souveraine pour SaaS externes
 document: Journal de refonte, décisions d'architecture et tri du dépôt
-version: 2.10
+version: 2.11
 date: 2026-12-01
 branche: main3
-statut: Étapes 1 à 10 terminées — banc à faire (éditeur en 100.64.0.6 sur Tailscale)
+statut: Étapes 1 à 10 terminées — séance de banc du 2026-11-13 interrompue par le réseau, à refaire sur un réseau local
 ---
 
 # Fiche du document
@@ -38,7 +38,8 @@ Il est mis à jour à chaque étape de la refonte. La source fait foi (`docs/ref
 | 2.7 | 2026-11-04 | main3 | ADR-010 et étape 8 : récupération de la DEK après perte totale (passphrase du gérant et parts papier, Shamir par vsss-rs à la place du code maison, garde-fou, protection des anciennes sauvegardes) ; régression de la sauvegarde de la base `application` corrigée |
 | 2.8 | 2026-11-05 | main3 | Étapes 1 à 8 poussées sur `origin/main3` ; ADR-011 et étape 9 : jeton du relais propre à chaque tenant (HMAC d'un secret partagé entre portail et relais), exigé pour les blobs et la topologie ; relais qui refuse de démarrer sans secret ; sauvegardes liées à leur nom (tenant, base, date authentifiés) |
 | 2.9 | 2026-11-05 | main3 | Étape 10 : relais reconstruit et redémarré avec son secret, nœud et pile republiés, portail reconstruit ; adresse Tailscale de l'éditeur passée à `100.64.0.6` ; sauvegarde et restauration vérifiées de bout en bout contre le relais réel |
-| 2.10 | 2026-12-01 | main3 | Campagne de tests : ADR-006 révisé (`loop_wait` 1 s, cible < 6 s pour la coupure REST d'un primaire vivant) ; N-01 (split-brain) et E-03 corrigés, E-05 ajouté (`docs/tests/REGISTRE.md`) |
+| 2.10 | 2026-11-13 | main3 | Séance de banc listmonk : installeur serveur lancé à la place du témoin, remise à zéro ; liaisons Tailscale relayées et instables, tempête d'élections etcd et de promotions Patroni, délais etcd allongés à la main ; séance interrompue. Quatre points ouverts ajoutés (tempête de bascules, délais etcd, prérequis réseau, garde de l'installeur) |
+| 2.11 | 2026-12-01 | main3 | Campagne de tests : ADR-006 révisé (`loop_wait` 1 s, cible < 6 s pour la coupure REST d'un primaire vivant) ; N-01 (split-brain) et E-03 corrigés, E-05 ajouté (`docs/tests/REGISTRE.md`) |
 
 # 1. Objet de la refonte
 
@@ -1016,6 +1017,49 @@ Les blobs de l'essai ont été supprimés du relais, la base et le volume jetabl
 
 **Avant la séance de banc.** Relever l'adresse Tailscale du jour, qui peut encore changer. Les machines installées avant ce jour gardent une pile sans jeton : leurs sauvegardes seront refusées (401) jusqu'à ce que leur pile soit retéléchargée (`docker compose up -d` après téléchargement), sans relancer l'installeur.
 
+## Séance de banc du 2026-11-13 — listmonk, interrompue par le réseau
+
+**Objet.** Dérouler la fiche `FICHE-TEST-V3.md` : listmonk 6.2.0 (image publique, inchangée) hébergé pour AMANE Test sur deux serveurs et un témoin, reliés par Tailscale. Machines : **jose** (`100.64.0.4`, Linux, serveur 1, `pme-100-64-0-4` au portail), **enorah** (`100.64.0.7`, Windows, serveur 2, `U7-WIN11-25H2-S`), **nael** (`100.64.0.2`, Linux, `fedora`, témoin prévu). Le poste éditeur est en `100.64.0.6`.
+
+**Résultat.** Séance interrompue avant le témoin : les liaisons entre machines n'ont pas tenu. Aucune étape de la grille au-delà de l'installation de jose et de l'enrôlement d'enorah n'est validée. Aucun défaut de code n'a été corrigé pendant la séance ; les constats deviennent des points ouverts (§ 7).
+
+### Incident 1 — installeur serveur lancé sur la machine du témoin
+
+nael a exécuté l'installeur **serveur** avant l'installation d'enorah. L'installeur compte les serveurs actifs au portail ; il a trouvé jose et fait de nael un serveur complet (réplique PostgreSQL, membre etcd, `ss-node`, listmonk, un poste de licence). Patroni a ensuite promu nael primaire. Le cluster n'avait plus la forme à tester (2 serveurs + témoin), d'où une **remise à zéro** :
+
+| Où | Ce qui a été fait |
+|---|---|
+| jose, nael (Linux) | `systemctl disable --now amane-pme.service`, `docker compose down -v --remove-orphans`, suppression de `/opt/amane-pme` et du service systemd |
+| enorah (Windows) | Suppression de la tâche `AmanePME`, `docker compose down -v --remove-orphans`, suppression de `%PROGRAMDATA%\Amane\PME` |
+| Portail | Les trois machines désactivées. Sans cela, l'installeur aurait compté trois serveurs et l'amorçage aurait refusé de créer le cluster (« machines connues mais injoignables ») |
+| Relais | Les deux sauvegardes d'AMANE Test du jour, chiffrées sous l'ancienne DEK, supprimées |
+
+Le téléchargement seul d'un installeur n'aurait rien changé : le portail le génère sans rien enregistrer. C'est son exécution qui déclare la machine. Le correctif préventif est en § 7.
+
+Après la remise à zéro, jose a été réinstallé en premier serveur, puis enorah, enrôlée (DEK reçue). Note pour la fiche : `docker restart` ne vide pas les journaux d'un conteneur, et `docker logs ss-node` montre encore la ligne « en attente d'enrôlement » du premier démarrage. Vérifier l'enrôlement avec `ss-node status` ou `docker logs --since`.
+
+### Incident 2 — liaisons Tailscale relayées et instables
+
+**Symptôme.** Sur enorah, listmonk redémarrait chaque minute sur `error connecting to DB: EOF` ; `patronictl list` échouait (« Etcd is not responding properly »). Chaîne : enorah ne joignait plus etcd sur jose ; avec deux membres seulement, enorah seul n'avait pas la majorité ; sans etcd, Patroni ne désignait plus de primaire ; HAProxy fermait les connexions ; la sonde du nœud remontait « Application indisponible ».
+
+**Causes réseau, dans l'ordre où elles sont apparues.**
+
+| Constat | Mesure |
+|---|---|
+| enorah sortait par le **point d'accès mobile Windows du poste éditeur** (`192.168.137.207`, passerelle `192.168.137.1`) : une seule carte Wi-Fi à la fois cliente et point d'accès, plus un second NAT | enorah → etcd de jose : 2 réponses sur 6, puis `503 503 503 000 000 000 000 503 503 503` ; le poste éditeur, sur le même Wi-Fi : 10 sur 10 |
+| Aucune connexion directe possible : `tailscale netcheck` donne `MappingVariesByDestIP: true` | Tout passe par les relais DERP : jose par Madrid (180 à 360 ms), nael par Paris (260 à 500 ms) |
+| enorah passée sur le Wi-Fi du lieu : toujours relayée (isolation des clients probable) | 180 à **800 ms** vers enorah ; coupures de 10 s, d'abord sur enorah, puis sur jose |
+
+**etcd.** Les délais par défaut (battement de 100 ms, élection après 1 s) supposent un réseau local. Sur ces liaisons, le leader était sans cesse déclaré perdu : le terme Raft est passé de 225 à 373 en moins d'une heure. Contournement appliqué **à la main** sur les deux serveurs : `ETCD_HEARTBEAT_INTERVAL=500` et `ETCD_ELECTION_TIMEOUT=5000` ajoutés à `/amane/etcd/etcd.env`, que l'amorçage conserve au redémarrage (`orchestrator-go/bootstrap/etcd.go`), puis `docker restart amane-etcd`. Les élections sont devenues rares (une en trois minutes), mais les coupures de plusieurs secondes ont continué (terme 444 en fin de séance).
+
+**Patroni.** Réglages relevés : `ttl` 20, `loop_wait` 2, `retry_timeout` 5, `maximum_lag_on_failover` 32 Mio, mode synchrone **non strict**, `use_pg_rewind` actif. Conséquences observées :
+
+- environ **dix promotions** entre 15 h 13 et 15 h 55 UTC : jose de la timeline 15 à 22, puis enorah promue (timeline 24) ; jose est resté réplique sur une timeline **plus haute** (25) que celle du primaire, signe d'une promotion brève pendant une coupure ;
+- une réplique bloquée : enorah « streaming » sur la timeline 14 pendant que jose était à 20, avec 101 Mo de retard qui ne bougeaient plus ;
+- chaque saut de timeline vaut un segment WAL (16 Mio) : ce sont des changements de segment à la promotion, pas des écritures de listmonk. La perte de données est probablement nulle mais n'est pas démontrée.
+
+**Décision.** Ne pas poursuivre sur ce réseau : le cluster basculait de lui-même, les mesures de bascule de la fiche n'auraient pas eu de sens. La séance sera refaite après une nouvelle remise à zéro (même procédure que l'incident 1), avec les trois machines sur un réseau local où `tailscale status` montre `direct` entre chacune. Sur un réseau local, les délais etcd par défaut conviennent : la rustine ne sera pas réappliquée.
+
 # 7. Points ouverts
 
 | Sujet | Question | Lié à |
@@ -1043,6 +1087,10 @@ Les blobs de l'essai ont été supprimés du relais, la base et le volume jetabl
 | Sauvegarde sur un serveur non enrôlé | Un primaire sans DEK ne sauvegarde pas (il le signale dans ses journaux). Alerter le portail ? | ADR-008 |
 | Vulnérabilités préexistantes | `govulncheck` signale 12 vulnérabilités atteignables antérieures à 2b : bibliothèque standard (toolchain 1.27.0), `golang.org/x/net`, `google.golang.org/grpc` | Commit de mise à jour dédié |
 | Couverture Go globale | 68,2 % (68,9 % avant 2b), sous le seuil CI de 70 % depuis avant la refonte : `main()` de l'orchestrateur et `wgmesh` ne sont pas testés | CI |
+| **Tempête de bascules sur liaison instable** | Banc du 2026-11-13 : une dizaine de promotions en 42 minutes, une réplique figée sur une ancienne timeline, une autre sur une timeline plus haute que le primaire. La pile n'a ni délai minimal entre deux promotions, ni alerte au portail quand le primaire change plusieurs fois en peu de temps, ni reconstruction (`patronictl reinit`) d'une réplique bloquée. À étudier : seuil d'alerte au portail, mise en pause de la bascule automatique au-delà de N promotions, et ce qu'en dit le mode synchrone non strict à deux serveurs | ADR-004, ADR-006, banc |
+| Délais etcd non configurables | La pile impose les délais par défaut d'etcd (100 ms et 1 s), faits pour un réseau local. Sur des machines reliées par un relais, il faut un battement de 500 ms et une élection à 5 s, posés à la main le 2026-11-13. Piste : variables `ETCD_HEARTBEAT_INTERVAL` et `ETCD_ELECTION_TIMEOUT` écrites par l'amorçage (`EcrireConfig`), identiques sur les serveurs et le témoin, choisies au portail ou d'après la latence mesurée vers les pairs ; au prix d'une détection de panne plus lente (cibles d'ADR-006 à revoir pour ce cas) | ADR-001, ADR-006 |
+| Prérequis réseau du cluster | Le banc a montré qu'un cluster dont les machines ne se joignent que par des relais Tailscale (DERP, 180 à 800 ms, coupures) n'est pas exploitable. Écrire le prérequis (réseau local, ou connexions directes) dans la fiche d'installation, et faire mesurer par l'installeur la latence et la perte vers les pairs annoncés par le portail, avec un avertissement au-delà d'un seuil | ADR-005, banc |
+| Installeur serveur lancé à la place du témoin | Rien n'empêche d'exécuter l'installeur serveur quand le portail attend un témoin (`besoin_temoin` de l'espace PME) : la machine devient un troisième serveur et prend un poste. Piste : l'installeur serveur interroge le portail et demande confirmation dans ce cas ; procédure de conversion serveur → témoin à documenter | ADR-005 |
 | Filtres de chemins de `chaos-tests.yml` | Le workflow surveille `consensus/**`, `supervisor/**`… à la racine, alors que ces dossiers sont sous `orchestrator-go/` : il ne se déclenche jamais sur une PR | CI |
 
 # Annexe — Mettre à jour ce document

@@ -46,7 +46,7 @@ avant/après, commit.
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🔴 Ouvert |
 | F3 | Secrets | `RELAY_AUTH_TOKEN`, `REGISTRATION_TOKEN` en clair dans l'environnement de `ss-node` | Moyenne | 2 | 🔴 Ouvert |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🔴 Ouvert |
-| D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (commit en cours) ; commande non filtrée (décision D-05c) |
+| D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (`78d4749`) ; commande non filtrée (décision D-05c) |
 | D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (`280aa0f`) |
 | S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🔴 Ouvert |
 | S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🔴 Ouvert |
@@ -909,7 +909,7 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
   d'acceptation explicite (`test_commande_shell_acceptee_decision_d05c`), avec
   la justification dans la docstring : la décision est verrouillée et visible,
   pas simplement effacée.
-- **Commit** : voir ci-dessous (clôture du lot 1).
+- **Commit** : `78d4749` — `fix(securite): D-05 — volumes réservés et URL PostgreSQL dans le manifeste` (poussé sur `main3`, clôture du lot 1).
 - **Registre** : `docs/tests/REGISTRE.md`, ligne D-05 → PASS.
 
 ### 2026-12-01 — Clôture du lot 1 (portail Django)
