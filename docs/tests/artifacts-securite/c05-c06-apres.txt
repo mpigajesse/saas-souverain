@@ -1,0 +1,151 @@
+# C-05 / C-06 après correctif — cargo test -p ss-journal
+
+     Running unittests src/lib.rs (target/debug/deps/ss_journal-2c0204abbcc32559)
+test tests_c01::c05_journal_torn_write_et_en_tete_dos ... ok
+test tests_c01::c05_lecture_refuse_une_longueur_hostile ... ok
+test tests_c01::c06_regression_epoch_apres_epoch_superieur ... ok
+test tests_c01::c05_reparation_d_une_fin_tronquee ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+   Doc-tests ss_journal
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+# Workspace spike complet — cargo test --workspace --no-fail-fast
+
+     Running unittests src/main.rs (target/debug/deps/ss_node-6bf50c89524d21cd)
+test application::tests::en_tetes_de_connexion_jamais_relayes ... ok
+test cmd::run::tests::ancien_primaire_revenu_est_fence ... ok
+test application::tests::cible_conserve_chemin_et_requete ... ok
+test cmd::run::tests::le_heartbeat_lit_le_role_courant_pas_celui_du_demarrage ... ok
+test cmd::run::tests::periode_heartbeat_defaut_sans_variable ... ok
+test cmd::run::tests::periode_heartbeat_reste_sous_le_seuil_en_ligne_par_defaut ... ok
+test cmd::run::tests::periode_heartbeat_bornee ... ok
+test cmd::run::tests::periode_heartbeat_valeur_invalide_retombe_sur_defaut ... ok
+test application::tests::application_absente ... ok
+test cmd::run::tests::periode_heartbeat_zero_desactive ... ok
+test cmd::run::tests::primaire_a_jour_ecrit ... ok
+test cmd::run::tests::quorum_perdu_interdit_l_ecriture ... ok
+test cmd::run::tests::split_brain_interdit_l_ecriture_meme_au_primaire_a_jour ... ok
+test cmd::run::tests::standby_et_inconnu_n_ecrivent_jamais ... ok
+test cmd::run::tests::suivi_role_courant_ne_signale_que_les_changements ... ok
+test cmd::run::tests::suivi_role_courant_tient_sans_recepteur ... ok
+test enrolement::tests::cle_publique_invalide ... ok
+test enrolement::tests::code_a_usage_unique ... ok
+test application::tests::relaie_vers_l_application ... ok
+test enrolement::tests::trop_d_echecs_annulent_les_codes ... ok
+test patroni::tests::cluster_illisible ... ok
+test patroni::tests::cluster_patroni_analyse ... ok
+test patroni::tests::codes_portail ... ok
+test patroni::tests::membre_local_analyse ... ok
+test enrolement::tests::la_dek_scellee_ne_s_ouvre_que_chez_le_destinataire ... ok
+test recuperation::tests::le_blob_ne_protege_que_sa_dek ... ok
+test recuperation::tests::passphrase_trop_courte_refusee ... ok
+test recuperation::tests::configuration_puis_recuperation_avec_deux_parts_quelconques ... ok
+test recuperation::tests::format_binaire_et_parametres_conserves ... ok
+test sauvegarde::tests::ancien_format_refuse ... ok
+test sauvegarde::tests::base_de_l_application_sauvegardee_si_la_pile_l_annonce ... ok
+test sauvegarde::tests::blob_deplace_refuse ... ok
+test sauvegarde::tests::cles_tournantes ... ok
+test sauvegarde::tests::en_tete_falsifie_refuse ... ok
+test sauvegarde::tests::le_blob_depose_est_illisible_sans_la_dek ... ok
+test recuperation::tests::rien_de_secret_dans_le_blob ... ok
+test sauvegarde::tests::url_superutilisateur_depuis_les_secrets ... ok
+test sauvegarde::tests::urls ... ok
+test recuperation::tests::saisie_tolerante_mais_controlee ... ok
+test recuperation::tests::mauvaise_passphrase_ou_une_seule_part ... ok
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running unittests src/main.rs (target/debug/deps/ss_relay-9ee8a22126eb6bb0)
+test tests::demarrage_refuse_sans_secret ... ok
+test tests::chemin_de_blob_refuse_les_evasions ... ok
+test tests::tenant_invalide_refuse ... ok
+test tests::topologie_reservee_au_tenant ... ok
+test tests::mode_ouvert_explicite ... ok
+test tests::blob_refuse_sans_le_jeton_de_son_tenant ... ok
+test tests::blob_depose_relu_puis_supprime ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running unittests src/lib.rs (target/debug/deps/ss_consensus-44b5b6e81af3bb89)
+test cluster::tests::auto_failover_requires_3 ... ok
+test cluster::tests::active_nodes_count ... ok
+test cluster::tests::below_threshold_when_fewer_than_3 ... ok
+test cluster::tests::quorum_majority ... ok
+test cluster::tests::upsert_updates_existing_node ... ok
+test epoch::tests::display_format ... ok
+test epoch::tests::increment_is_monotone ... ok
+test epoch::tests::initial_is_one ... ok
+test fencing::tests::current_epoch_allowed ... ok
+test fencing::tests::fenced_contains_both_epochs ... ok
+test fencing::tests::fresh_epoch_allowed ... ok
+test fencing::tests::stale_epoch_fenced ... ok
+test quorum::tests::deux_primaires_signifient_split_brain ... ok
+test quorum::tests::l_epoque_est_la_plus_haute_timeline ... ok
+test quorum::tests::patroni_injoignable_signifie_quorum_perdu ... ok
+test quorum::tests::motifs_lisibles ... ok
+test quorum::tests::primaire_et_standby_synchrone_donnent_un_cluster_sain ... ok
+test quorum::tests::roles_patroni_reconnus ... ok
+test quorum::tests::sans_primaire_le_quorum_est_perdu ... ok
+test quorum::tests::sans_standby_synchrone_le_cluster_est_sous_le_seuil ... ok
+test quorum::tests::un_ancien_leader_arrete_n_est_pas_un_split_brain ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/deps/ss_crypto-11376c17fb23a789)
+test ak::tests::test_access_keypair_generation ... ok
+test ak::tests::test_debug_hermeticity ... ok
+test ak::tests::test_secret_key_zeroize_wrapper ... ok
+test dek::tests::debug_hermeticity ... ok
+test crl::tests::test_crl_revocation_flow ... ok
+test ak::tests::test_ecdh_kdf_shared_secret ... ok
+test dek::tests::roundtrip_data ... ok
+test dek::tests::contexte_lie_au_chiffre ... ok
+test dek::tests::tampered_ciphertext_fails ... ok
+test dek::tests::wrong_key_fails ... ok
+test dek::tests::two_encryptions_differ ... ok
+test dek::tests::roundtrip_empty ... ok
+test jeton_relais::tests::jeton_verifie_pour_son_seul_tenant ... ok
+test jeton_relais::tests::vecteur_commun_avec_le_portail ... ok
+test device_key::tests::seal_and_open ... ok
+test device_key::tests::two_seals_differ ... ok
+test device_key::tests::wrong_key_cannot_open ... ok
+test recovery::tests::empreinte_stable_et_propre_a_la_dek ... ok
+test recovery::tests::la_kek_exige_les_deux_facteurs ... ok
+test recovery::tests::deterministic ... ok
+test recovery::tests::different_passphrase_different_key ... ok
+test recovery::tests::different_salt_different_key ... ok
+test recovery::tests::somme_de_controle_liee_au_jeu_et_a_la_part ... ok
+test shamir::tests::test_aller_retour_en_octets ... ok
+test shamir::tests::test_debug_hermeticity ... ok
+test shamir::tests::test_kek_wrap_unwrap_dek ... ok
+test shamir::tests::test_parts_invalides_refusees ... ok
+test shamir::tests::test_shamir_split_and_reconstruct_all_combinations ... ok
+test shamir::tests::test_seuil_et_nombre_parametrables ... ok
+test shamir::tests::test_une_part_ne_revele_pas_le_secret ... ok
+test tests_c01::c01_corruption_part_shamir_interceptee_par_aead ... ok
+test tests_c01::c03_sealed_box_tronquee_et_bit_ephemere ... ok
+test tests_c01::c04_zeroisation_apres_drop_inspection_unsafe ... ok
+test tests_c01::c02_petit_ordre_rfc7748_seal_open ... ok
+test recovery::tests::parcours_complet_passphrase_et_parts ... ok
+test recovery::tests::parametres_par_defaut_rfc9106 ... ok
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.94s
+     Running unittests src/lib.rs (target/debug/deps/ss_journal-5165177c65ab8709)
+test tests_c01::c05_lecture_refuse_une_longueur_hostile ... ok
+test tests_c01::c06_regression_epoch_apres_epoch_superieur ... ok
+test tests_c01::c05_journal_torn_write_et_en_tete_dos ... ok
+test tests_c01::c05_reparation_d_une_fin_tronquee ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+   Doc-tests ss_consensus
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests ss_crypto
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests ss_journal
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+# core-rust — cargo test -p ss-client
+
+     Running unittests src/lib.rs (target/debug/deps/ss_client-3c2a0a8f645adbee)
+test offline::tests::test_graceful_read_only_switch ... ok
+test offline::tests::test_offline_cache_crud ... ok
+test pairing::tests::test_consumed_invitation_fails ... ok
+test pairing::tests::test_successful_pairing_workflow_real_crypto ... ok
+test pairing::tests::test_wrong_keypair_cannot_unseal ... ok
+test license::tests::test_tampered_license_signature_fails ... ok
+test license::tests::test_valid_offline_license_verification ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+   Doc-tests ss_client
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

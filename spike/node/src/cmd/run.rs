@@ -8,7 +8,7 @@ use ss_consensus::{
     check_fencing, epoque_cluster, evaluer_quorum, EpochToken, EtatQuorum, FencingResult,
 };
 use ss_crypto::{Dek, DeviceKeyPair};
-use ss_journal::Journal;
+use ss_journal::{Journal, JournalError};
 use tokio::sync::watch;
 use uuid::Uuid;
 
@@ -195,7 +195,23 @@ fn ouvrir_journal(config: &NodeConfig, config_path: &Path) -> Result<Option<Jour
         return Ok(None);
     };
     let chemin = config_path.parent().unwrap_or(Path::new(".")).join("journal.bin");
-    Ok(Some(Journal::open(chemin, dek).context("Impossible d'ouvrir le journal")?))
+    match Journal::open(&chemin, dek.clone()) {
+        Ok(journal) => Ok(Some(journal)),
+        // Arrêt brutal pendant une écriture : la dernière trame est
+        // incomplète. On la retire, en le disant, plutôt que de refuser de
+        // démarrer ou de l'ignorer en silence (C-05).
+        Err(JournalError::TrameTronquee { index, octets_valides }) => {
+            let retires = Journal::reparer(&chemin).context("Réparation du journal impossible")?;
+            println!(
+                "  Journal  : trame {} tronquée (arrêt brutal ?), {} octet(s) retiré(s), {} octets conservés",
+                index,
+                retires.unwrap_or(0),
+                octets_valides
+            );
+            Ok(Some(Journal::open(chemin, dek).context("Impossible d'ouvrir le journal réparé")?))
+        }
+        Err(e) => Err(e).context("Impossible d'ouvrir le journal"),
+    }
 }
 
 /// Délai avant la première sauvegarde après une prise de rôle primaire, puis

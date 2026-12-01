@@ -1,0 +1,12 @@
+# C-05 / C-06 avant correctif — cargo test -p ss-journal (tests réécrits, code d'origine)
+
+error[E0599]: no variant named `TrameTronquee` found for enum `error::JournalError`
+error[E0599]: no variant named `TrameTronquee` found for enum `error::JournalError`
+error[E0599]: no variant named `TrameTronquee` found for enum `error::JournalError`
+error[E0599]: no function or associated item named `reparer` found for struct `journal::Journal` in the current scope
+error[E0599]: no function or associated item named `reparer` found for struct `journal::Journal` in the current scope
+error[E0599]: no function or associated item named `reparer` found for struct `journal::Journal` in the current scope
+error[E0599]: no variant named `EpochRegression` found for enum `error::JournalError`
+error[E0599]: no variant named `EpochRegression` found for enum `error::JournalError`
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `ss-journal` (lib test) due to 8 previous errors; 1 warning emitted

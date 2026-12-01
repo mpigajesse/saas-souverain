@@ -25,7 +25,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 
 | Groupe | Plan | Prévus | Passés | Échecs | Bloqués | Non tenus | Ignorés |
 |---|---|---:|---:|---:|---:|---:|---:|
-| C — socle cryptographique | C | 6 | 3 | 2 | 1 | 0 | 0 |
+| C — socle cryptographique | C | 6 | 6 | 0 | 0 | 0 | 0 |
 | N — nœud PME | N | 6 | 4 | 2 | 0 | 0 | 0 |
 | R — relais zero-knowledge | R | 3 | 2 | 1 | 0 | 0 | 0 |
 | D — portail éditeur | D | 6 | 6 | 0 | 0 | 0 | 0 |
@@ -40,11 +40,11 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | Code | Intitulé | Groupe | Résultat | Preuve | Date | Tâche |
 |---|---|---|---|---|---|---|
 | C-01 | Corruption part Shamir interceptée par AEAD | C | PASS | docs/tests/artifacts-c01/ | 2026-11-25 | C-01 |
-| C-02 | Vecteurs RFC 7748 de petit ordre et point à l'infini (seal_dek / open_sealed_dek) | C | FAIL | docs/tests/artifacts-c01/ | 2026-11-25 | C-01 |
+| C-02 | Vecteurs RFC 7748 de petit ordre et point à l'infini (seal_dek / open_sealed_dek) | C | PASS | docs/tests/artifacts-securite/c02-apres.txt | 2026-12-01 | SEC-3.1 |
 | C-03 | Troncatures du sealed box (0/31/32/79 octets) et altération de la clé éphémère | C | PASS | docs/tests/artifacts-c01/ | 2026-11-25 | C-01 |
 | C-04 | Zéroïsation mémoire (ZeroizeOnDrop) inspectée en unsafe après drop | C | PASS | docs/tests/artifacts-c01/ | 2026-11-25 | C-01 |
-| C-05 | Torn write (len=256) et en-tête DoS (len=0xFFFFFFFF) dans ss-journal | C | FAIL | docs/tests/artifacts-c01/ | 2026-11-25 | C-01 |
-| C-06 | Régression d'époque (epoch=4 après epoch=5, JournalError::EpochRegression) | C | BLOQUE | docs/tests/artifacts-c01/ | 2026-11-25 | C-01 |
+| C-05 | Torn write (len=256) et en-tête DoS (len=0xFFFFFFFF) dans ss-journal | C | PASS | docs/tests/artifacts-securite/c05-c06-apres.txt | 2026-12-01 | SEC-3.2 |
+| C-06 | Régression d'époque (epoch=4 après epoch=5, JournalError::EpochRegression) | C | PASS | docs/tests/artifacts-securite/c05-c06-apres.txt | 2026-12-01 | SEC-3.3 |
 | N-01 | Split-brain dans la garde de quorum (deux Role=Leader) | N | PASS | docs/tests/artifacts-n01/n01-split-brain-cargo-test.txt | 2026-12-01 | N-01 |
 | N-02 | Fencing continu par timeline PostgreSQL (locale 2, cluster 3) | N | PASS | docs/tests/artifacts-n01/harness-n01-n05.log | 2026-11-25 | N-01 |
 | N-03 | DoS codes d'enrôlement (5 requêtes invalides, rate-limit, temps constant) | N | FAIL | docs/tests/artifacts-n01/node-tests-nocapture.log | 2026-11-25 | N-01 |

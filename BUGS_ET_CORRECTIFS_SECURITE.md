@@ -32,23 +32,23 @@ avant/après, commit.
 | ID | Domaine | Problème (résumé) | Gravité | Lot | Statut |
 |---|---|---|---|---|---|
 | F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans connexion (mode bureau), avec tous les mots de passe PostgreSQL dans son environnement | Critique | 2 | 🟢 Corrigé (`bd0ba02`) |
-| F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🟡 Orchestrateur prêt (commit en cours) ; gabarit à basculer avec F3b |
+| F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🟡 Orchestrateur prêt (`a10d11e`) ; gabarit à basculer avec F3b |
 | F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés (`de18341`) ; filtrage Linux : F2b ; authentification et TLS : lot 4 |
 | F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🔴 Ouvert — traité par le maillage WireGuard (décision du 2026-12-01) |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
-| C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🔴 Ouvert |
+| C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🟢 Corrigé (commit en cours) |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (`d134c53`) ; le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
 | N-01 | Disponibilité | Deux leaders simultanés non détectés par la garde de quorum | Élevée | 3 | 🟢 Corrigé (`b8e0f2a`, équipe) |
 | D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🟢 Corrigé (`022077e`) |
-| C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🔴 Ouvert |
-| C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🔴 Ouvert |
+| C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🟢 Corrigé (commit en cours) |
+| C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🟢 Corrigé (commit en cours) |
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🔴 Ouvert |
 | F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
 | F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
-| F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (commit en cours) ; services du cluster : F4b |
+| F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (`14035c8`) ; services du cluster : F4b |
 | F4b | Confinement | `ss-node`, etcd, Spilo, orchestrateur : root, sans `no-new-privileges` ni retrait de capacités | Moyenne | 2 | 🔴 Ouvert — exige de reconstruire les images et un essai sur le banc |
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (`78d4749`) ; commande non filtrée (décision D-05c) |
 | D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (`280aa0f`) |
@@ -1314,7 +1314,7 @@ laboratoires doivent tourner depuis la même configuration.
     ces options. Les durcir exige de reconstruire les images (`USER` non root
     pour `ss-node`, droits des volumes préparés par `amane-init`) et de
     vérifier la bascule PostgreSQL sur le banc : non fait à l'aveugle.
-- **Commit** : voir ci-dessous.
+- **Commit** : `14035c8` — `fix(securite): F4 — application hébergée sans élévation ni socket brute` (poussé sur `main3`).
 
 ### 2026-12-01 — Lot 2 — F1b — Fichier de secrets dédié à pgAdmin (partie orchestrateur)
 
@@ -1342,7 +1342,7 @@ laboratoires doivent tourner depuis la même configuration.
   `TestEcrireEnvPgAdminSeulSonMotDePasse` (aucun mot de passe du cluster
   dans le fichier), `TestCmdInitPrepareLesSecretsDePgAdmin` → OK ;
   `go test ./...` → 14 paquets OK.
-- **Commit** : voir ci-dessous.
+- **Commit** : `a10d11e` — `fix(securite): F1b — orchestrateur prêt à écrire un fichier de secrets dédié à pgAdmin` (poussé sur `main3`).
 
 ### Bascule à la prochaine publication des images (F3b, F1b)
 
@@ -1364,6 +1364,73 @@ appliquer au gabarit et déployer le portail :
 
 Le repli de S2a (en-tête puis URL) rend l'image compatible avec l'ancien
 portail : publier l'image d'abord ne casse rien.
+
+### 2026-12-01 — Lot 3 — C-02 — Points de petit ordre X25519
+
+- **Statut** : 🟢 Corrigé (commit et push autonomes).
+- **Fichiers** : `spike/crates/ss-crypto/src/device_key.rs`,
+  `spike/crates/ss-crypto/src/lib.rs` (test C-02)
+- **Correctif** : après chaque échange X25519 (`seal_dek` et
+  `open_sealed_dek`), `shared.was_contributory()` (fourni par
+  `x25519-dalek` 2.0.1 — aucune primitive écrite à la main, règle 1) ; un
+  secret non contributif (clé de petit ordre, RFC 7748 § 5.2) →
+  `CryptoError::InvalidPublicKey`, avant toute dérivation ou déchiffrement.
+- **Test réécrit** : la version de la campagne affirmait le défaut (« les 7
+  vecteurs sont acceptés ») et échouait pour une autre raison (l'ouverture
+  avec une clé nulle ne réussit pas, la dérivation incluant la clé publique du
+  destinataire). Il affirme maintenant le comportement du plan : **rejet des
+  7 vecteurs**, au scellement comme à l'ouverture (clé éphémère falsifiée),
+  et un contrôle positif (clé légitime).
+- **Preuve avant** (`docs/tests/artifacts-securite/c02-avant.txt`) : sur le
+  code d'origine, `seal_dek` scelle avec le point à l'infini (`Ok(80)`).
+- **Preuve après** (`docs/tests/artifacts-securite/c02-apres.txt`) :
+  `cargo test -p ss-crypto` → **36 tests OK**.
+- **Non-régression** : workspace `spike` complet (nœud 40, relais 7,
+  `ss-consensus` 21, `ss-crypto` 36, `ss-journal` 4) et `core-rust`
+  (`ss-client` 7) verts, via `rust:1.88-bookworm`.
+- **Registre** : C-02 → PASS.
+- **Commit** : voir ci-dessous.
+
+### 2026-12-01 — Lot 3 — C-05 / C-06 — Journal : trames bornées, fin tronquée réparable, époque monotone
+
+- **Statut** : 🟢 Corrigé (commit et push autonomes). Décision C-05 appliquée
+  (recommandation : erreur par défaut + réparation explicite au démarrage).
+- **Fichiers** : `spike/crates/ss-journal/src/{error,journal,lib}.rs`,
+  `spike/node/src/cmd/run.rs`
+- **Correctif** :
+  - `TAILLE_MAX_TRAME` = 16 Mio : une longueur supérieure → `Corrupted`,
+    **avant** toute allocation (plus d'allocation de 4 Gio) ;
+  - ouverture : une trame (ou un en-tête) qui dépasse la fin du fichier →
+    nouvelle erreur `TrameTronquee { index, octets_valides }`, au lieu d'un
+    `break` silencieux ;
+  - `Journal::reparer(chemin)` : coupe le fichier à la dernière trame
+    complète et renvoie le nombre d'octets retirés ; ne « répare » jamais une
+    longueur hostile (corruption) ;
+  - lecture : une trame incomplète après validation → `Corrupted` ;
+  - **C-06** : le journal retient l'époque de sa dernière entrée (relue et
+    déchiffrée à l'ouverture) ; `append` refuse une époque inférieure →
+    nouvelle erreur `EpochRegression { derniere, recue }`. Même époque ou
+    supérieure : acceptée ;
+  - **nœud** : `ouvrir_journal` répare une fin tronquée au démarrage et
+    l'affiche (index, octets retirés), au lieu de refuser de démarrer.
+- **Tests réécrits** (la campagne affirmait le défaut, et C-06 se terminait
+  par un `panic!` « BLOQUE ») : torn write, longueur hostile, en-tête tronqué,
+  réparation (entrées complètes conservées, journal sain inchangé, longueur
+  hostile non réparée), lecture d'une longueur hostile, régression d'époque
+  y compris après réouverture.
+- **Preuve avant** (`docs/tests/artifacts-securite/c05-c06-avant.txt`) : sur le
+  code d'origine, les tests ne compilent pas (`EpochRegression`,
+  `TrameTronquee`, `reparer` inexistants).
+- **Preuve après** (`docs/tests/artifacts-securite/c05-c06-apres.txt`) :
+  `ss-journal` → 4 tests OK ; workspace `spike` et `core-rust` verts.
+- **Effets de bord / limites** :
+  - l'ouverture déchiffre désormais la dernière entrée : un journal ouvert
+    avec une mauvaise DEK échoue à l'ouverture (`Crypto`) plutôt qu'à la
+    première lecture ;
+  - `ss-node delist` ouvre le journal sans réparation : une fin tronquée y
+    remonte en erreur, à l'administrateur de relancer le nœud (qui répare).
+- **Registre** : C-05 → PASS, C-06 → BLOQUE → PASS ; groupe C **6/6 PASS**.
+- **Commit** : voir ci-dessous.
 ---
 
 ## 5. Points à arbitrer
@@ -1377,7 +1444,7 @@ portail : publier l'image d'abord ne casse rien.
 | R-01 | 401 ou 403 pour un jeton valide d'un autre tenant ? | Garder 401 et amender le plan : le relais ne sait pas à quel tenant appartient un jeton, et 403 révélerait l'existence de la ressource | — |
 | F4b | Imposer un uid non root à l'application tierce ? | Non par défaut (casse des images) ; `cap_drop: [ALL]` + `no-new-privileges` systématiques, `user:` optionnel dans le manifeste | — |
 | F6 | Comment protéger l'AK au repos ? | Exiger le chiffrement de disque (bloquant à l'installation, pas seulement remonté) ; TPM plus tard | — |
-| C-05 | Trame tronquée en fin de journal : erreur ou réparation automatique ? | Erreur par défaut + réparation explicite au démarrage du nœud, journalisée | — |
+| C-05 | Trame tronquée en fin de journal : erreur ou réparation automatique ? | Erreur par défaut + réparation explicite au démarrage du nœud, journalisée | Appliqué le 2026-12-01 (recommandation) |
 | S3 | TLS : reverse proxy, TLS natif ou maillage WireGuard ? | Reverse proxy pour le portail et le relais ; certificat auto-signé pour la console ; WireGuard pour le cluster | — |
 | F3b | Quand basculer le gabarit de `-jeton=` vers `AMANE_JETON` ? | À la prochaine publication des images de la pile (`scripts/publier-pile.sh`), dans le même mouvement que la mise à jour du portail : image d'abord, portail ensuite | — |
 | F2b | Filtrage par source sous Linux (ports publiés par Docker) | Règles dans la chaîne `DOCKER-USER` (seule chaîne que Docker laisse à l'administrateur), posées par l'installeur et rejouées au démarrage par le service `amane-pme` : ports 2379, 2380, 5432, 8008 acceptés depuis le sous-réseau de `NODE_IP` (et `100.64.0.0/10`), refusés sinon. À valider sur une machine Linux du banc avant diffusion. Alternative : attendre le maillage WireGuard du lot 4 et ne publier ces ports que sur l'interface WireGuard | **Option 2 validée le 2026-12-01** : pas de règles iptables ; le lot 4 commence par le maillage WireGuard, et les ports du cluster ne seront publiés que sur l'interface WireGuard |
