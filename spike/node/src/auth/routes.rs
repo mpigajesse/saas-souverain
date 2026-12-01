@@ -498,6 +498,29 @@ pub async fn enrolement_emettre(State(state): State<Arc<AppState>>, Extension(us
     Html(layout("Enrôlement", "enrolement", &user, &state.tenant_name, &content))
 }
 
+/// Adresse retenue pour la limite d'échecs d'enrôlement : celle de la
+/// connexion, jamais `X-Forwarded-For`. `ss-node` est joint directement
+/// (`:9001`), sans proxy de confiance devant lui : l'en-tête vient du client,
+/// qui contournerait la limite en le changeant à chaque essai (N-03).
+fn ip_pour_limite(addr: SocketAddr, _entetes: &HeaderMap) -> IpAddr {
+    addr.ip()
+}
+
+#[cfg(test)]
+mod tests_limite_enrolement {
+    use super::*;
+
+    #[test]
+    fn x_forwarded_for_ignore() {
+        let addr: SocketAddr = "192.168.1.50:41000".parse().unwrap();
+        let mut entetes = HeaderMap::new();
+        entetes.insert("x-forwarded-for", "203.0.113.7".parse().unwrap());
+        assert_eq!(ip_pour_limite(addr, &entetes), addr.ip());
+        entetes.insert("x-forwarded-for", "10.9.9.9, 203.0.113.8".parse().unwrap());
+        assert_eq!(ip_pour_limite(addr, &entetes), addr.ip());
+    }
+}
+
 /// `POST /amane/api/enrolement` — appelé par `ss-node enroler` sur le nouveau
 /// serveur. Authentifié par le seul code à usage unique.
 /// Rate-limit par adresse IP : 5 échecs sur une fenêtre glissante de 1 min,
@@ -514,18 +537,7 @@ pub async fn api_enrolement(
     /// Fenêtre glissante du rate-limit (1 minute).
     const FENETRE_IP: Duration = Duration::from_secs(60);
 
-    // Adresse du client : X-Forwarded-For en priorité (derrière reverse
-    // proxy / HAProxy), sinon l'adresse de la connexion directe.
-    let ip = headers
-        .get(header::HeaderName::from_static("x-forwarded-for"))
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| {
-            v.split(',')
-                .next()
-                .map(str::trim)
-                .and_then(|s| s.parse::<IpAddr>().ok())
-        })
-        .unwrap_or(addr.ip());
+    let ip = ip_pour_limite(addr, &headers);
 
     // Rate-limit : refuser avant tout traitement si l'IP a dépassé le seuil.
     {

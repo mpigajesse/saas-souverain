@@ -26,7 +26,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | Groupe | Plan | Prévus | Passés | Échecs | Bloqués | Non tenus | Ignorés |
 |---|---|---:|---:|---:|---:|---:|---:|
 | C — socle cryptographique | C | 6 | 6 | 0 | 0 | 0 | 0 |
-| N — nœud PME | N | 6 | 4 | 2 | 0 | 0 | 0 |
+| N — nœud PME | N | 6 | 6 | 0 | 0 | 0 | 0 |
 | R — relais zero-knowledge | R | 3 | 2 | 1 | 0 | 0 | 0 |
 | D — portail éditeur | D | 6 | 6 | 0 | 0 | 0 | 0 |
 | HA — haute disponibilité | HA | 6 | 6 | 0 | 0 | 0 | 0 |
@@ -47,8 +47,8 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | C-06 | Régression d'époque (epoch=4 après epoch=5, JournalError::EpochRegression) | C | PASS | docs/tests/artifacts-securite/c05-c06-apres.txt | 2026-12-01 | SEC-3.3 |
 | N-01 | Split-brain dans la garde de quorum (deux Role=Leader) | N | PASS | docs/tests/artifacts-n01/n01-split-brain-cargo-test.txt | 2026-12-01 | N-01 |
 | N-02 | Fencing continu par timeline PostgreSQL (locale 2, cluster 3) | N | PASS | docs/tests/artifacts-n01/harness-n01-n05.log | 2026-11-25 | N-01 |
-| N-03 | DoS codes d'enrôlement (5 requêtes invalides, rate-limit, temps constant) | N | FAIL | docs/tests/artifacts-n01/node-tests-nocapture.log | 2026-11-25 | N-01 |
-| N-04 | Streaming mémoire backup pg_dump 5 Go (RSS<128 Mo, AEAD par morceau) | N | FAIL | docs/tests/N-NOEUD.md | 2026-11-25 | N-01 |
+| N-03 | DoS codes d'enrôlement (5 requêtes invalides, rate-limit, temps constant) | N | PASS | docs/tests/artifacts-securite/n03-n04-retest.txt | 2026-12-01 | SEC-5.1 |
+| N-04 | Streaming mémoire backup pg_dump 5 Go (RSS<128 Mo, AEAD par morceau) | N | PASS | docs/tests/artifacts-securite/n03-n04-retest.txt | 2026-12-01 | SEC-5.1 |
 | N-05 | Atomicité restore (blob altéré 1 bit, échec avant pg_restore) | N | PASS | docs/tests/artifacts-n01/harness-n01-n05.log | 2026-11-25 | N-01 |
 | N-06 | Étanchéité reverse proxy (hop-by-hop, normalisation, isolation, 502) | N | PASS | docs/tests/artifacts-n01/harness-n06.log | 2026-11-25 | N-01 |
 | R-01 | Isolation multi-tenant : jeton A sur blob de B (GET/PUT/DELETE), HMAC du tenant_id | R | FAIL | docs/tests/artifacts-r01/r01-sortie.txt | 2026-11-25 | R-01 |

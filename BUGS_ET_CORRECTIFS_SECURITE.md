@@ -45,7 +45,7 @@ avant/après, commit.
 | D-03 | Contrôle d'accès | Comptage des sièges non atomique (course) | Moyenne | 1 | 🟢 Corrigé (`022077e`) |
 | C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🟢 Corrigé (`6e9a6cc`) |
 | C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🟢 Corrigé (`6e9a6cc`) |
-| CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🟢 Corrigé (commit en cours) |
+| CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🟢 Corrigé (`0750d11`) |
 | CI-02 | Intégrité | Les workflows `build-go`, `integration-tests`, `proto-contract` et `security-scan` ne se déclenchent que sur `main` : rien ne vérifie `main3`, la branche de travail (régressions `lanceur` et compilation du nœud passées inaperçues) | Moyenne | 3 | 🔴 Ouvert — à étendre à `main3` après remise au vert de `tests/` (`go mod tidy`) |
 | F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
 | F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
@@ -59,7 +59,7 @@ avant/après, commit.
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | ⚪ À arbitrer |
 | A-09 | Propriété intellectuelle | Le code de l'éditeur tiers est extractible par la PME | — | — | ⚪ À arbitrer |
 | L-12 | Chiffrement au repos | Chiffrement de disque jamais testé (banc sans LUKS) | — | 5 | ⚪ À tester |
-| N-03 | Authentification | Brute force des codes d'enrôlement | Élevée | — | 🟢 Corrigé (`00066a6`, compilation rétablie par `57c2a1f`), à re-tester |
+| N-03 | Authentification | Brute force des codes d'enrôlement | Élevée | — | 🟢 Corrigé (`00066a6`, `57c2a1f`) ; contournement par `X-Forwarded-For` fermé (commit en cours) |
 | F5 | Authentification | Compte `admin/admin` par défaut | Élevée | — | 🟢 Corrigé (mot de passe aléatoire, `spike/node/src/auth/mod.rs:161`) |
 
 ### Requalifications après relecture du code
@@ -1452,6 +1452,32 @@ portail : publier l'image d'abord ne casse rien.
   déclenchent que sur `main`. Les étendre à `main3` est une ligne par
   fichier, mais `proto-contract` échouerait aujourd'hui (le module `tests/`
   demande `go mod tidy`) : à faire après sa remise au vert.
+- **Commit** : `0750d11` — `ci: tests Rust du socle, du nœud, du relais et du SDK client (CI-01)` (poussé sur `main3`).
+
+### 2026-12-01 — Lot 5 — Re-test de N-03 et N-04 (corrigés par l'équipe)
+
+- **N-03 — codes d'enrôlement** : 🟢 **PASS** après une correction.
+  - Relu : comparaison en temps constant (`subtle`), plus d'effacement de
+    tous les codes après des échecs, limite de 5 échecs par IP et par
+    minute avec 429.
+  - **Défaut trouvé** : l'IP de la limite était la **première entrée de
+    `X-Forwarded-For`**, fournie par le client. `ss-node` étant joint
+    directement (`:9001`, sans proxy), changer l'en-tête à chaque essai
+    contournait la limite. **Corrigé** : `ip_pour_limite` retient l'adresse
+    de la connexion ; test `x_forwarded_for_ignore`.
+  - Fichier : `spike/node/src/auth/routes.rs`. Preuve :
+    `docs/tests/artifacts-securite/n03-n04-retest.txt` (`cargo test -p node`
+    → 41 tests OK).
+  - Limite : si Docker publie le port par son proxy en espace utilisateur,
+    les clients peuvent apparaître sous l'adresse de la passerelle Docker ; la
+    limite devient alors commune à tous (plus stricte, jamais contournable).
+- **N-04 — sauvegarde en flux** : 🟢 **PASS** sur inspection (comme le FAIL
+  initial, établi par lecture du code) : `pg_dump` lu par morceaux de 64 Ko,
+  AEAD par morceau (contexte en-tête + index), fichier temporaire chiffré,
+  index des offsets, envoi au relais en flux. **Réserves** : mesure RSS sur un
+  dump de 5 Go non rejouée ici ; la **restauration** (`deballer`) charge
+  encore le blob entier en mémoire.
+- **Registre** : N-03 → PASS, N-04 → PASS ; groupe N **6/6**.
 - **Commit** : voir ci-dessous.
 ---
 

@@ -1,0 +1,30 @@
+# N-03 / N-04 — re-test du 2026-12-01 (cargo test -p node --locked, rust:1.88-bookworm)
+
+   --> node/src/sauvegarde.rs:103:7
+test auth::routes::tests_limite_enrolement::x_forwarded_for_ignore ... ok
+test enrolement::tests::cle_publique_invalide ... ok
+test enrolement::tests::code_a_usage_unique ... ok
+test enrolement::tests::trop_d_echecs_annulent_les_codes ... ok
+test enrolement::tests::la_dek_scellee_ne_s_ouvre_que_chez_le_destinataire ... ok
+test sauvegarde::tests::ancien_format_refuse ... ok
+test sauvegarde::tests::base_de_l_application_sauvegardee_si_la_pile_l_annonce ... ok
+test sauvegarde::tests::blob_deplace_refuse ... ok
+test sauvegarde::tests::cles_tournantes ... ok
+test sauvegarde::tests::en_tete_falsifie_refuse ... ok
+test sauvegarde::tests::le_blob_depose_est_illisible_sans_la_dek ... ok
+test sauvegarde::tests::urls ... ok
+test sauvegarde::tests::url_superutilisateur_depuis_les_secrets ... ok
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+## Constat N-03 (avant ce suivi)
+spike/node/src/auth/routes.rs, api_enrolement : l'IP de la limite était la PREMIÈRE entrée de
+X-Forwarded-For, fournie par le client. ss-node est joint directement (:9001), sans proxy :
+changer l'en-tête à chaque essai contournait la limite de 5 échecs par minute.
+Correction : ip_pour_limite(addr, entêtes) = adresse de la connexion ; test x_forwarded_for_ignore.
+
+## N-04 (inspection, spike/node/src/sauvegarde.rs)
+pg_dump lu en flux (stdout piped, tampon de 64 Ko), chaque morceau chiffré par la DEK avec un
+contexte en-tête + index (AEAD par morceau), écrit dans un fichier temporaire chiffré, index des
+offsets en fin de fichier, envoi au relais en flux (FileStream, un morceau en mémoire).
+Restauration : deballer() reçoit encore le blob entier en mémoire.
+Mesure RSS sur un dump de 5 Go : non rejouée sur ce poste.
