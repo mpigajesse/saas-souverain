@@ -828,3 +828,60 @@ class ManifesteDurciTests(TestCase):
         for fichier in presents:
             with self.subTest(manifeste=fichier.parent.name):
                 valider(json.loads(fichier.read_text(encoding='utf-8')))
+
+
+class PgAdminConfineTests(BasePile):
+    """F1 — pgAdmin : outil local, désactivé par défaut, avec connexion."""
+
+    textes = InstalleursTests.textes
+
+    def setUp(self):
+        super().setUp()
+        self.doc = yaml.safe_load(corps(self.compose()))
+        self.pgadmin = self.doc['services']['pgadmin']
+
+    def test_desactive_par_defaut(self):
+        # Profil Compose : `docker compose up -d` ne le démarre pas.
+        self.assertEqual(self.pgadmin.get('profiles'), ['outils'])
+
+    def test_publie_sur_la_boucle_locale_seulement(self):
+        self.assertEqual(self.pgadmin['ports'], ['127.0.0.1:5050:80'])
+
+    def test_connexion_et_mot_de_passe_maitre_exiges(self):
+        env = self.pgadmin['environment']
+        self.assertEqual(env['PGADMIN_CONFIG_SERVER_MODE'], 'True')
+        self.assertEqual(env['PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED'], 'True')
+
+    def test_seul_son_mot_de_passe_entre_dans_son_environnement(self):
+        # Le fichier des secrets n'est lu que dans un sous-shell : le mot de
+        # passe superutilisateur et celui de la réplication n'entrent pas dans
+        # l'environnement de pgAdmin.
+        commande = ' '.join(self.pgadmin['entrypoint'])
+        self.assertIn('export PGADMIN_DEFAULT_PASSWORD="$$(', commande)
+        self.assertNotRegex(commande, r'(^|; )\. /amane/secrets/postgresql\.env;')
+
+    def test_pare_feu_sans_5050(self):
+        for os_type, (texte, _) in self.textes().items():
+            with self.subTest(os_type=os_type):
+                self.assertNotIn('5050', ''.join(l for l in texte.splitlines(keepends=True)
+                                                 if 'PORTS=' in l or 'netsh' in l))
+
+    def test_installeurs_retirent_l_ancien_conteneur(self):
+        # Mise à jour d'une machine déjà installée : l'ancien pgAdmin ouvert
+        # doit disparaître avant le démarrage de la nouvelle pile.
+        for os_type, (texte, _) in self.textes().items():
+            with self.subTest(os_type=os_type):
+                retrait = texte.index('docker rm -f pgadmin')
+                self.assertLess(retrait, texte.index('docker compose up -d'))
+
+    def test_installeurs_expliquent_l_activation(self):
+        for os_type, (texte, _) in self.textes().items():
+            with self.subTest(os_type=os_type):
+                self.assertIn('--profile outils up -d pgadmin', texte)
+                self.assertIn('http://127.0.0.1:5050', texte)
+
+    def test_espace_pme_donne_l_adresse_locale_et_l_activation(self):
+        donnees = self.client.get('/api/tenants/me/', HTTP_HOST=HOTE).json()['pgadmin']
+        self.assertEqual(donnees['url'], 'http://127.0.0.1:5050')
+        self.assertIn('--profile outils up -d pgadmin', donnees['activation'])
+        self.assertNotIn('password', donnees)

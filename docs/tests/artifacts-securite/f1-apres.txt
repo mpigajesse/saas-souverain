@@ -1,0 +1,37 @@
+# F1 après correctif
+
+## manage.py test tenants.tests.PgAdminConfineTests -v 2
+
+test_desactive_par_defaut (tenants.tests.PgAdminConfineTests.test_desactive_par_defaut) ... ok
+test_espace_pme_donne_l_adresse_locale_et_l_activation (tenants.tests.PgAdminConfineTests.test_espace_pme_donne_l_adresse_locale_et_l_activation) ... ok
+test_installeurs_expliquent_l_activation (tenants.tests.PgAdminConfineTests.test_installeurs_expliquent_l_activation) ... ok
+test_installeurs_retirent_l_ancien_conteneur (tenants.tests.PgAdminConfineTests.test_installeurs_retirent_l_ancien_conteneur) ... ok
+test_pare_feu_sans_5050 (tenants.tests.PgAdminConfineTests.test_pare_feu_sans_5050) ... ok
+test_publie_sur_la_boucle_locale_seulement (tenants.tests.PgAdminConfineTests.test_publie_sur_la_boucle_locale_seulement) ... ok
+test_seul_son_mot_de_passe_entre_dans_son_environnement (tenants.tests.PgAdminConfineTests.test_seul_son_mot_de_passe_entre_dans_son_environnement) ... ok
+Ran 8 tests in 0.162s
+OK
+
+## docker compose config (compose généré par le portail)
+
+services par défaut : amane-init amane-etcd amane-orchestrateur amane-postgresql amane-haproxy ss-node (pas de pgadmin)
+avec --profile outils : pgadmin, publié host_ip 127.0.0.1, published 5050
+
+# F1 — environnement transmis à pgAdmin (fichier de secrets au format réel de l'orchestrateur : export CLE='valeur')
+
+## Ancien point d'entrée : . /amane/secrets/postgresql.env; exec /entrypoint.sh
+AMANE_PG_PASSWORD=<masqué>
+PGADMIN_DEFAULT_PASSWORD=<masqué>
+PGPASSWORD_STANDBY=<masqué>
+PGPASSWORD_SUPERUSER=<masqué>
+
+## Nouveau point d'entrée : export PGADMIN_DEFAULT_PASSWORD="$(. fichier && printf %s "$PGADMIN_DEFAULT_PASSWORD")"; exec /entrypoint.sh
+PGADMIN_DEFAULT_PASSWORD=<masqué>
+
+## Vrai pgAdmin 8 lancé avec le nouveau point d'entrée et SERVER_MODE=True (127.0.0.1:55050)
+GET /browser/ -> 302 -> http://127.0.0.1:55050/login?next=/browser/
+
+## Connexion (vrai pgAdmin 8, mode serveur)
+mauvais mot de passe : 302 -> /login
+mot de passe généré  : 302 -> /browser/
+après connexion      : GET /browser/ -> 200

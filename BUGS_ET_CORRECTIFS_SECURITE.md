@@ -31,7 +31,8 @@ avant/après, commit.
 
 | ID | Domaine | Problème (résumé) | Gravité | Lot | Statut |
 |---|---|---|---|---|---|
-| F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans mot de passe maître, avec le mot de passe superutilisateur | Critique | 2 | 🔴 Ouvert |
+| F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans connexion (mode bureau), avec tous les mots de passe PostgreSQL dans son environnement | Critique | 2 | 🟢 Corrigé (commit en attente) |
+| F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🔴 Ouvert |
 | F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🔴 Ouvert |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
@@ -926,6 +927,77 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
 - Reste en suspens pour ce périmètre : D-02c (cluster en service à
   l'expiration d'une licence, affichage au portail).
 - Conteneur PostgreSQL jetable `amane-dtests-pg` arrêté (lancé avec `--rm`).
+
+### 2026-12-01 — Lot 2 — F1 — pgAdmin
+
+- **Statut** : 🟢 Corrigé (commit en attente du feu vert)
+- **Constat aggravé à la lecture du gabarit** : au-delà de ce que relevait
+  A-05, `PGADMIN_CONFIG_SERVER_MODE: "False"` met pgAdmin en **mode bureau,
+  sans aucune page de connexion** (le mot de passe pgAdmin généré n'était
+  jamais demandé), et le point d'entrée sourçait le fichier des secrets,
+  écrit au format `export CLE='valeur'` : **les quatre mots de passe
+  PostgreSQL** (superutilisateur, réplication, rôle `amane`, pgAdmin)
+  entraient dans l'environnement de pgAdmin. Le tout publié sur
+  `0.0.0.0:5050` et ouvert dans le pare-feu à tout le réseau local.
+- **Fichiers** : `templates/tenants/docker-compose.yml.tmpl`,
+  `templates/tenants/install-linux.sh.tmpl`,
+  `templates/tenants/install-windows.bat.tmpl`, `tenants/services.py`,
+  `tenants/api_espace.py`, `frontend/src/types/index.ts`,
+  `frontend/src/pages/MonEspacePage.tsx`, `ACCES-INTERFACES.md`,
+  `tenants/tests.py`
+- **Correctif** :
+  - **désactivé par défaut** : profil Compose `outils` (`docker compose up
+    -d` ne le démarre plus), `restart: "no"` (il ne revient pas au
+    redémarrage de la machine) ;
+  - **local** : publié sur `127.0.0.1:5050` seulement ; 5050 retiré du
+    pare-feu des deux installeurs, et **fermé** s'il avait été ouvert par
+    une version précédente (`ufw delete` / `firewall-cmd --remove-port` ;
+    règle Windows `Amane-PME-Noeud` supprimée puis recréée sans 5050) ;
+  - **connexion obligatoire** : `SERVER_MODE=True` (identifiant
+    `PGADMIN_EMAIL` + mot de passe généré sur le réseau de la PME),
+    `MASTER_PASSWORD_REQUIRED=True` ;
+  - **un seul secret dans son environnement** : le fichier est lu dans un
+    sous-shell, seul `PGADMIN_DEFAULT_PASSWORD` est exporté ;
+  - **mise à jour des machines installées** : les installeurs font
+    `docker rm -f pgadmin` avant `docker compose up -d`. Sans cela, l'ancien
+    conteneur (ouvert, sans connexion) aurait continué de tourner : Compose
+    ignore un service hors profil sans arrêter son conteneur ;
+  - **affichage** : fin d'installation (Linux et Windows) et espace PME de la
+    console donnent l'adresse locale et les commandes d'activation et
+    d'arrêt ; `GET /api/tenants/me/` renvoie `pgadmin.url =
+    http://127.0.0.1:5050` et `pgadmin.activation`.
+- **Preuve avant** : `PgAdminConfineTests` → les 7 tests F1 échouent sur les
+  gabarits d'origine (`docs/tests/artifacts-securite/f1-avant.txt`) ; avec le
+  fichier de secrets au format réel, l'ancien point d'entrée transmet à
+  pgAdmin **4 mots de passe** (`f1-apres.txt`, section « Ancien point
+  d'entrée »).
+- **Preuve après** (`docs/tests/artifacts-securite/f1-apres.txt`) :
+  - `PgAdminConfineTests` → **8 tests OK** ;
+  - `docker compose config` sur un compose généré par le portail : pgAdmin
+    absent des services par défaut, présent avec `--profile outils`, publié
+    `host_ip: 127.0.0.1` ;
+  - **vrai pgAdmin 8** lancé avec le nouveau point d'entrée : `/browser/` →
+    302 vers `/login` ; mauvais mot de passe → retour à `/login` ; mot de
+    passe généré → `/browser/` 200 ;
+  - environnement transmis : **1 seul mot de passe** (`PGADMIN_DEFAULT_PASSWORD`).
+- **Non-régression** : `manage.py test` → **176 tests OK** (SQLite, ordre
+  normal et `--reverse`) ; suite D 12/12 ; console : `tsc -b` et `eslint`
+  sans erreur.
+- **Effets de bord / limites** :
+  - usage changé pour la PME : pgAdmin s'active à la demande, depuis le
+    serveur (ou par tunnel SSH, `ssh -L 5050:127.0.0.1:5050 <serveur>`) ;
+  - les PME déjà installées gardent l'ancien pgAdmin ouvert **jusqu'à ce que
+    l'installeur soit relancé** (ou `docker rm -f pgadmin` à la main) ; à
+    prévoir dans la prochaine mise à jour du banc ;
+  - **F1b** (nouveau, Moyenne) : le volume `secrets` reste monté dans
+    pgAdmin et le fichier des mots de passe y est lisible par son processus
+    (mode 0644). Correction propre : un fichier dédié au seul mot de passe
+    pgAdmin, écrit par l'orchestrateur (`EcrireEnvSecrets`, Go), et un volume
+    à part pour pgAdmin. Laissé ouvert pour ne pas toucher l'amorçage Go
+    dans cette étape ;
+  - le profil `outils` suppose Docker Compose v2 (profils) : c'est déjà le
+    cas des deux installeurs (`docker compose`).
+- **Commit** : en attente.
 
 ---
 

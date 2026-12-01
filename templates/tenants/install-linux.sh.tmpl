@@ -166,9 +166,10 @@ fi
 
 # ── 7. Pare-feu ──────────────────────────────────────────────────────────────
 # etcd 2379/2380 sur toutes les machines ; sur un serveur, PostgreSQL 5432,
-# API Patroni 8008, nœud et pgAdmin en plus.
+# API Patroni 8008 et nœud en plus. pgAdmin (5050) n'écoute que sur
+# 127.0.0.1 : il n'est jamais ouvert au réseau (F1).
 if [ "$TYPE_MACHINE" = "serveur" ]; then
-    PORTS="2379 2380 5432 8008 ${WEB_PORT} 5050"
+    PORTS="2379 2380 5432 8008 ${WEB_PORT}"
 else
     PORTS="2379 2380"
 fi
@@ -180,6 +181,12 @@ for port in $PORTS; do
         firewall-cmd --permanent --add-port="${port}/tcp" >/dev/null 2>&1 || true
     fi
 done
+# Fermer le 5050 qu'ouvraient les versions précédentes de l'installeur.
+if command -v ufw &>/dev/null && ufw status 2>/dev/null | grep -q "active"; then
+    ufw delete allow 5050/tcp >/dev/null 2>&1 || true
+elif command -v firewall-cmd &>/dev/null; then
+    firewall-cmd --permanent --remove-port=5050/tcp >/dev/null 2>&1 || true
+fi
 command -v firewall-cmd &>/dev/null && firewall-cmd --reload >/dev/null 2>&1 || true
 
 # ── 8. Démarrage + démarrage automatique au boot ─────────────────────────────
@@ -189,6 +196,9 @@ if ! docker compose pull; then
     echo "ERREUR : images indisponibles dans le registre ${REGISTRY_HOST}."
     exit 1
 fi
+# pgAdmin n'est plus démarré par défaut (F1) : `up -d` ignore un service hors
+# profil sans arrêter l'ancien conteneur, publié sur 0.0.0.0 et sans connexion.
+docker rm -f pgadmin >/dev/null 2>&1 || true
 docker compose up -d
 
 cat > /etc/systemd/system/amane-pme.service << 'SERVICE_EOF'
@@ -225,7 +235,10 @@ if [ "$TYPE_MACHINE" = "serveur" ]; then
         sleep 5
     done
     echo "  Interface   : http://${MY_IP}:${WEB_PORT}"
-    echo "  pgAdmin     : http://${MY_IP}:5050"
+    echo "  pgAdmin     : désactivé par défaut, sur cette machine uniquement."
+    echo "    Activer   : cd ${INSTALL_DIR} && sudo docker compose --profile outils up -d pgadmin"
+    echo "    Ouvrir    : http://127.0.0.1:5050 (depuis cette machine)"
+    echo "    Arrêter   : cd ${INSTALL_DIR} && sudo docker compose stop pgadmin"
     echo "    Login pgAdmin : admin@pme{{ tenant.name|slugify }}.com"
     if [ -n "$PGADMIN_PASSWORD" ]; then
         echo "    Mot de passe  : ${PGADMIN_PASSWORD}"

@@ -51,7 +51,7 @@ Les serveurs après le premier démarrent **sans DEK** : un administrateur les e
 | Port | Service | Qui l'utilise |
 | :--- | :--- | :--- |
 | **9001** | `ss-node` : application hébergée à la racine, console AMANE sous `/amane/` (`WEB_PORT`) | Utilisateurs et administrateurs de la PME |
-| **5050** | pgAdmin | Administrateur PME |
+| **5050** | pgAdmin — désactivé par défaut, `127.0.0.1` seulement (profil `outils`) | Administrateur PME, sur le serveur lui-même |
 | **5432** | PostgreSQL (Patroni) | Réplication entre serveurs, outils DBA |
 | **8008** | API REST Patroni | Orchestrateur, nœud, exploitation |
 | **2379 / 2380** | etcd (client / pairs) — aussi sur le témoin | Orchestrateurs, Patroni |
@@ -192,9 +192,16 @@ docker logs ss-node | grep -A5 "PREMIER DÉMARRAGE"
 | `docker exec -it ss-node ss-node recuperer [--bloc]` | Après la perte de tous les serveurs : reconstitue la DEK avec la passphrase du gérant et deux parts papier sur trois (blob lu sur le relais, ou bloc imprimé avec `--bloc`), puis `docker restart ss-node` et `restaurer` |
 | `docker exec ss-node ss-node adduser --username … --name … --role admin\|employee --password …` | Compte de la console |
 
-### 5.4 pgAdmin — `http://<IP_PME>:5050`
+### 5.4 pgAdmin — `http://127.0.0.1:5050`, sur le serveur
 
-Identifiant affiché dans l'espace PME ; le mot de passe est généré sur le réseau de la PME et affiché en fin d'installation — le portail ne le connaît pas. Les données y apparaissent en clair, **à l'intérieur du périmètre souverain**.
+Désactivé par défaut et jamais ouvert au réseau (F1, `BUGS_ET_CORRECTIFS_SECURITE.md`). Sur le serveur, dans le dossier d'installation (`/opt/amane-pme` ou `%PROGRAMDATA%\Amane\PME`) :
+
+```bash
+docker compose --profile outils up -d pgadmin   # puis http://127.0.0.1:5050 depuis cette machine
+docker compose stop pgadmin                     # après usage
+```
+
+Depuis un autre poste : tunnel SSH (`ssh -L 5050:127.0.0.1:5050 <serveur>`). Connexion obligatoire : identifiant affiché dans l'espace PME, mot de passe généré sur le réseau de la PME et affiché en fin d'installation — le portail ne le connaît pas. Les données y apparaissent en clair, **à l'intérieur du périmètre souverain**.
 
 ---
 

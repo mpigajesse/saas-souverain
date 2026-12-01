@@ -237,13 +237,16 @@ exit /b 1
 
 :: ---------------------------------------------------------------------------
 :: [7/8] Pare-feu : etcd 2379/2380 sur toutes les machines ; sur un serveur,
-:: PostgreSQL 5432, API Patroni 8008, noeud et pgAdmin en plus.
+:: PostgreSQL 5432, API Patroni 8008 et noeud en plus. pgAdmin (5050) n'ecoute
+:: que sur 127.0.0.1 : il n'est jamais ouvert au reseau (F1).
 :: ---------------------------------------------------------------------------
 echo [7/8] Ouverture du pare-feu...
 netsh advfirewall firewall add rule name="Amane-PME-etcd" protocol=TCP dir=in localport=2379,2380 action=allow >nul 2>&1
 if /I not "!TYPE_MACHINE!"=="serveur" goto PAREFEU_READY
 netsh advfirewall firewall add rule name="Amane-PME-PostgreSQL" protocol=TCP dir=in localport=5432,8008 action=allow >nul 2>&1
-netsh advfirewall firewall add rule name="Amane-PME-Noeud" protocol=TCP dir=in localport=!WEB_PORT!,5050 action=allow >nul 2>&1
+:: La regle des versions precedentes ouvrait aussi 5050 : la remplacer.
+netsh advfirewall firewall delete rule name="Amane-PME-Noeud" >nul 2>&1
+netsh advfirewall firewall add rule name="Amane-PME-Noeud" protocol=TCP dir=in localport=!WEB_PORT! action=allow >nul 2>&1
 
 :PAREFEU_READY
 
@@ -254,6 +257,9 @@ echo [8/8] Telechargement des images et demarrage...
 cd /d "%INSTALL_DIR%"
 docker compose pull
 if !ERRORLEVEL! NEQ 0 goto PULL_ERROR
+:: pgAdmin n'est plus demarre par defaut (F1) : up -d ignore un service hors
+:: profil sans arreter l'ancien conteneur, publie sur 0.0.0.0 et sans connexion.
+docker rm -f pgadmin >nul 2>&1
 docker compose up -d
 if !ERRORLEVEL! NEQ 0 goto START_ERROR
 echo        Logiciel demarre.
@@ -295,7 +301,10 @@ goto WAIT_SECRETS
 
 :SECRETS_READY
 echo  Interface   : http://!NODE_IP!:!WEB_PORT!
-echo  pgAdmin     : http://!NODE_IP!:5050
+echo  pgAdmin     : desactive par defaut, sur cette machine uniquement.
+echo    Activer   : cd /d "%INSTALL_DIR%" ^&^& docker compose --profile outils up -d pgadmin
+echo    Ouvrir    : http://127.0.0.1:5050 (depuis cette machine)
+echo    Arreter   : cd /d "%INSTALL_DIR%" ^&^& docker compose stop pgadmin
 echo    Login pgAdmin : admin@pme{{ tenant.name|slugify }}.com
 if "!PGADMIN_PASSWORD!"=="" echo    Mot de passe  : pas encore disponible, cluster en cours de formation.
 if not "!PGADMIN_PASSWORD!"=="" echo    Mot de passe  : !PGADMIN_PASSWORD!

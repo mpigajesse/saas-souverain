@@ -1,0 +1,26 @@
+# F1 avant correctif — tenants.tests.PgAdminConfineTests sur les gabarits d'origine
+# (première exécution : la classe héritait aussi des tests d'InstalleursTests, d'où 16 tests)
+
+test_ancienne_pile_arretee_sans_perdre_ses_volumes (tenants.tests.PgAdminConfineTests.test_ancienne_pile_arretee_sans_perdre_ses_volumes) ... ok
+test_connexion_et_mot_de_passe_maitre_exiges (tenants.tests.PgAdminConfineTests.test_connexion_et_mot_de_passe_maitre_exiges) ... FAIL
+test_desactive_par_defaut (tenants.tests.PgAdminConfineTests.test_desactive_par_defaut) ... FAIL
+test_espace_pme_donne_l_adresse_locale_et_l_activation (tenants.tests.PgAdminConfineTests.test_espace_pme_donne_l_adresse_locale_et_l_activation) ... FAIL
+test_installeur_windows_en_ascii_pur (tenants.tests.PgAdminConfineTests.test_installeur_windows_en_ascii_pur) ... ok
+  test_installeurs_expliquent_l_activation (tenants.tests.PgAdminConfineTests.test_installeurs_expliquent_l_activation) (os_type='linux') ... FAIL
+  test_installeurs_expliquent_l_activation (tenants.tests.PgAdminConfineTests.test_installeurs_expliquent_l_activation) (os_type='windows') ... FAIL
+test_meme_env_des_deux_cotes (tenants.tests.PgAdminConfineTests.test_meme_env_des_deux_cotes) ... ok
+test_pare_feu (tenants.tests.PgAdminConfineTests.test_pare_feu) ... ok
+  test_pare_feu_sans_5050 (tenants.tests.PgAdminConfineTests.test_pare_feu_sans_5050) (os_type='linux') ... FAIL
+  test_pare_feu_sans_5050 (tenants.tests.PgAdminConfineTests.test_pare_feu_sans_5050) (os_type='windows') ... FAIL
+test_pile_telechargee_avec_le_type_de_machine (tenants.tests.PgAdminConfineTests.test_pile_telechargee_avec_le_type_de_machine) ... ok
+test_plus_aucune_question_ni_derivation (tenants.tests.PgAdminConfineTests.test_plus_aucune_question_ni_derivation) ... ok
+test_premier_serveur_detecte_par_cluster_status (tenants.tests.PgAdminConfineTests.test_premier_serveur_detecte_par_cluster_status) ... ok
+test_publie_sur_la_boucle_locale_seulement (tenants.tests.PgAdminConfineTests.test_publie_sur_la_boucle_locale_seulement) ... FAIL
+test_registre_non_securise_et_demarrage_au_boot (tenants.tests.PgAdminConfineTests.test_registre_non_securise_et_demarrage_au_boot) ... ok
+test_seul_son_mot_de_passe_entre_dans_son_environnement (tenants.tests.PgAdminConfineTests.test_seul_son_mot_de_passe_entre_dans_son_environnement) ... FAIL
+FAIL: test_installeurs_expliquent_l_activation (tenants.tests.PgAdminConfineTests.test_installeurs_expliquent_l_activation) (os_type='linux')
+FAIL: test_installeurs_expliquent_l_activation (tenants.tests.PgAdminConfineTests.test_installeurs_expliquent_l_activation) (os_type='windows')
+FAIL: test_pare_feu_sans_5050 (tenants.tests.PgAdminConfineTests.test_pare_feu_sans_5050) (os_type='linux')
+FAIL: test_pare_feu_sans_5050 (tenants.tests.PgAdminConfineTests.test_pare_feu_sans_5050) (os_type='windows')
+Ran 16 tests in 0.255s
+FAILED (failures=9)

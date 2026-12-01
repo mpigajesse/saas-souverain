@@ -17,8 +17,9 @@ from licenses.serializers import LicenseSerializer
 from .pile import PileNonPubliee
 from .serializers import TenantSerializer
 from .services import (
+    PGADMIN_ACTIVATION,
+    PGADMIN_URL,
     TYPES_MACHINE,
-    _pgadmin_url,
     application_hebergee,
     build_bienvenue_context,
     build_compose_response,
@@ -42,8 +43,11 @@ def tenant_me(request):
         'active_devices': devices.count(),
         # Le mot de passe pgAdmin n'est PAS connu du portail : il est généré
         # sur le réseau de la PME et affiché en fin d'installation (ADR-005).
+        # pgAdmin est désactivé par défaut et n'écoute que sur la machine
+        # elle-même (F1) : l'adresse est locale, pas celle du serveur.
         'pgadmin': {
-            'url': _pgadmin_url(tenant),
+            'url': PGADMIN_URL,
+            'activation': PGADMIN_ACTIVATION,
             'email': f'admin@pme{slugify(tenant.name)}.com',
         },
         'besoin_temoin': ctx['besoin_temoin'],

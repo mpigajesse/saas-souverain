@@ -248,9 +248,12 @@ export interface DeviceToggleResult {
 // ---------------------------------------------------------------------------
 
 /** Accès pgAdmin. Le mot de passe n'est PAS connu du portail : il est généré
- *  sur le réseau de la PME et affiché en fin d'installation (ADR-005). */
+ *  sur le réseau de la PME et affiché en fin d'installation (ADR-005).
+ *  pgAdmin est désactivé par défaut et n'écoute que sur le serveur lui-même
+ *  (F1) : `url` est une adresse locale, `activation` la commande à lancer. */
 export interface PgAdminAcces {
   url: string
+  activation: string
   email: string
 }
 

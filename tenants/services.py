@@ -83,22 +83,10 @@ def build_bienvenue_context(tenant: Tenant) -> dict:
     }
 
 
-def _pgadmin_url(tenant) -> str:
-    """URL LAN de pgAdmin (port 5050, exposé par docker-compose.yml.tmpl).
-
-    Dérivée de l'IP du nœud primaire connu (ou, à défaut, du dernier nœud actif
-    annoncé) — sans nœud annoncé, aucune IP n'est connue et l'URL est vide.
-    Les identifiants pgAdmin ne sont PAS connus du portail : ils sont générés
-    sur le réseau de la PME (ADR-005, décision 4).
-    """
-    device = (
-        tenant.devices.filter(is_active=True, node_kind='serveur', node_role='primary').order_by('-last_seen').first()
-        or tenant.devices.filter(is_active=True, node_kind='serveur').order_by('-last_seen').first()
-    )
-    if device and device.node_addr:
-        host = device.node_addr.split(':')[0]
-        return f"http://{host}:5050"
-    return ""
+# pgAdmin (F1) : profil Compose « outils », désactivé par défaut, publié sur
+# 127.0.0.1 seulement — il s'ouvre depuis le serveur lui-même.
+PGADMIN_URL = 'http://127.0.0.1:5050'
+PGADMIN_ACTIVATION = 'docker compose --profile outils up -d pgadmin'
 
 
 def besoin_temoin(tenant) -> bool:

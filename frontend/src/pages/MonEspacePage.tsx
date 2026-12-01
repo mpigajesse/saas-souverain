@@ -428,8 +428,32 @@ export default function MonEspacePage() {
                     userSelect: 'all',
                   }}
                 >
-                  {pgadmin.url || 'Non disponible pour le moment'}
+                  {pgadmin.url}
                 </span>
+                <div style={{ marginTop: '4px', color: '#166534' }}>
+                  Depuis le serveur lui-même : pgAdmin n'est jamais ouvert au réseau.
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style={{ padding: '4px 0', color: '#166534', fontWeight: 600, verticalAlign: 'top' }}>Activation</td>
+              <td style={{ padding: '4px 0' }}>
+                <span
+                  style={{
+                    fontFamily: 'monospace',
+                    background: '#DCFCE7',
+                    border: '1px solid #86EFAC',
+                    borderRadius: '4px',
+                    padding: '2px 8px',
+                    userSelect: 'all',
+                  }}
+                >
+                  {pgadmin.activation}
+                </span>
+                <div style={{ marginTop: '4px', color: '#166534' }}>
+                  Désactivé par défaut : à lancer dans le dossier d'installation du
+                  serveur, puis <code>docker compose stop pgadmin</code> après usage.
+                </div>
               </td>
             </tr>
             <tr>

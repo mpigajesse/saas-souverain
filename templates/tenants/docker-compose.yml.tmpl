@@ -13,7 +13,8 @@
 #   amane-orchestrateur détection de panne, secrets, rôle amane, HAProxy
 #   amane-haproxy       adresse fixe qui mène toujours au primaire du moment
 #   ss-node             nœud AMANE : lit son rôle dans Patroni, ne décide rien
-#   pgadmin             consultation locale des données
+#   pgadmin             consultation locale des données — profil « outils »,
+#                       désactivé par défaut, 127.0.0.1:5050 seulement
 #
 # Les mots de passe sont générés par la première machine et transmis aux
 # suivantes par etcd : ils ne quittent jamais le réseau de la PME et l'éditeur
@@ -248,20 +249,29 @@ services:
 {% endfor %}{% if not application.base and not application.volumes %}      []
 {% endif %}    depends_on: [amane-orchestrateur, amane-haproxy]
 
-{% endif %}  pgadmin:
+{% endif %}  # Outil d'administration LOCAL, désactivé par défaut (F1,
+  # BUGS_ET_CORRECTIFS_SECURITE.md). Il ne démarre qu'à la demande, sur la
+  # machine elle-même :
+  #   docker compose --profile outils up -d pgadmin   →  http://127.0.0.1:5050
+  #   docker compose stop pgadmin                     (après usage)
+  # Mode serveur : connexion obligatoire (PGADMIN_EMAIL + mot de passe généré
+  # sur le réseau de la PME). Seul ce mot de passe entre dans son
+  # environnement : le fichier des secrets est lu dans un sous-shell.
+  pgadmin:
     image: {{ images.pgadmin }}
     container_name: pgadmin
-    restart: unless-stopped
+    profiles: ["outils"]
+    restart: "no"
     networks: [amane]
-    ports: ["5050:80"]
+    ports: ["127.0.0.1:5050:80"]
     entrypoint:
       - /bin/sh
       - -c
-      - until [ -f /amane/secrets/postgresql.env ]; do sleep 1; done; . /amane/secrets/postgresql.env; exec /entrypoint.sh
+      - until [ -f /amane/secrets/postgresql.env ]; do sleep 1; done; export PGADMIN_DEFAULT_PASSWORD="$$(. /amane/secrets/postgresql.env && printf %s "$$PGADMIN_DEFAULT_PASSWORD")"; exec /entrypoint.sh
     environment:
       PGADMIN_DEFAULT_EMAIL: "${PGADMIN_EMAIL:-admin@pme-amane.com}"
-      PGADMIN_CONFIG_SERVER_MODE: "False"
-      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGADMIN_CONFIG_SERVER_MODE: "True"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "True"
     volumes:
       - pgadmin-data:/var/lib/pgadmin
       - secrets:/amane/secrets:ro
