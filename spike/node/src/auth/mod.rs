@@ -4,7 +4,7 @@ use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use std::net::IpAddr;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -25,7 +25,7 @@ pub struct AppState {
     pub invitations: std::sync::Arc<crate::enrolement::Invitations>,
     /// Échecs d'enrôlement par adresse IP, fenêtre glissante de 1 minute
     /// (protection contre le DoS par force brute sur `/api/enrolement`).
-    pub echecs_enrolement_par_ip: Mutex<HashMap<IpAddr, (Instant, u32)>>,
+    pub echecs_enrolement_par_ip: Arc<Mutex<HashMap<IpAddr, (Instant, u32)>>>,
     /// Relais où déposer le blob de récupération (étape 8, ADR-010).
     pub relais: Option<crate::recuperation::Relais>,
 }
