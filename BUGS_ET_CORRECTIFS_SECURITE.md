@@ -46,7 +46,7 @@ avant/après, commit.
 | C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🟢 Corrigé (`6e9a6cc`) |
 | C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🟢 Corrigé (`6e9a6cc`) |
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🟢 Corrigé (`0750d11`) |
-| CI-02 | Intégrité | Les workflows `build-go`, `integration-tests`, `proto-contract` et `security-scan` ne se déclenchent que sur `main` : rien ne vérifie `main3`, la branche de travail (régressions `lanceur` et compilation du nœud passées inaperçues) | Moyenne | 3 | 🔴 Ouvert — à étendre à `main3` après remise au vert de `tests/` (`go mod tidy`) |
+| CI-02 | Intégrité | Les workflows `build-go`, `integration-tests`, `proto-contract` et `security-scan` ne se déclenchent que sur `main` : rien ne vérifie `main3`, la branche de travail (régressions `lanceur` et compilation du nœud passées inaperçues) | Moyenne | 3 | 🟡 `tests/` remis au vert (commit en cours) ; déclencheurs à revoir (voir journal) |
 | F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
 | F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (`14035c8`) ; services du cluster : F4b |
@@ -59,7 +59,7 @@ avant/après, commit.
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | ⚪ À arbitrer |
 | A-09 | Propriété intellectuelle | Le code de l'éditeur tiers est extractible par la PME | — | — | ⚪ À arbitrer |
 | L-12 | Chiffrement au repos | Chiffrement de disque jamais testé (banc sans LUKS) | — | 5 | ⚪ À tester |
-| N-03 | Authentification | Brute force des codes d'enrôlement | Élevée | — | 🟢 Corrigé (`00066a6`, `57c2a1f`) ; contournement par `X-Forwarded-For` fermé (commit en cours) |
+| N-03 | Authentification | Brute force des codes d'enrôlement | Élevée | — | 🟢 Corrigé (`00066a6`, `57c2a1f`) ; contournement par `X-Forwarded-For` fermé (`89b614f`) |
 | F5 | Authentification | Compte `admin/admin` par défaut | Élevée | — | 🟢 Corrigé (mot de passe aléatoire, `spike/node/src/auth/mod.rs:161`) |
 
 ### Requalifications après relecture du code
@@ -1478,6 +1478,28 @@ portail : publier l'image d'abord ne casse rien.
   dump de 5 Go non rejouée ici ; la **restauration** (`deballer`) charge
   encore le blob entier en mémoire.
 - **Registre** : N-03 → PASS, N-04 → PASS ; groupe N **6/6**.
+- **Commit** : `89b614f` — `fix(securite): N-03 — la limite d'enrôlement ne lit plus X-Forwarded-For` (poussé sur `main3`).
+
+### 2026-12-01 — Lot 3 — CI-02 — Workflows qui ignorent `main3`
+
+- **Statut** : 🟡 Module `tests/` remis au vert ; déclencheurs **non**
+  modifiés, volontairement.
+- **Correctif** : `go mod tidy` dans `tests/` — seule l'indirecte
+  `golang.org/x/text` passe de 0.37.0 à 0.41.0, version déjà exigée par
+  `orchestrator-go` (importé par `replace`). `go test ./contracts/` → **OK**
+  (il refusait de se lancer : `go: updates to go.mod needed`).
+- **Pourquoi ne pas simplement ajouter `main3` aux déclencheurs** :
+  - `proto-contract` compare le proto à la branche **`main`**
+    (`buf breaking … against: .git#branch=main`) : les évolutions voulues de
+    la V3 (retrait du proto V1) y apparaîtraient comme des ruptures, et le
+    workflow serait rouge en permanence. Il faut d'abord choisir la référence
+    de comparaison de `main3` (son propre historique, ou un tag V3) ;
+  - `build-go` impose des seuils de couverture (70 % agrégé, 60 % par paquet)
+    mesurés avec un etcd réel : non vérifiable sur ce poste ;
+  - `security-scan` et `integration-tests` : non rejoués ici.
+- **Recommandation** : décider de la référence `buf breaking` pour `main3`,
+  puis étendre les quatre workflows en une fois, en surveillant leur premier
+  passage. En attendant, `build-rust` (CI-01) tourne déjà sur `main3`.
 - **Commit** : voir ci-dessous.
 ---
 
@@ -1494,6 +1516,7 @@ portail : publier l'image d'abord ne casse rien.
 | F6 | Comment protéger l'AK au repos ? | Exiger le chiffrement de disque (bloquant à l'installation, pas seulement remonté) ; TPM plus tard | — |
 | C-05 | Trame tronquée en fin de journal : erreur ou réparation automatique ? | Erreur par défaut + réparation explicite au démarrage du nœud, journalisée | Appliqué le 2026-12-01 (recommandation) |
 | S3 | TLS : reverse proxy, TLS natif ou maillage WireGuard ? | Reverse proxy pour le portail et le relais ; certificat auto-signé pour la console ; WireGuard pour le cluster | — |
+| CI-02 | Quelle référence pour `buf breaking` sur `main3` ? | Son propre historique (`.git#branch=main3`) ou un tag de version V3 ; puis étendre `build-go`, `proto-contract`, `security-scan` et `integration-tests` à `main3` | — |
 | F3b | Quand basculer le gabarit de `-jeton=` vers `AMANE_JETON` ? | À la prochaine publication des images de la pile (`scripts/publier-pile.sh`), dans le même mouvement que la mise à jour du portail : image d'abord, portail ensuite | — |
 | F2b | Filtrage par source sous Linux (ports publiés par Docker) | Règles dans la chaîne `DOCKER-USER` (seule chaîne que Docker laisse à l'administrateur), posées par l'installeur et rejouées au démarrage par le service `amane-pme` : ports 2379, 2380, 5432, 8008 acceptés depuis le sous-réseau de `NODE_IP` (et `100.64.0.0/10`), refusés sinon. À valider sur une machine Linux du banc avant diffusion. Alternative : attendre le maillage WireGuard du lot 4 et ne publier ces ports que sur l'interface WireGuard | **Option 2 validée le 2026-12-01** : pas de règles iptables ; le lot 4 commence par le maillage WireGuard, et les ports du cluster ne seront publiés que sur l'interface WireGuard |
 
