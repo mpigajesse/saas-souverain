@@ -1,0 +1,35 @@
+# F3 après correctif
+
+## manage.py test tenants.tests.JetonRelaisTests tenants.tests.FichiersDeLaPileProtegesTests -v 2
+
+test_tableau_de_bord_lit_la_topologie_avec_le_jeton (tenants.tests.JetonRelaisTests.test_tableau_de_bord_lit_la_topologie_avec_le_jeton) ... ok
+test_vecteur_commun_avec_le_relais (tenants.tests.JetonRelaisTests.test_vecteur_commun_avec_le_relais) ... ok
+test_linux_dossier_et_fichiers_reserves_a_root (tenants.tests.FichiersDeLaPileProtegesTests.test_linux_dossier_et_fichiers_reserves_a_root) ... ok
+test_windows_heritage_coupe_system_et_administrateurs_seuls (tenants.tests.FichiersDeLaPileProtegesTests.test_windows_heritage_coupe_system_et_administrateurs_seuls) ... ok
+Ran 6 tests in 0.113s
+OK
+
+## go test ./cmd/orchestrator/ (orchestrator-go)
+
+--- PASS: TestJetonEnregistrementDrapeauPuisVariable
+--- PASS: TestCmdInitJetonParVariable
+ok  github.com/amane/orchestrator-go/cmd/orchestrator (paquet complet)
+
+## Linux — séquence de l'installeur rejouée dans un conteneur Alpine (umask 022)
+
+== ancienne séquence (mkdir, écriture) :
+drwxr-xr-x /opt/ancien
+-rw-r--r-- /opt/ancien/.env
+  utilisateur ordinaire : LECTURE POSSIBLE
+== nouvelle séquence (mkdir, chmod 700, écriture, chmod 600) :
+drwx------ /opt/amane-pme
+-rw------- /opt/amane-pme/.env
+-rw------- /opt/amane-pme/docker-compose.yml
+  utilisateur ordinaire : refusé
+
+## Windows — commande icacls de l'installeur sur un dossier jetable
+
+avant  : AUTORITE NT\Système (hérité), BUILTIN\Administrateurs (hérité), compte de l'utilisateur (hérité)
+après  : BUILTIN\Administrateurs:(OI)(CI)(F), AUTORITE NT\Système:(OI)(CI)(F) — héritage coupé
+lecture du .env depuis une session non élevée (même compte administrateur) : refusée (UnauthorizedAccessException)
+(sous ProgramData, l'héritage par défaut donne la lecture à BUILTIN\Utilisateurs, constaté sur ce poste)

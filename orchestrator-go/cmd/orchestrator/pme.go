@@ -37,7 +37,7 @@ func cmdInit(args []string) int {
 	nom := fs.String("nom", "", "nom de la machine (membre etcd et Patroni)")
 	ip := fs.String("ip", "", "IP LAN de la machine, annoncée aux autres")
 	urlPortail := fs.String("portail", "", "URL du portail éditeur (liste des machines déjà installées)")
-	jeton := fs.String("jeton", "", "jeton d'enregistrement du tenant")
+	jeton := fs.String("jeton", "", "jeton d'enregistrement du tenant (sinon variable AMANE_JETON)")
 	pairs := fs.String("pairs", "", "IP des autres machines, séparées par des virgules (remplace la liste du portail)")
 	nouveau := fs.Bool("nouveau-cluster", false, "créer un nouveau cluster etcd même si des machines sont connues (action explicite)")
 	donnees := fs.String("donnees-etcd", "/etcd-data", "dossier de données etcd (volume partagé avec etcd)")
@@ -53,6 +53,7 @@ func cmdInit(args []string) int {
 	uid := fs.Int("uid-orchestrateur", 10001, "uid de l'orchestrateur, propriétaire des dossiers qu'il écrit")
 	delai := fs.Duration("delai", 10*time.Minute, "attente maximale d'une machine joignable")
 	fs.Parse(args)
+	*jeton = jetonEnregistrement(*jeton)
 	logger := loggerJSON()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -112,6 +113,19 @@ func cmdInit(args []string) int {
 	return 0
 }
 
+// jetonEnregistrement renvoie le jeton d'enregistrement du tenant : le
+// drapeau -jeton s'il est donné, sinon la variable AMANE_JETON. Un argument
+// de ligne de commande est lisible par tout utilisateur de l'hôte (`ps`
+// montre les processus des conteneurs) ; l'environnement d'un processus ne
+// l'est que par son propriétaire et root (F3). Le drapeau reste accepté pour
+// les piles déjà installées.
+func jetonEnregistrement(drapeau string) string {
+	if drapeau != "" {
+		return drapeau
+	}
+	return strings.TrimSpace(os.Getenv("AMANE_JETON"))
+}
+
 // jetonCluster dérive l'initial-cluster-token etcd du jeton du tenant : deux
 // PME sur un même réseau ne peuvent pas fusionner leurs clusters, et le jeton
 // lui-même n'est pas recopié dans la configuration d'etcd.
@@ -125,12 +139,13 @@ func jetonCluster(jeton string) string {
 func cmdTemoin(args []string) int {
 	fs := flag.NewFlagSet("temoin", flag.ExitOnError)
 	urlPortail := fs.String("portail", "", "URL du portail éditeur")
-	jeton := fs.String("jeton", "", "jeton d'enregistrement du tenant")
+	jeton := fs.String("jeton", "", "jeton d'enregistrement du tenant (sinon variable AMANE_JETON)")
 	ip := fs.String("ip", "", "IP LAN du témoin")
 	nom := fs.String("nom", "", "nom de la machine affiché dans la console")
 	fichierID := fs.String("identifiant", "/amane/temoin/installation-id", "fichier de l'UUID d'installation")
 	periode := fs.Duration("periode", 30*time.Second, "intervalle entre deux signalements")
 	fs.Parse(args)
+	*jeton = jetonEnregistrement(*jeton)
 	logger := loggerJSON()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

@@ -1,0 +1,12 @@
+# F3 avant correctif — tenants.tests.JetonRelaisTests et FichiersDeLaPileProtegesTests, code d'origine
+
+test_sans_secret_pas_de_jeton (tenants.tests.JetonRelaisTests.test_sans_secret_pas_de_jeton) ... FAIL
+test_tableau_de_bord_lit_la_topologie_avec_le_jeton (tenants.tests.JetonRelaisTests.test_tableau_de_bord_lit_la_topologie_avec_le_jeton) ... ok
+test_vecteur_commun_avec_le_relais (tenants.tests.JetonRelaisTests.test_vecteur_commun_avec_le_relais) ... ok
+test_linux_dossier_et_fichiers_reserves_a_root (tenants.tests.FichiersDeLaPileProtegesTests.test_linux_dossier_et_fichiers_reserves_a_root) ... ERROR
+test_windows_heritage_coupe_system_et_administrateurs_seuls (tenants.tests.FichiersDeLaPileProtegesTests.test_windows_heritage_coupe_system_et_administrateurs_seuls) ... FAIL
+Ran 6 tests in 0.070s
+FAILED (failures=3, errors=1)
+
+# Orchestrateur Go : TestJetonEnregistrementDrapeauPuisVariable, TestCmdInitJetonParVariable
+# -> ne compilent pas : rien ne lit AMANE_JETON (undefined: jetonEnregistrement)

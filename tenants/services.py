@@ -178,9 +178,6 @@ def build_compose_response(request, tenant: Tenant, type_machine: str = 'serveur
         # Application externe hébergée (étape 3) : None si le tenant n'en a pas.
         'application': pour_compose(manifeste, registre) if manifeste else None,
         'relay_url': getattr(settings, 'RELAY_URL', 'http://localhost:8080'),
-        # Jeton du relais propre au tenant (ADR-011) : seul le serveur, qui
-        # sauvegarde, en a l'usage ; le témoin ne joint pas le relais.
-        'jeton_relais': jeton_relais(tenant.id) if type_machine == 'serveur' else '',
         'generated_at': datetime.now().strftime('%d/%m/%Y à %H:%M'),
     }).content.decode('utf-8')
 
@@ -232,6 +229,11 @@ def build_installeur_response(request, tenant: Tenant, os_type: str, type_machin
         'registry_host': registry_host,
         'saas_host': saas_host,
         'saas_port': saas_port,
+        # Jeton du relais propre au tenant (ADR-011) : seul le serveur, qui
+        # sauvegarde, en a l'usage ; le témoin ne joint pas le relais. Il est
+        # déposé dans le `.env` protégé, jamais dans le compose, que le seul
+        # jeton d'enregistrement permet de télécharger (F3).
+        'jeton_relais': jeton_relais(tenant.id) if type_machine == 'serveur' else '',
         'generated_at': datetime.now().strftime('%d/%m/%Y à %H:%M'),
         # Variante sans accent pour l'en-tête du .bat : « à » est un caractère
         # multi-octets, et le .bat doit rester en ASCII pur (cf. `nom_ascii`).

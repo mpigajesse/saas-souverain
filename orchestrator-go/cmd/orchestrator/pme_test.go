@@ -66,6 +66,47 @@ func TestCmdInitPremiereMachine(t *testing.T) {
 	}
 }
 
+func TestJetonEnregistrementDrapeauPuisVariable(t *testing.T) {
+	t.Setenv("AMANE_JETON", " jeton-variable \n")
+	if j := jetonEnregistrement("jeton-drapeau"); j != "jeton-drapeau" {
+		t.Fatalf("le drapeau -jeton doit rester prioritaire, obtenu %q", j)
+	}
+	if j := jetonEnregistrement(""); j != "jeton-variable" {
+		t.Fatalf("sans -jeton, AMANE_JETON doit être lu (espaces retirés), obtenu %q", j)
+	}
+	t.Setenv("AMANE_JETON", "")
+	if j := jetonEnregistrement(""); j != "" {
+		t.Fatalf("ni drapeau ni variable : jeton vide attendu, obtenu %q", j)
+	}
+}
+
+func TestCmdInitJetonParVariable(t *testing.T) {
+	// F3 : le jeton passé en argument est visible de tout utilisateur de
+	// l'hôte (`ps`). Passé par AMANE_JETON, il doit servir de la même façon.
+	var recu atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		recu.Store(r.URL.Query().Get("token"))
+		w.Write([]byte(`{"active_nodes": []}`))
+	}))
+	defer srv.Close()
+	t.Setenv("AMANE_JETON", "jeton-variable")
+	args, config := argsInit(t, "-portail", srv.URL)
+	args = append(args[:4], args[6:]...) // retire « -jeton jeton-1 »
+	if strings.Contains(strings.Join(args, " "), "-jeton") {
+		t.Fatalf("le test doit lancer init sans -jeton : %v", args)
+	}
+	if code := cmdInit(args); code != 0 {
+		t.Fatalf("code de sortie %d", code)
+	}
+	if v, _ := recu.Load().(string); v != "jeton-variable" {
+		t.Fatalf("jeton transmis au portail : %q, attendu jeton-variable", v)
+	}
+	b, err := os.ReadFile(config)
+	if err != nil || !strings.Contains(string(b), jetonCluster("jeton-variable")) {
+		t.Fatalf("le jeton de cluster etcd doit dériver d'AMANE_JETON : %s, %v", b, err)
+	}
+}
+
 func TestCmdInitPrepareLesSecretsDeLApplication(t *testing.T) {
 	// Dossier distinct du volume `secrets` du cluster : seul monté dans le
 	// conteneur de l'application hébergée.

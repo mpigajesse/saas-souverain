@@ -41,6 +41,9 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 mkdir -p "${INSTALL_DIR}"
+# Le dossier reçoit le `.env` : jeton d'enregistrement et jeton du relais.
+# Réservé à root, fermé AVANT d'y écrire le moindre secret (F3).
+chmod 700 "${INSTALL_DIR}"
 
 # ── 1. Adresse réseau et nom de la machine ───────────────────────────────────
 echo "[1/8] Détection de l'adresse réseau..."
@@ -153,6 +156,7 @@ WEB_PORT=${WEB_PORT}
 SAAS_URL=${SAAS_URL}
 RELAY_URL=${RELAY_URL}
 REGISTRATION_TOKEN=${REGISTRATION_TOKEN}
+RELAY_AUTH_TOKEN={{ jeton_relais }}
 TENANT_ID={{ tenant.id }}
 PGADMIN_EMAIL=admin@pme{{ tenant.name|slugify }}.com
 CHIFFREMENT_DISQUE=${CHIFFREMENT_DISQUE}
@@ -163,6 +167,7 @@ if ! curl -fsSL -o "${INSTALL_DIR}/docker-compose.yml" \
     echo "Vérifiez que le portail est joignable et que l'éditeur a publié les images."
     exit 1
 fi
+chmod 600 "${INSTALL_DIR}/.env" "${INSTALL_DIR}/docker-compose.yml"
 
 # ── 7. Pare-feu ──────────────────────────────────────────────────────────────
 # etcd 2379/2380 sur toutes les machines ; sur un serveur, PostgreSQL 5432,

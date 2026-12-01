@@ -33,7 +33,7 @@ avant/après, commit.
 |---|---|---|---|---|---|
 | F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans connexion (mode bureau), avec tous les mots de passe PostgreSQL dans son environnement | Critique | 2 | 🟢 Corrigé (`bd0ba02`) |
 | F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🔴 Ouvert |
-| F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés (commit en attente) ; filtrage Linux : F2b ; authentification et TLS : lot 4 |
+| F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés (`de18341`) ; filtrage Linux : F2b ; authentification et TLS : lot 4 |
 | F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🔴 Ouvert — traité par le maillage WireGuard (décision du 2026-12-01) |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
@@ -46,7 +46,8 @@ avant/après, commit.
 | C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🔴 Ouvert |
 | C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🔴 Ouvert |
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🔴 Ouvert |
-| F3 | Secrets | `RELAY_AUTH_TOKEN`, `REGISTRATION_TOKEN` en clair dans l'environnement de `ss-node` | Moyenne | 2 | 🔴 Ouvert |
+| F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (commit en attente) ; argument : F3b |
+| F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🔴 Ouvert |
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (`78d4749`) ; commande non filtrée (décision D-05c) |
 | D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (`280aa0f`) |
@@ -403,6 +404,12 @@ correctif se vérifie en générant un compose
 doit exiger ou recommander une IP fixe.
 
 #### 2.3 F3 — Jetons hors de l'environnement
+
+> **Requalifié le 2026-12-01** (voir le journal) : `docker inspect` exige
+> l'accès à Docker, équivalent à root. Les vraies fuites vers des comptes
+> ordinaires sont les **droits des fichiers** et l'**argument de ligne de
+> commande** ; la procédure ci-dessous (fichiers `*_FILE` lus par `ss-node`)
+> n'a pas été suivie.
 
 1. **Avant** : `docker inspect ss-node` montre les deux jetons.
 2. Côté `ss-node` (Rust) : accepter `RELAY_AUTH_TOKEN_FILE` et
@@ -1006,8 +1013,7 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
 
 ### 2026-12-01 — Lot 2 — F2 — Services du cluster (première partie)
 
-- **Statut** : 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés (commit en
-  attente du feu vert). Restent : **F2b** (filtrage Linux, décision
+- **Statut** : 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés. Restent : **F2b** (filtrage Linux, décision
   attendue) et l'authentification et le chiffrement d'etcd, PostgreSQL et
   Patroni (**lot 4**).
 - **Constat nouveau** : sous Linux, **ufw et firewalld ne filtrent pas les
@@ -1068,7 +1074,94 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
     du réseau local peut encore écrire dans etcd. Seuls l'authentification
     et le chiffrement (lot 4 : TLS etcd, SSL PostgreSQL, authentification
     Patroni, ou maillage WireGuard) ferment ce risque.
+- **Commit** : `de18341` — `fix(securite): F2 — services du cluster liés à NODE_IP, pare-feu Windows limité au réseau local` (poussé sur `main3`).
+
+### 2026-12-01 — Lot 2 — F3 — Jetons de la pile
+
+- **Statut** : 🟡 Fichiers protégés et jeton du relais sorti du compose
+  (commit en attente du feu vert) ; l'orchestrateur lit `AMANE_JETON`. Reste
+  **F3b** : faire passer le gabarit de `-jeton=` à `AMANE_JETON`, après
+  republication de l'image de l'orchestrateur.
+- **Requalification** : le constat d'A-05 (`docker inspect` montre les
+  jetons de `ss-node`) suppose l'accès à Docker, **équivalent à root** : qui
+  l'a lit aussi les volumes. La procédure prévue (fichiers `*_FILE` lus par
+  `ss-node`) n'aurait donc rien protégé. Les fuites réelles vers des
+  **comptes ordinaires** de la machine sont ailleurs :
+  - **Linux** : `/opt/amane-pme` créé sans restriction ; `.env` (jeton
+    d'enregistrement) et `docker-compose.yml` (jeton du relais, écrit en dur)
+    en `rw-r--r--`, lisibles par tout compte local ;
+  - **Windows** : sous `ProgramData`, l'héritage donne la lecture à
+    `BUILTIN\Utilisateurs` (constaté sur ce poste) : `.env` lisible par tout
+    compte local ;
+  - **argument de ligne de commande** : `-jeton=${REGISTRATION_TOKEN}` pour
+    `amane-init` et `amane-temoin` ; sous Linux, `ps` montre les lignes de
+    commande des processus des conteneurs à tous les utilisateurs de l'hôte ;
+  - **voie par jeton** : le compose, téléchargeable avec le seul jeton
+    d'enregistrement (`/api/tenants/pme/compose/?token=`), contenait le jeton
+    du relais (aggrave S2).
+- **Fichiers** : `tenants/services.py`, `templates/tenants/docker-compose.yml.tmpl`,
+  `templates/tenants/install-linux.sh.tmpl`,
+  `templates/tenants/install-windows.bat.tmpl`, `tenants/tests.py`,
+  `orchestrator-go/cmd/orchestrator/pme.go`,
+  `orchestrator-go/cmd/orchestrator/pme_test.go`
+- **Correctif** :
+  - **Linux** : `chmod 700` sur le dossier d'installation **avant** d'y écrire
+    le moindre secret, puis `chmod 600` sur `.env` et `docker-compose.yml` ;
+  - **Windows** : `icacls /inheritance:r` puis contrôle total à SYSTEM
+    (`S-1-5-18`) et Administrateurs (`S-1-5-32-544`) seulement, par SID pour
+    ne pas dépendre de la langue de Windows ; fait avant l'écriture du `.env` ;
+  - **jeton du relais** : retiré du compose (`RELAY_AUTH_TOKEN:
+    "${RELAY_AUTH_TOKEN:-}"`) et déposé par l'**installeur serveur** dans le
+    `.env` protégé. La voie par jeton d'enregistrement ne le donne plus ;
+    l'installeur, lui, n'est téléchargeable qu'avec une session du portail ;
+  - **orchestrateur Go** : `jetonEnregistrement` — le drapeau `-jeton` reste
+    prioritaire (piles installées), sinon la variable `AMANE_JETON`, lisible
+    seulement par le propriétaire du processus et root. Rétrocompatible.
+- **Preuve avant** (`docs/tests/artifacts-securite/f3-avant.txt`) : 4 tests
+  en échec ou en erreur sur le code d'origine ; tests Go non compilables
+  (rien ne lit `AMANE_JETON`) ; séquence de l'installeur Linux rejouée :
+  `.env` en `-rw-r--r--`, **lu par un utilisateur ordinaire**.
+- **Preuve après** (`docs/tests/artifacts-securite/f3-apres.txt`) :
+  - `JetonRelaisTests` et `FichiersDeLaPileProtegesTests` → 6 tests OK ;
+  - `go test ./cmd/orchestrator/` → OK, dont `TestCmdInitJetonParVariable`
+    (jeton transmis au portail et jeton de cluster etcd dérivés
+    d'`AMANE_JETON`) ;
+  - Linux (conteneur Alpine, umask 022) : `drwx------` /
+    `-rw-------` ×2, lecture **refusée** à un utilisateur ordinaire ;
+  - Windows (commande `icacls` de l'installeur sur un dossier jetable) :
+    héritage coupé, SYSTEM et Administrateurs seuls ; lecture refusée depuis
+    une session **non élevée**, même d'un compte administrateur.
+- **Non-régression** : `manage.py test` → **181 tests OK** ; paquet Go
+  `cmd/orchestrator` OK (fichiers au format `gofmt`, aux fins de ligne près).
+- **Effets de bord / limites** :
+  - **Windows : les commandes `docker compose` de la PME (pgAdmin, arrêt,
+    redémarrage) se lancent depuis une invite de commandes administrateur**
+    (élevée) ; l'installeur l'indique. La tâche planifiée tourne en SYSTEM :
+    le démarrage au boot n'est pas touché ;
+  - **mise à jour** : une machine déjà installée garde son ancien compose
+    (avec le jeton du relais en dur) et ses fichiers lisibles jusqu'à ce que
+    l'installeur soit relancé ; à la relance, le nouveau `.env` contient le
+    jeton et les droits sont corrigés ;
+  - **F3b** : tant que le gabarit passe `-jeton=`, le jeton reste visible par
+    `ps` sous Linux. La bascule vers `AMANE_JETON` exige l'image
+    d'orchestrateur reconstruite (`scripts/publier-pile.sh`) **avant** la mise
+    à jour du portail : avec l'ancienne image, `init` attendrait le portail
+    10 minutes puis échouerait (échec sûr : aucun cluster séparé créé, mais
+    la pile ne démarre pas) ;
+  - `docker inspect ss-node` montre toujours les jetons : accepté, l'accès à
+    Docker vaut root.
 - **Commit** : en attente.
+
+### 2026-12-01 — Note — test Go cassé par la rédaction des secrets
+
+En lançant `go test ./...` dans `orchestrator-go` pendant F3 :
+`lanceur/TestRendreDatabaseURL` échoue. Cause : le commit `633f1b4`
+(« redacte les secrets reels… ») a remplacé le mot de passe **fictif** du jeu
+d'essai (`s3cr3t-Base64_url`) par `MOTDEPASSE_DB_REDACT` dans l'**assertion**
+seulement, pas dans la donnée d'entrée. Ce n'était pas un secret réel. Échec
+antérieur à ce suivi, sans lien avec F3, resté invisible faute de CI qui
+lance ce paquet sur chaque commit. Correctif proposé : rétablir la valeur
+attendue (une ligne), dans un commit séparé.
 
 ---
 
@@ -1085,6 +1178,7 @@ Rien ne l'a signalé, faute de CI Rust (CI-01). N-03 reste à re-tester au lot 5
 | F6 | Comment protéger l'AK au repos ? | Exiger le chiffrement de disque (bloquant à l'installation, pas seulement remonté) ; TPM plus tard | — |
 | C-05 | Trame tronquée en fin de journal : erreur ou réparation automatique ? | Erreur par défaut + réparation explicite au démarrage du nœud, journalisée | — |
 | S3 | TLS : reverse proxy, TLS natif ou maillage WireGuard ? | Reverse proxy pour le portail et le relais ; certificat auto-signé pour la console ; WireGuard pour le cluster | — |
+| F3b | Quand basculer le gabarit de `-jeton=` vers `AMANE_JETON` ? | À la prochaine publication des images de la pile (`scripts/publier-pile.sh`), dans le même mouvement que la mise à jour du portail : image d'abord, portail ensuite | — |
 | F2b | Filtrage par source sous Linux (ports publiés par Docker) | Règles dans la chaîne `DOCKER-USER` (seule chaîne que Docker laisse à l'administrateur), posées par l'installeur et rejouées au démarrage par le service `amane-pme` : ports 2379, 2380, 5432, 8008 acceptés depuis le sous-réseau de `NODE_IP` (et `100.64.0.0/10`), refusés sinon. À valider sur une machine Linux du banc avant diffusion. Alternative : attendre le maillage WireGuard du lot 4 et ne publier ces ports que sur l'interface WireGuard | **Option 2 validée le 2026-12-01** : pas de règles iptables ; le lot 4 commence par le maillage WireGuard, et les ports du cluster ne seront publiés que sur l'interface WireGuard |
 
 ### Note A-09 — Protection du code de l'éditeur tiers

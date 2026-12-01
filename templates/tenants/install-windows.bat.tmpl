@@ -64,6 +64,11 @@ set "REGISTRY_HOST={{ registry_host }}"
 :: meme port que celui annonce au portail dans NODE_ADDR.
 set "WEB_PORT=9001"
 mkdir "%INSTALL_DIR%" >nul 2>&1
+:: Le dossier recoit le .env : jeton d'enregistrement et jeton du relais. Sous
+:: ProgramData, tout compte local peut lire par heritage : on coupe l'heritage
+:: et on ne garde que SYSTEM (S-1-5-18) et Administrateurs (S-1-5-32-544),
+:: par SID pour ne pas dependre de la langue de Windows (F3).
+icacls "%INSTALL_DIR%" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F >nul 2>&1
 
 :: ---------------------------------------------------------------------------
 :: [1/8] Adresse reseau et nom de la machine
@@ -218,6 +223,7 @@ echo WEB_PORT=!WEB_PORT!
 echo SAAS_URL=!SAAS_URL!
 echo RELAY_URL=!RELAY_URL!
 echo REGISTRATION_TOKEN=!REGISTRATION_TOKEN!
+echo RELAY_AUTH_TOKEN={{ jeton_relais }}
 echo TENANT_ID={{ tenant.id }}
 echo PGADMIN_EMAIL=admin@pme{{ tenant.name|slugify }}.com
 echo CHIFFREMENT_DISQUE=!CHIFFREMENT_DISQUE!
@@ -306,6 +312,8 @@ goto WAIT_SECRETS
 :SECRETS_READY
 echo  Interface   : http://!NODE_IP!:!WEB_PORT!
 echo  pgAdmin     : desactive par defaut, sur cette machine uniquement.
+echo    (commandes a lancer dans une invite de commandes ADMINISTRATEUR :
+echo     le dossier d'installation n'est lisible que par les administrateurs)
 echo    Activer   : cd /d "%INSTALL_DIR%" ^&^& docker compose --profile outils up -d pgadmin
 echo    Ouvrir    : http://127.0.0.1:5050 (depuis cette machine)
 echo    Arreter   : cd /d "%INSTALL_DIR%" ^&^& docker compose stop pgadmin

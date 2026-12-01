@@ -26,7 +26,7 @@
 #   NODE_HOSTNAME       nom de la machine (membre etcd et Patroni)
 #   NODE_MODE           active = premier serveur (génère la DEK), passive sinon
 #                       (ne décide plus du rôle PostgreSQL : Patroni le fait)
-#   SAAS_URL / REGISTRATION_TOKEN / RELAY_URL / TENANT_ID / WEB_PORT
+#   SAAS_URL / REGISTRATION_TOKEN / RELAY_URL / RELAY_AUTH_TOKEN / TENANT_ID / WEB_PORT
 #   PGADMIN_EMAIL
 # -----------------------------------------------------------------------------
 
@@ -208,9 +208,9 @@ services:
       REGISTRATION_TOKEN: "${REGISTRATION_TOKEN}"
       RELAY_URL: "${RELAY_URL:-{{ relay_url }}}"
       # Jeton du relais propre au tenant (ADR-011) : il ouvre ses seuls blobs
-      # et sa seule topologie. Fixé par le portail : retélécharger la pile
-      # suffit à le renouveler.
-      RELAY_AUTH_TOKEN: "{{ jeton_relais }}"
+      # et sa seule topologie. Déposé par l'installeur dans le `.env`, lisible
+      # par root seulement (F3) : il n'apparaît pas dans ce fichier.
+      RELAY_AUTH_TOKEN: "${RELAY_AUTH_TOKEN:-}"
       SAAS_URL: "${SAAS_URL}"
       NODE_ADDR: "${NODE_IP}:${WEB_PORT:-9001}"
       # active = premier serveur : génère la DEK au premier démarrage.

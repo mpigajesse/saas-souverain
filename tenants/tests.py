@@ -745,23 +745,32 @@ class JetonRelaisTests(BasePile):
                                           user=User.objects.create_user(username='autre', password='x'))
             self.assertNotEqual(jeton_relais(self.tenant.id), jeton_relais(autre.id))
 
-    def test_jeton_dans_la_pile_serveur_seulement(self):
+    def test_jeton_dans_l_installeur_serveur_seulement(self):
+        # F3 : le jeton n'est plus écrit dans le compose (téléchargeable avec
+        # le seul jeton d'enregistrement) ; l'installeur serveur le dépose
+        # dans le `.env`, protégé, et le compose le lit dans l'environnement.
         from tenants.relais import jeton_relais
         with override_settings(RELAY_SECRET=SECRET_RELAIS):
             attendu = jeton_relais(self.tenant.id)
-            env = yaml.safe_load(corps(self.compose()))['services']['ss-node']['environment']
-            self.assertEqual(env['RELAY_AUTH_TOKEN'], attendu)
             self.assertEqual(len(attendu), 64)
-            self.assertNotIn(attendu, corps(self.compose('temoin')))
-            # Ni le jeton d'enregistrement ni le secret ne figurent dans la pile.
-            texte = corps(self.compose())
-            self.assertNotIn(SECRET_RELAIS, texte)
-            self.assertNotIn(str(self.tenant.registration_token), texte)
+            env = yaml.safe_load(corps(self.compose()))['services']['ss-node']['environment']
+            self.assertEqual(env['RELAY_AUTH_TOKEN'], '${RELAY_AUTH_TOKEN:-}')
+            for type_machine in ('serveur', 'temoin'):
+                texte = corps(self.compose(type_machine))
+                self.assertNotIn(attendu, texte, type_machine)
+                self.assertNotIn(SECRET_RELAIS, texte)
+                self.assertNotIn(str(self.tenant.registration_token), texte)
+            for os_type, (texte, _) in InstalleursTests.textes(self, 'serveur').items():
+                self.assertIn(f'RELAY_AUTH_TOKEN={attendu}', texte, os_type)
+            for os_type, (texte, _) in InstalleursTests.textes(self, 'temoin').items():
+                self.assertNotIn(attendu, texte, os_type)
 
     def test_sans_secret_pas_de_jeton(self):
         with override_settings(RELAY_SECRET=''):
-            env = yaml.safe_load(corps(self.compose()))['services']['ss-node']['environment']
-            self.assertEqual(env['RELAY_AUTH_TOKEN'], '')
+            for os_type, (texte, _) in InstalleursTests.textes(self, 'serveur').items():
+                # Ligne présente, valeur vide (relais en mode ouvert).
+                lignes = [l.strip() for l in texte.splitlines()]
+                self.assertTrue({'RELAY_AUTH_TOKEN=', 'echo RELAY_AUTH_TOKEN='} & set(lignes), os_type)
 
     def test_tableau_de_bord_lit_la_topologie_avec_le_jeton(self):
         from unittest import mock
@@ -878,6 +887,34 @@ class PortsDuClusterTests(BasePile):
                 for nom in ('Amane-PME-etcd', 'Amane-PME-PostgreSQL', 'Amane-PME-Noeud'):
                     self.assertIn(f'netsh advfirewall firewall delete rule name="{nom}"', texte)
                 self.assertNotIn('netsh advfirewall firewall add rule', texte)
+
+
+class FichiersDeLaPileProtegesTests(BasePile):
+    """F3 — le dossier d'installation (`.env` : jeton d'enregistrement et
+    jeton du relais) n'est lisible que par root / SYSTEM et Administrateurs."""
+
+    textes = InstalleursTests.textes
+
+    def test_linux_dossier_et_fichiers_reserves_a_root(self):
+        texte = self.textes()['linux'][0]
+        creation = texte.index('mkdir -p "${INSTALL_DIR}"')
+        restriction = texte.index('chmod 700 "${INSTALL_DIR}"')
+        self.assertLess(creation, restriction)
+        # Le dossier est fermé avant d'y écrire le moindre secret.
+        self.assertLess(restriction, texte.index('> "${INSTALL_DIR}/.env"'))
+        self.assertIn('chmod 600 "${INSTALL_DIR}/.env" "${INSTALL_DIR}/docker-compose.yml"', texte)
+
+    def test_windows_heritage_coupe_system_et_administrateurs_seuls(self):
+        texte = self.textes()['windows'][0]
+        acl = [l for l in texte.splitlines() if l.startswith('icacls ')]
+        self.assertEqual(len(acl), 1, acl)
+        # SID plutôt que noms : « Administrateurs » / « Administrators »
+        # selon la langue de Windows.
+        self.assertIn('/inheritance:r', acl[0])
+        self.assertIn('*S-1-5-18:(OI)(CI)F', acl[0])
+        self.assertIn('*S-1-5-32-544:(OI)(CI)F', acl[0])
+        self.assertNotIn('S-1-5-32-545', acl[0])  # Utilisateurs
+        self.assertLess(texte.index('icacls '), texte.index(r'> "%INSTALL_DIR%\.env"'))
 
 
 class PgAdminConfineTests(BasePile):
