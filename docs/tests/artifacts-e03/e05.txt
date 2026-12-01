@@ -1,0 +1,5 @@
+18:23:39  E-05 Perte du superviseur du primaire (pas de bascule) : primaire=pg-m2, superviseur débranché=orch-m2
+18:23:59  → E-05 Perte du superviseur du primaire (pas de bascule) : OK — pg-m2 resté primaire 15 s sans superviseur local, écritures acquittées, aucune bascule
+
+=== Bilan des scénarios E ===
+E-05 Perte du superviseur du primaire (pas de bascule) OK     pg-m2 resté primaire 15 s sans superviseur local, écritures acquittées, aucune bascule

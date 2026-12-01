@@ -1,0 +1,11 @@
+test cluster::tests::quorum_majority ... ok
+test quorum::tests::deux_primaires_signifient_split_brain ... ok
+test quorum::tests::l_epoque_est_la_plus_haute_timeline ... ok
+test quorum::tests::motifs_lisibles ... ok
+test quorum::tests::roles_patroni_reconnus ... ok
+test quorum::tests::sans_standby_synchrone_le_cluster_est_sous_le_seuil ... ok
+test quorum::tests::sans_primaire_le_quorum_est_perdu ... ok
+test quorum::tests::un_ancien_leader_arrete_n_est_pas_un_split_brain ... ok
+test quorum::tests::primaire_et_standby_synchrone_donnent_un_cluster_sain ... ok
+test quorum::tests::patroni_injoignable_signifie_quorum_perdu ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s

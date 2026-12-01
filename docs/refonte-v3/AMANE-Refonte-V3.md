@@ -2,8 +2,8 @@
 titre: AMANE — Refonte V3
 sous-titre: Faire d'AMANE une enveloppe d'exécution souveraine pour SaaS externes
 document: Journal de refonte, décisions d'architecture et tri du dépôt
-version: 2.9
-date: 2026-11-05
+version: 2.10
+date: 2026-12-01
 branche: main3
 statut: Étapes 1 à 10 terminées — banc à faire (éditeur en 100.64.0.6 sur Tailscale)
 ---
@@ -38,6 +38,7 @@ Il est mis à jour à chaque étape de la refonte. La source fait foi (`docs/ref
 | 2.7 | 2026-11-04 | main3 | ADR-010 et étape 8 : récupération de la DEK après perte totale (passphrase du gérant et parts papier, Shamir par vsss-rs à la place du code maison, garde-fou, protection des anciennes sauvegardes) ; régression de la sauvegarde de la base `application` corrigée |
 | 2.8 | 2026-11-05 | main3 | Étapes 1 à 8 poussées sur `origin/main3` ; ADR-011 et étape 9 : jeton du relais propre à chaque tenant (HMAC d'un secret partagé entre portail et relais), exigé pour les blobs et la topologie ; relais qui refuse de démarrer sans secret ; sauvegardes liées à leur nom (tenant, base, date authentifiés) |
 | 2.9 | 2026-11-05 | main3 | Étape 10 : relais reconstruit et redémarré avec son secret, nœud et pile republiés, portail reconstruit ; adresse Tailscale de l'éditeur passée à `100.64.0.6` ; sauvegarde et restauration vérifiées de bout en bout contre le relais réel |
+| 2.10 | 2026-12-01 | main3 | Campagne de tests : ADR-006 révisé (`loop_wait` 1 s, cible < 6 s pour la coupure REST d'un primaire vivant) ; N-01 (split-brain) et E-03 corrigés, E-05 ajouté (`docs/tests/REGISTRE.md`) |
 
 # 1. Objet de la refonte
 
@@ -202,10 +203,10 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | # | Sujet | Décision | Options écartées |
 |---|---|---|---|
 | 1 | Taille du cluster pour le mode strict | Le **maximum de serveurs observés**, mémorisé dans etcd (`/amane/config/serveurs_installes`). Seul l'orchestrateur élu (lease etcd) applique `synchronous_mode_strict` par l'API Patroni | Le nombre de serveurs vivants : la panne d'un serveur dans un cluster de 3 aurait retiré la protection au moment où elle compte le plus |
-| 2 | `loop_wait` de Patroni | **Conservé à 2 s** | 1 s : mesuré en laboratoire (10/10 scénarios), gain ≤ 1 s sur la bascule et ~1,3 s sur la mise hors service d'un primaire isolé (qui n'acquitte de toute façon aucune écriture), pour une charge d'écriture etcd doublée |
-| 3 | Cibles de délai | **< 5 s** pour un crash de processus, **≈ 5 s** pour la perte d'une machine, **< 8 s** pour une partition. La partition est volontairement plus lente : la garde anti-partition attend l'expiration du heartbeat avant de forcer | Abaisser le heartbeat ou les confirmations : risque de bascule forcée sur une simple coupure réseau |
+| 2 | `loop_wait` de Patroni | **1 s** (révisé le 2026-12-01 ; 2 s retenu le 29/10). Une bascule sur primaire **vivant** dont l'API REST est coupée (test E-03) attend sa rétrogradation volontaire, cadencée par `loop_wait` : 5,5 s à 1 s contre 6,7 à 7,1 s à 2 s | 2 s : charge d'écriture etcd moitié moindre, mais E-03 hors cible. Le 29/10, le gain paraissait ≤ 1 s faute d'avoir mesuré ce cas |
+| 3 | Cibles de délai | **< 5 s** pour un crash de processus, **≈ 5 s** pour la perte d'une machine, **< 6 s** pour la coupure de l'API REST d'un primaire vivant (ajout du 2026-12-01 : Patroni le rétrograde proprement avant toute promotion, plancher ~5 s), **< 8 s** pour une partition. La partition est volontairement plus lente : la garde anti-partition attend l'expiration du heartbeat avant de forcer | Abaisser le heartbeat ou les confirmations : risque de bascule forcée sur une simple coupure réseau |
 
-**Conséquences.** Retirer définitivement un serveur du cluster suppose d'abaisser la valeur mémorisée (`etcdctl put /amane/config/serveurs_installes <n>`) ; c'est une opération d'administration humaine, documentée ici.
+**Conséquences.** `loop_wait` est un réglage d'amorçage (`bootstrap.dcs`) : il ne s'applique qu'aux clusters créés après le 2026-12-01. Un cluster déjà installé garde 2 s jusqu'à `patronictl edit-config -s loop_wait=1` sur une de ses machines (opération humaine). Retirer définitivement un serveur du cluster suppose d'abaisser la valeur mémorisée (`etcdctl put /amane/config/serveurs_installes <n>`) ; c'est une opération d'administration humaine, documentée ici.
 
 ## ADR-007 — Hébergement de l'application externe
 

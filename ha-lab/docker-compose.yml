@@ -76,11 +76,15 @@ x-patroni: &patroni
     # ttl ≥ loop_wait + 2 × retry_timeout (contrainte Patroni). Le superviseur
     # Go détecte un crash bien avant l'expiration de ttl ; ttl borne en revanche
     # le temps au bout duquel un primaire isolé se rétrograde lui-même.
+    #
+    # loop_wait = 1 s par défaut depuis le 2026-12-01 (E-03) : une bascule sur
+    # primaire vivant passe par la rétrogradation volontaire de Patroni, cadencée
+    # par loop_wait (7,1 s → 5,6 s mesurés). LOOP_WAIT=2 rejoue l'ancien réglage.
     SPILO_CONFIGURATION: |
       bootstrap:
         dcs:
           ttl: 20
-          loop_wait: ${LOOP_WAIT:-2}
+          loop_wait: ${LOOP_WAIT:-1}
           retry_timeout: 5
           synchronous_mode: true
           synchronous_mode_strict: ${SYNC_STRICT:-false}

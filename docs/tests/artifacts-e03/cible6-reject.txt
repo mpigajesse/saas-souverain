@@ -1,0 +1,6 @@
+18:40:13  E-03 Coupure REST du primaire (< 6s) : primaire=pg-m3, pair d'observation=pg-m1
+18:40:20  E-03 Coupure REST du primaire (< 6s) : port 8008 de pg-m3 coupé (tcp-reset)
+18:40:32  → E-03 Coupure REST du primaire (< 6s) : OK — bascule pg-m3 → pg-m1 en 5534 ms (< 6 s), zéro perte, pg-m3 fencé puis revenu en réplica
+
+=== Bilan des scénarios E ===
+E-03 Coupure REST du primaire (< 6s)               OK     bascule pg-m3 → pg-m1 en 5534 ms (< 6 s), zéro perte, pg-m3 fencé puis revenu en réplica

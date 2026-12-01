@@ -143,7 +143,10 @@ services:
         bootstrap:
           dcs:
             ttl: 20
-            loop_wait: 2
+            # 1 s : une bascule sur primaire vivant (REST coupé) attend sa
+            # rétrogradation, cadencée par loop_wait (E-03 : 5,5 s à 1 s,
+            # 6,7-7,1 s à 2 s). ttl >= loop_wait + 2 x retry_timeout tenu.
+            loop_wait: 1
             retry_timeout: 5
             synchronous_mode: true
             synchronous_mode_strict: false

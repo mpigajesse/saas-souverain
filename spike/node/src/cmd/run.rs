@@ -785,6 +785,30 @@ mod tests {
     }
 
     #[test]
+    fn split_brain_interdit_l_ecriture_meme_au_primaire_a_jour() {
+        // N-01 : deux primaires observés. Même à la timeline la plus récente,
+        // le nœud local cesse d'écrire tant qu'un second écrivain existe.
+        let obs = ss_consensus::Observation::Membres(vec![
+            ss_consensus::MembreObserve {
+                nom: "poste-1".into(),
+                role: ss_consensus::RoleMembre::Leader,
+                etat: "running".into(),
+                timeline: Some(3),
+            },
+            ss_consensus::MembreObserve {
+                nom: "poste-2".into(),
+                role: ss_consensus::RoleMembre::Leader,
+                etat: "running".into(),
+                timeline: Some(3),
+            },
+        ]);
+        let quorum = evaluer_quorum(&obs);
+        assert_eq!(quorum, EtatQuorum::Perdu(Motif::SplitBrain));
+        let d = decider(RoleLocal::Primaire, Some(3), 3, &quorum);
+        assert!(!d.ecriture_autorisee);
+    }
+
+    #[test]
     fn standby_et_inconnu_n_ecrivent_jamais() {
         assert_eq!(decider(RoleLocal::Standby, Some(3), 3, &EtatQuorum::Sain).role, "standby");
         assert!(!decider(RoleLocal::Standby, Some(3), 3, &EtatQuorum::Sain).ecriture_autorisee);

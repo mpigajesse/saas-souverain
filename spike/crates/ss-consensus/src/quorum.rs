@@ -68,6 +68,9 @@ pub enum Motif {
     PatroniInjoignable,
     AucunPrimaire,
     AucunStandbySynchrone,
+    /// Plusieurs membres se déclarent primaire en même temps : deux écrivains
+    /// possibles, donc aucune écriture n'est sûre (test N-01).
+    SplitBrain,
 }
 
 impl std::fmt::Display for Motif {
@@ -77,6 +80,9 @@ impl std::fmt::Display for Motif {
             Self::AucunPrimaire => write!(f, "aucun primaire élu"),
             Self::AucunStandbySynchrone => {
                 write!(f, "aucun standby synchrone : les écritures ne sont plus protégées")
+            }
+            Self::SplitBrain => {
+                write!(f, "plusieurs primaires simultanés (split-brain) : écritures suspendues")
             }
         }
     }
@@ -90,7 +96,8 @@ pub enum EtatQuorum {
     /// Un primaire, mais plus aucune copie synchrone : la PME écrit sans
     /// protection (mode non strict à deux serveurs, ADR-004 décision 2).
     SousLeSeuil(Motif),
-    /// Pas de primaire, ou état illisible : aucune écriture n'est possible.
+    /// Pas de primaire, plusieurs primaires, ou état illisible : aucune
+    /// écriture n'est possible.
     Perdu(Motif),
 }
 
@@ -111,8 +118,17 @@ pub fn evaluer_quorum(observation: &Observation) -> EtatQuorum {
         Observation::Injoignable => return EtatQuorum::Perdu(Motif::PatroniInjoignable),
         Observation::Membres(m) => m,
     };
-    if !membres.iter().any(|m| m.role == RoleMembre::Leader && m.en_flux()) {
-        return EtatQuorum::Perdu(Motif::AucunPrimaire);
+    // Seuls les primaires en service comptent : un leader arrêté n'écrit pas.
+    let primaires = membres
+        .iter()
+        .filter(|m| m.role == RoleMembre::Leader && m.en_flux())
+        .count();
+    match primaires {
+        0 => return EtatQuorum::Perdu(Motif::AucunPrimaire),
+        1 => {}
+        // Vérifié avant le standby synchrone : deux primaires ne sont jamais
+        // « sous le seuil », quel que soit l'état des copies (N-01).
+        _ => return EtatQuorum::Perdu(Motif::SplitBrain),
     }
     if !membres.iter().any(|m| m.role == RoleMembre::SyncStandby && m.etat == "streaming") {
         return EtatQuorum::SousLeSeuil(Motif::AucunStandbySynchrone);
@@ -186,6 +202,34 @@ mod tests {
     }
 
     #[test]
+    fn deux_primaires_signifient_split_brain() {
+        // Cas du test N-01 : deux leaders, aucun standby synchrone.
+        let sans_copie = Observation::Membres(vec![
+            membre("poste-1", "leader", "running", 3),
+            membre("poste-2", "leader", "running", 3),
+        ]);
+        assert_eq!(evaluer_quorum(&sans_copie), EtatQuorum::Perdu(Motif::SplitBrain));
+        assert_eq!(evaluer_quorum(&sans_copie).code(), "perdu");
+        // Un standby synchrone en flux ne rend pas la situation saine.
+        let avec_copie = Observation::Membres(vec![
+            membre("poste-1", "leader", "running", 3),
+            membre("poste-2", "primary", "running", 4),
+            membre("poste-3", "sync_standby", "streaming", 4),
+        ]);
+        assert_eq!(evaluer_quorum(&avec_copie), EtatQuorum::Perdu(Motif::SplitBrain));
+    }
+
+    #[test]
+    fn un_ancien_leader_arrete_n_est_pas_un_split_brain() {
+        let obs = Observation::Membres(vec![
+            membre("ancien", "leader", "stopped", 3),
+            membre("nouveau", "leader", "running", 4),
+            membre("poste-3", "sync_standby", "streaming", 4),
+        ]);
+        assert_eq!(evaluer_quorum(&obs), EtatQuorum::Sain);
+    }
+
+    #[test]
     fn patroni_injoignable_signifie_quorum_perdu() {
         assert_eq!(
             evaluer_quorum(&Observation::Injoignable),
@@ -215,5 +259,6 @@ mod tests {
     #[test]
     fn motifs_lisibles() {
         assert!(Motif::AucunStandbySynchrone.to_string().contains("plus protégées"));
+        assert!(Motif::SplitBrain.to_string().contains("split-brain"));
     }
 }

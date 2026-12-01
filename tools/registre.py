@@ -25,7 +25,7 @@ GROUPES = [
     ("R — relais zero-knowledge", "R", 3, "exhaustif §Groupe R"),
     ("D — portail éditeur", "D", 6, "exhaustif §Groupe D"),
     ("HA — haute disponibilité", "HA", 6, "amane §HA-01→06"),
-    ("E — chaos", "E", 4, "exhaustif §Groupe E"),
+    ("E — chaos", "E", 5, "exhaustif §Groupe E + E-05 (2026-12-01)"),
     ("M — acceptation E2E", "M", 3, "exhaustif §Groupe M"),
     ("L — charge", "L", 12, "charge §L-01→12"),
     ("A — campagne", "A", 10, "pilot.yaml"),
