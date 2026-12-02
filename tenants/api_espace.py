@@ -68,6 +68,9 @@ def tenant_me(request):
             'email': f'admin@pme{slugify(tenant.name)}.com',
         },
         'besoin_temoin': ctx['besoin_temoin'],
+        # Échéance de la licence et alerte associée (D-02b) : à l'expiration,
+        # l'application hébergée passe en lecture seule (D-02c).
+        'echeance_licence': tenant.echeance_licence,
         'etat_cluster': tenant.etat_cluster,
         # Garde-fou d'ADR-010 : « installation incomplète » tant que la
         # récupération de la DEK n'est pas configurée.

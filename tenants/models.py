@@ -91,6 +91,28 @@ class Tenant(models.Model):
         return None
 
     @property
+    def echeance_licence(self) -> dict:
+        """Échéance de la licence (D-02b) : `etat` vaut `aucune`, `valide`,
+        `j30`, `j7` ou `expiree`. Même règle que l'annonce des machines (D-02) :
+        `expires_at` est le dernier jour valide, une licence sans date
+        n'expire pas, et une licence valide l'emporte sur une expirée."""
+        aujourd_hui = timezone.localdate()
+        actives = list(self.licenses.filter(is_active=True))
+        if not actives:
+            return {'etat': 'aucune', 'expire_le': None, 'jours_restants': None}
+        valides = [l for l in actives if l.expires_at is None or l.expires_at >= aujourd_hui]
+        if any(l.expires_at is None for l in valides):
+            return {'etat': 'valide', 'expire_le': None, 'jours_restants': None}
+        if valides:
+            echeance = max(l.expires_at for l in valides)
+            jours = (echeance - aujourd_hui).days
+            etat = 'j7' if jours <= 7 else 'j30' if jours <= 30 else 'valide'
+            return {'etat': etat, 'expire_le': echeance, 'jours_restants': jours}
+        echeance = max(l.expires_at for l in actives)
+        return {'etat': 'expiree', 'expire_le': echeance,
+                'jours_restants': (echeance - aujourd_hui).days}
+
+    @property
     def licence_status(self):
         """Retourne un dict avec l'état de conformité licence."""
         active_license = self.licenses.filter(is_active=True).order_by('-created_at').first()

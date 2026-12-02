@@ -155,6 +155,25 @@ export default function DashboardPage() {
               subLabel="postes installés"
               accentColor="#2E7D32"
             />
+            {data.stats.licences_expirees > 0 && (
+              <StatCard
+                icon={AlertTriangle}
+                label="Licences expirées"
+                value={data.stats.licences_expirees}
+                subLabel="application(s) en lecture seule"
+                accentColor="var(--crimson)"
+                background="#FFF5F5"
+              />
+            )}
+            {data.stats.licences_a_echeance > 0 && (
+              <StatCard
+                icon={AlertTriangle}
+                label="Licences à échéance"
+                value={data.stats.licences_a_echeance}
+                subLabel="expirent dans 30 jours ou moins"
+                accentColor="#B26A00"
+              />
+            )}
             {data.stats.tenants_over_limit > 0 && (
               <StatCard
                 icon={AlertTriangle}

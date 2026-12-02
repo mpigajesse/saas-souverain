@@ -34,9 +34,9 @@ avant/après, commit.
 
 | État | Nombre | Points |
 |---|---:|---|
-| 🟢 Corrigé | 16 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, R-01 (plan amendé) |
-| 🟡 Corrigé en partie | 5 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), CI-02 (`tests/` au vert) |
-| 🔴 Ouvert | 7 | D-02b/c (lecture seule et alertes à l'expiration) ; lot 4 : S3 (TLS), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
+| 🟢 Corrigé | 18 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, R-01 (plan amendé) |
+| 🟡 Corrigé en partie | 5 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), D-02b/c (portail fait, lecture seule du nœud à faire) |
+| 🔴 Ouvert | 6 | Lot 4 : S3 (TLS), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
@@ -81,7 +81,8 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | C-05 | Intégrité | Journal : trame tronquée ignorée, longueur `0xFFFFFFFF` → allocation de 4 Gio | Moyenne | 3 | 🟢 Corrigé (`6e9a6cc`) |
 | C-06 | Intégrité | Journal : régression d'époque acceptée | Moyenne | 3 | 🟢 Corrigé (`6e9a6cc`) |
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🟢 Corrigé (`0750d11`) |
-| CI-02 | Intégrité | Les workflows `build-go`, `integration-tests`, `proto-contract` et `security-scan` ne se déclenchent que sur `main` : rien ne vérifie `main3`, la branche de travail (régressions `lanceur` et compilation du nœud passées inaperçues) | Moyenne | 3 | 🟡 `tests/` remis au vert (`5096544`) ; déclencheurs à revoir (voir journal) |
+| CI-02 | Intégrité | Les workflows `build-go`, `integration-tests`, `proto-contract` et `security-scan` ne se déclenchent que sur `main` : rien ne vérifie `main3`, la branche de travail (régressions `lanceur` et compilation du nœud passées inaperçues) | Moyenne | 3 | 🟢 Corrigé : quatre workflows étendus, couverture, buf et vulnérabilités remis au vert (voir journal) |
+| VULN-01 | Dépendances | `golang.org/x/net` 0.55.0 : six vulnérabilités HTTP/2 atteignables par le serveur gRPC de l'orchestrateur (GO-2026-6617, 6612, 6611, 6610, 6603, 5026) | Élevée | 3 | 🟢 Corrigé : 0.60.0 |
 | F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
 | F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (`14035c8`) ; services du cluster : F4b |
@@ -93,7 +94,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ Risque accepté (décision du 2026-12-01 : avertissement conservé) |
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | 🟢 Conforme : 401 conservé, plan amendé (décision du 2026-12-01) |
 | A-09 | Propriété intellectuelle | Le code de l'éditeur tiers est extractible par la PME | — | — | ⚪ Tranché : protection par le contrat (décision du 2026-12-01) |
-| D-02c | Contrôle d'accès | À l'expiration d'une licence, le cluster en service continue d'écrire ; rien ne l'affiche | Moyenne | 1 | 🔴 Ouvert — à implémenter : lecture seule et alertes (décision du 2026-12-01) |
+| D-02c | Contrôle d'accès | À l'expiration d'une licence, le cluster en service continue d'écrire ; rien ne l'affiche | Moyenne | 1 | 🟡 Portail fait (échéance, alertes J-30/J-7, tableau de bord) ; lecture seule par le nœud à faire |
 | L-12 | Chiffrement au repos | Chiffrement de disque jamais testé (banc sans LUKS) | — | 5 | ⚪ À tester |
 | N-03 | Authentification | Brute force des codes d'enrôlement | Élevée | — | 🟢 Corrigé (`00066a6`, `57c2a1f`) ; contournement par `X-Forwarded-For` fermé (`89b614f`) |
 | F5 | Authentification | Compte `admin/admin` par défaut | Élevée | — | 🟢 Corrigé (mot de passe aléatoire, `spike/node/src/auth/mod.rs:161`) |
@@ -1539,6 +1540,72 @@ portail : publier l'image d'abord ne casse rien.
   puis étendre les quatre workflows en une fois, en surveillant leur premier
   passage. En attendant, `build-rust` (CI-01) tourne déjà sur `main3`.
 - **Commit** : `5096544` — `chore(tests): go mod tidy du module de contrats (CI-02)` (poussé sur `main3`).
+
+### 2026-12-02 — CI-02 (suite) — Quatre workflows sur `main3` et `correctifs-securite`
+
+- **Statut** : 🟢 Corrigé (commits et push autonomes).
+- **Déclencheurs** (`52f269e`) : `build-go`, `proto-contract`,
+  `integration-tests` et `security-scan` tournent aussi sur `main3` et
+  `correctifs-securite`. L'entrée `against:` de `proto-contract` n'existe pas
+  dans `buf-action@v1` (vérifié dans son `action.yml`) : elle était ignorée.
+- **Premier passage sur la branche** : `build-rust` et `integration-tests`
+  verts ; **trois échecs**, tous antérieurs et restés invisibles faute de CI
+  sur `main3` :
+  1. **`security-scan` → VULN-01** : `govulncheck` (v1.7.0, celui du workflow)
+     trouve dans `golang.org/x/net` 0.55.0 six vulnérabilités HTTP/2
+     **atteignables** depuis `grpc.Server.Serve` de l'orchestrateur
+     (GO-2026-6617, GO-2026-6612, GO-2026-6611, GO-2026-6610, GO-2026-6603,
+     GO-2026-5026). **Corrigé** : `golang.org/x/net` 0.60.0 (avec
+     `x/sys` 0.48.0 et `x/text` 0.42.0), `go mod tidy` dans `orchestrator-go`
+     et `tests/` ; `govulncheck` ne signale plus aucune vulnérabilité de
+     dépendance ; 14 paquets et les contrats OK. Les vulnérabilités de la
+     bibliothèque standard relevées en local viennent de Go 1.27.0 sur ce
+     poste ; la CI utilise la dernière 1.26.x ;
+  2. **`build-go`** : couverture agrégée **67,5 %**, sous le seuil bloquant de
+     70 % (règle du dépôt, non abaissée). Paquets V3 peu testés :
+     `cmd/orchestrator` 39,2 %, `provision` 44,4 %. **Corrigé par des tests**
+     qui vérifient des comportements réels : signalement périodique du témoin
+     (`cmdTemoin` rendu testable via `lancerTemoin(ctx, args)`), provision et
+     identifiants de l'application qui attendent un primaire sans rien écrire
+     ni boucler, secret de l'application stable dans etcd, fichier
+     `application.env` (et refus d'une apostrophe), liste des membres etcd
+     (erreur sur une IP injoignable). Mesure locale avec un etcd réel, mêmes
+     commandes que la CI : **72,1 %** ; `bootstrap` 69 % → 84,5 % ; tous les
+     planchers par paquet tenus ;
+  3. **`proto-contract`** : `buf-action@v1` exige buf ≥ 1.35.0 et le workflow
+     épinglait 1.32.2 : l'étape échouait partout, `main` compris. **Corrigé** :
+     buf 1.50.0, `input: proto` (le `buf.yaml` est dans `proto/`), et
+     `breaking_against` explicite : commit précédent pour un push (`HEAD~1` à
+     la création d'une branche), branche de base pour une pull request.
+     Vérifié en local avec `bufbuild/buf:1.50.0` : lint OK, aucune rupture
+     contre le commit précédent ni contre `main3` ; contre `main` (V2) :
+     « had no .proto files », preuve qu'elle n'est pas une référence valable.
+- **Commits** : voir ci-dessous ; le passage de la CI qui suit le push est
+  consigné à la fin de cette entrée.
+
+### 2026-12-02 — D-02b — Échéance de la licence au portail (première partie de D-02b/c)
+
+- **Statut** : 🟡 Portail fait ; la **lecture seule** de l'application
+  hébergée (D-02c, nœud) reste à faire.
+- **Décision appliquée** (formulaire du 2026-12-01) : alertes à J-30 et J-7 ;
+  à l'expiration, application en lecture seule, données conservées,
+  écritures bloquées jusqu'au renouvellement.
+- **Fichiers** : `tenants/models.py` (`Tenant.echeance_licence`),
+  `tenants/api_espace.py`, `dashboard/services.py`,
+  `frontend/src/types/index.ts`, `frontend/src/pages/MonEspacePage.tsx`,
+  `frontend/src/pages/DashboardPage.tsx`, `tenants/tests.py`
+- **Correctif** : `echeance_licence` → `etat` (`aucune`, `valide`, `j30`,
+  `j7`, `expiree`), `expire_le`, `jours_restants`, avec la règle de D-02
+  (`expires_at` = dernier jour valide ; une licence valide l'emporte sur une
+  expirée). Espace PME : bandeau d'alerte (échéance, ou expiration avec
+  explication de la lecture seule). Tableau de bord éditeur : compteurs
+  « Licences à échéance » et « Licences expirées ».
+- **Preuve** : `EcheanceLicenceTests` → avant : 11 erreurs (propriété
+  absente) ; après : 5 tests OK (sept échéances de -1 à 90 jours et sans
+  date, sans licence active, licence valide prioritaire, API de l'espace PME,
+  compteurs du tableau de bord). `manage.py test` → **201 tests OK** (deux
+  ordres) ; suite D 12/12 ; console `tsc -b` et `eslint` sans erreur.
+- **Commit** : voir ci-dessous.
 ---
 
 ## 5. Points à arbitrer

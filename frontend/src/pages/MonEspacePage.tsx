@@ -274,7 +274,8 @@ export default function MonEspacePage() {
   if (error) return <ErrorState message={error} onRetry={() => void load()} />
   if (!data) return null
 
-  const { tenant, active_license, devices, pgadmin, besoin_temoin, etat_cluster, etat_recuperation, application, relay_url } = data
+  const { tenant, active_license, echeance_licence, devices, pgadmin, besoin_temoin, etat_cluster, etat_recuperation, application, relay_url } = data
+  const dateEcheance = echeance_licence?.expire_le ? new Date(echeance_licence.expire_le).toLocaleDateString('fr-FR') : ''
   // Serveurs dont l'installeur a constaté un disque non chiffré (ADR-008).
   const disquesEnClair = devices.filter((d) => d.chiffrement_disque === 'non')
   const seatsUsedPercent =
@@ -335,6 +336,40 @@ export default function MonEspacePage() {
           <StatusBadge active={tenant.is_active} />
         </div>
       </div>
+
+      {/* Échéance de la licence (D-02b) */}
+      {echeance_licence && (echeance_licence.etat === 'expiree' || echeance_licence.etat === 'j7' || echeance_licence.etat === 'j30') && (
+        <div
+          role="alert"
+          style={{
+            background: echeance_licence.etat === 'expiree' ? '#FFF5F5' : '#FFF8E6',
+            border: `1px solid ${echeance_licence.etat === 'expiree' ? 'var(--crimson)' : '#E0B25C'}`,
+            borderRadius: '10px',
+            padding: '12px 16px',
+            marginBottom: '16px',
+            display: 'flex',
+            gap: '10px',
+            alignItems: 'flex-start',
+          }}
+        >
+          <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div>
+            {echeance_licence.etat === 'expiree' ? (
+              <>
+                <strong>Licence expirée le {dateEcheance}.</strong> Votre application reste consultable,
+                en lecture seule : vos données sont conservées, mais les nouvelles saisies sont bloquées
+                jusqu'au renouvellement. Contactez votre éditeur pour renouveler.
+              </>
+            ) : (
+              <>
+                <strong>Votre licence expire le {dateEcheance}</strong>
+                {' '}({echeance_licence.jours_restants === 0 ? "aujourd'hui" : `dans ${echeance_licence.jours_restants} jour(s)`}).
+                {' '}Sans renouvellement, l'application passera en lecture seule.
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Licence */}
       {active_license ? (

@@ -144,6 +144,10 @@ export interface DashboardCounters {
   active_licenses: number
   total_devices: number
   tenants_over_limit: number
+  /** D-02b : licences qui expirent dans 30 jours ou moins. */
+  licences_a_echeance: number
+  /** D-02b : licences expirées (applications hébergées en lecture seule). */
+  licences_expirees: number
 }
 
 /** Réponse de GET /api/dashboard/stats/. */
@@ -261,9 +265,18 @@ export interface PgAdminAcces {
  * dont les sauvegardes sont suspendues en attendant `ss-node recuperer`. */
 export type EtatRecuperation = 'configuree' | 'reportee' | 'non_configuree' | 'dek_differente'
 
+/** Échéance de la licence (D-02b). `expiree` : l'application hébergée passe
+ *  en lecture seule jusqu'au renouvellement (D-02c). */
+export interface EcheanceLicence {
+  etat: 'aucune' | 'valide' | 'j30' | 'j7' | 'expiree'
+  expire_le: string | null
+  jours_restants: number | null
+}
+
 export interface EspacePme {
   tenant: Tenant
   active_license: License | null
+  echeance_licence: EcheanceLicence
   devices: Device[]
   active_devices: number
   pgadmin: PgAdminAcces

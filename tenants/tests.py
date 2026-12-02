@@ -1061,6 +1061,71 @@ class RotationJetonTests(BasePile):
         self.assertEqual(self.tenant.registration_token, ancien)
 
 
+class EcheanceLicenceTests(TestCase):
+    """D-02b — échéance de la licence : alertes à J-30, J-7 et à l'expiration
+    (décision du 2026-12-01). Même règle que l'annonce (D-02) : `expires_at`
+    est le dernier jour valide."""
+
+    def setUp(self):
+        self.tenant = Tenant.objects.create(name='PME', email='pme-ech@pme.fr', employee_count=2)
+
+    def _licence(self, jours, active=True):
+        from datetime import timedelta
+        echeance = None if jours is None else date.today() + timedelta(days=jours)
+        return License.objects.create(tenant=self.tenant, plan='starter', seats=2, is_active=active,
+                                      starts_at=date.today(), expires_at=echeance)
+
+    def test_etats(self):
+        cas = [
+            (None, 'valide', None),
+            (90, 'valide', 90),
+            (30, 'j30', 30),
+            (8, 'j30', 8),
+            (7, 'j7', 7),
+            (0, 'j7', 0),       # dernier jour valide
+            (-1, 'expiree', -1),
+        ]
+        for jours, attendu, restants in cas:
+            with self.subTest(jours=jours):
+                License.objects.filter(tenant=self.tenant).delete()
+                self._licence(jours)
+                e = self.tenant.echeance_licence
+                self.assertEqual(e['etat'], attendu)
+                self.assertEqual(e['jours_restants'], restants)
+
+    def test_sans_licence_active(self):
+        self._licence(30, active=False)
+        self.assertEqual(self.tenant.echeance_licence['etat'], 'aucune')
+
+    def test_une_licence_valide_l_emporte_sur_une_expiree(self):
+        self._licence(-10)
+        self._licence(60)
+        e = self.tenant.echeance_licence
+        self.assertEqual((e['etat'], e['jours_restants']), ('valide', 60))
+
+    def test_espace_pme_renvoie_l_echeance(self):
+        user = User.objects.create_user(username='pme-ech', password='x')
+        self.tenant.user = user
+        self.tenant.save(update_fields=['user'])
+        self._licence(5)
+        self.client.force_login(user)
+        e = self.client.get('/api/tenants/me/').json()['echeance_licence']
+        self.assertEqual((e['etat'], e['jours_restants']), ('j7', 5))
+        self.assertIsNotNone(e['expire_le'])
+
+    def test_tableau_de_bord_compte_les_echeances(self):
+        from datetime import timedelta
+        self._licence(-1)
+        autre = Tenant.objects.create(name='Autre', email='autre-ech@pme.fr', employee_count=1)
+        License.objects.create(tenant=autre, plan='starter', seats=1, starts_at=date.today(),
+                               expires_at=date.today() + timedelta(days=20))
+        editeur = User.objects.create_user(username='editeur-ech', password='x', is_staff=True)
+        self.client.force_login(editeur)
+        stats = self.client.get('/api/dashboard/stats/').json()['stats']
+        self.assertEqual(stats['licences_expirees'], 1)
+        self.assertEqual(stats['licences_a_echeance'], 1)
+
+
 class FichiersDeLaPileProtegesTests(BasePile):
     """F3 — le dossier d'installation (`.env` : jeton d'enregistrement et
     jeton du relais) n'est lisible que par root / SYSTEM et Administrateurs."""
