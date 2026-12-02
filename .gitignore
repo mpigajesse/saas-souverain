@@ -7,6 +7,9 @@ tls/
 *.pem
 *.key
 *.crt
+# Exception : certificat PUBLIC d'une CA de test, sans clé privée, utilisé par
+# les tests TLS du nœud (S3a, spike/node/src/tls.rs).
+!spike/node/tests-donnees/ca-de-test.pem
 *.p12
 wg_private*
 ouvrir-ports-editeur.bat

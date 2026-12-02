@@ -22,7 +22,7 @@ pub async fn run(depuis: &str, code: &str, config_path: &Path) -> Result<()> {
     let demande = Demande { code: code.to_string(), cle_publique: hex::encode(paire.public.as_bytes()) };
 
     let url = format!("{}/amane/api/enrolement", depuis.trim_end_matches('/'));
-    let reponse = reqwest::Client::new().post(&url).json(&demande).send().await
+    let reponse = crate::tls::client_builder()?.build()?.post(&url).json(&demande).send().await
         .with_context(|| format!("serveur {depuis} injoignable"))?;
     if !reponse.status().is_success() {
         bail!("enrôlement refusé : {} {}", reponse.status(), reponse.text().await.unwrap_or_default());

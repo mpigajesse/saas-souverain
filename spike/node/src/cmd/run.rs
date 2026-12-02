@@ -690,7 +690,14 @@ async fn annoncer_au_saas(
         }
     }
 
-    match reqwest::Client::new()
+    let client = match crate::tls::client_builder().and_then(|b| Ok(b.build()?)) {
+        Ok(c) => c,
+        Err(e) => {
+            println!("  SaaS     : {e:#}");
+            return Annonce::echec();
+        }
+    };
+    match client
         .post(&url)
         .json(&body)
         .timeout(Duration::from_secs(10))

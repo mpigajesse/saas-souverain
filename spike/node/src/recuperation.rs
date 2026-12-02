@@ -355,7 +355,7 @@ impl Relais {
     }
 
     fn client() -> Result<reqwest::Client> {
-        Ok(reqwest::Client::builder().timeout(Duration::from_secs(15)).build()?)
+        Ok(crate::tls::client_builder()?.timeout(Duration::from_secs(15)).build()?)
     }
 
     pub async fn deposer(&self, blob: &Blob) -> Result<()> {

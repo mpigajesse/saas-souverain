@@ -14,6 +14,7 @@ mod patroni;
 mod recuperation;
 mod relay_client;
 mod sauvegarde;
+mod tls;
 mod web;
 
 #[derive(Parser)]

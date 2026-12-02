@@ -36,7 +36,7 @@ avant/après, commit.
 |---|---:|---|
 | 🟢 Corrigé | 20 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé) |
 | 🟡 Corrigé en partie | 4 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt) |
-| 🔴 Ouvert | 6 | Lot 4 : S3 (TLS), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
+| 🔴 Ouvert | 6 | Lot 4 : S3 (TLS, S3a fait), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
@@ -72,7 +72,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🔴 Ouvert — traité par le maillage WireGuard (décision du 2026-12-01) |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
-| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🔴 Ouvert |
+| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 S3a fait : nœud et orchestrateur acceptent la CA de l'éditeur ; proxy TLS, installeurs et bascule HTTPS à suivre |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🟢 Corrigé (`4563934`) |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (`d134c53`) ; le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
@@ -1678,6 +1678,56 @@ script exact** de l'étape du workflow.
   d'arguments, sans shell. Annotée `#nosec G702` avec sa justification ;
   `gosec` : 0 problème dans les deux modules.
 - **Commits** : voir ci-dessous ; résultat du passage suivant consigné après.
+- **Résultat du passage sur `9311c56`** : `build-go` (couverture),
+  `proto-contract`, `integration-tests`, `build-rust` (deux jobs) **verts** ;
+  `govulncheck` vert dans les deux modules (VULN-02 réglée). `security-scan`
+  échouait encore à l'étape `gosec` : voir l'entrée suivante.
+
+### 2026-12-02 — CI-02 (fin) — `gosec` aveuglé par la version de Go du runner
+
+- **Cause** (reproduite avec `golang:1.26.0`) : `gosec` charge les paquets
+  avec `GOTOOLCHAIN=local` ; `go.mod` exige `go 1.26.5` ; avec une 1.26 plus
+  ancienne en cache sur le runner (`go-version: '1.26'`), **aucun paquet ne
+  se charge** (« go.mod requires go >= 1.26.5 ») et `gosec` sort en erreur
+  avec « Issues : 0 ». `govulncheck` et les tests passaient, Go téléchargeant
+  la bonne version tout seul pour eux.
+- **Correctif** : `security-scan` lit la version dans `go.mod`
+  (`go-version-file: orchestrator-go/go.mod`). Vérifié avec `golang:1.26.5` :
+  `gosec` 0 problème dans `orchestrator-go` et `tests/`.
+
+### 2026-12-02 — Lot 4 — S3 : décision sur les certificats, puis S3a
+
+- **Décision** (2026-12-02) : **CA interne**. Le portail est joint par une
+  IP Tailscale, sans nom de domaine : pas de certificat public possible.
+  Caddy génère son autorité ; le certificat racine est distribué par les
+  installeurs (téléchargés en session du portail).
+- **Découpage** : S3a — les clients acceptent la CA de l'éditeur ; S3b —
+  Caddy devant le portail et le relais, CA distribuée par les installeurs ;
+  S3c — bascule des URL en HTTPS ; puis S5 (gunicorn, port 8000 fermé),
+  console `ss-node`, WireGuard. Chaque étape est compatible avec l'existant :
+  HTTP continue de fonctionner jusqu'à la bascule.
+- **S3a — 🟢 fait** :
+  - **nœud Rust** : `reqwest` (rustls, racines `webpki`) ignore les autorités
+    du système ; nouveau module `spike/node/src/tls.rs` : `client_builder()`
+    ajoute la CA de `AMANE_CA_FILE` aux racines. Branché sur les clients qui
+    joignent l'éditeur ou un autre serveur : annonce au portail
+    (`cmd/run.rs`), relais (`relay_client.rs`, `sauvegarde.rs`,
+    `recuperation.rs`), enrôlement (`cmd/enroler.rs`). Les clients locaux
+    (application, Patroni) restent en HTTP interne. Fichier défini mais
+    illisible ou sans certificat → **erreur**, jamais de repli sans la CA ;
+  - **orchestrateur Go** : `portail/tls.go`, `clientHTTP` — racines du
+    système plus la CA de `AMANE_CA_FILE`, TLS 1.2 minimum ; CA illisible →
+    chaque requête échoue avec ce motif. Branché dans `portail.Nouveau`.
+    `#nosec G703` justifié (chemin fixé par la pile, pas par un client) ;
+  - **tests** : Rust — client sans variable, avec la CA, CA absente ou sans
+    certificat refusée (CA de test générée par `openssl`, seul le certificat
+    public est versionné : `spike/node/tests-donnees/ca-de-test.pem`), et un
+    test de bout en bout activé par `AMANE_TEST_HTTPS_URL` (prévu pour S3b,
+    contre Caddy) ; Go — **vrai serveur TLS de test** : accepté avec sa CA,
+    refusé sans (« certificate »), CA illisible ou vide refusée sans repli.
+    Avant branchement : 2 échecs sur 3 ; après : `portail` 11 tests OK,
+    14 paquets OK ; nœud 47 tests OK ; `gosec` 0 problème.
+- **Commits** : voir ci-dessous.
 ---
 
 ## 5. Points à arbitrer
@@ -1693,6 +1743,7 @@ script exact** de l'étape du workflow.
 | F6 | Comment protéger l'AK au repos ? | Exiger le chiffrement de disque (bloquant à l'installation, pas seulement remonté) ; TPM plus tard | **Tranché (formulaire du 2026-12-01)** : garder l'avertissement actuel, sans bloquer l'installation (pas la recommandation) |
 | C-05 | Trame tronquée en fin de journal : erreur ou réparation automatique ? | Erreur par défaut + réparation explicite au démarrage du nœud, journalisée | Appliqué le 2026-12-01 (recommandation) |
 | S3 | TLS : reverse proxy, TLS natif ou maillage WireGuard ? | Reverse proxy pour le portail et le relais ; certificat auto-signé pour la console ; WireGuard pour le cluster | **Tranché (formulaire du 2026-12-01)** : proxy TLS pour le portail et le relais, certificat auto-signé pour la console ss-node, WireGuard pour le cluster ; **S5** : gunicorn derrière le proxy TLS, port 8000 non publié, cache partagé pour les limites |
+| S3-CA | Source des certificats TLS (le portail n'a pas de nom de domaine, IP Tailscale) | CA interne : Caddy génère son autorité, le certificat racine est distribué par les installeurs | **Tranché le 2026-12-02** : CA interne |
 | CI-02 | Quelle référence pour `buf breaking` sur `main3` ? | Son propre historique (`.git#branch=main3`) ou un tag de version V3 ; puis étendre `build-go`, `proto-contract`, `security-scan` et `integration-tests` à `main3` | **Tranché (formulaire du 2026-12-01)** : comparer à l'historique de `main3` (`.git#branch=main3`), puis étendre les quatre workflows |
 | F3b | Quand basculer le gabarit de `-jeton=` vers `AMANE_JETON` ? | À la prochaine publication des images de la pile (`scripts/publier-pile.sh`), dans le même mouvement que la mise à jour du portail : image d'abord, portail ensuite | **Tranché (formulaire du 2026-12-01)** : à la prochaine publication de la pile (image d'abord, puis gabarit et portail) |
 | F2b | Filtrage par source sous Linux (ports publiés par Docker) | Règles dans la chaîne `DOCKER-USER` (seule chaîne que Docker laisse à l'administrateur), posées par l'installeur et rejouées au démarrage par le service `amane-pme` : ports 2379, 2380, 5432, 8008 acceptés depuis le sous-réseau de `NODE_IP` (et `100.64.0.0/10`), refusés sinon. À valider sur une machine Linux du banc avant diffusion. Alternative : attendre le maillage WireGuard du lot 4 et ne publier ces ports que sur l'interface WireGuard | **Option 2 validée le 2026-12-01** : pas de règles iptables ; le lot 4 commence par le maillage WireGuard, et les ports du cluster ne seront publiés que sur l'interface WireGuard |

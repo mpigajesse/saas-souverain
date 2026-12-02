@@ -227,7 +227,7 @@ fn url_blob(cible: &Cible, cle: &str) -> String {
 }
 
 fn client() -> Result<reqwest::Client> {
-    Ok(reqwest::Client::builder().timeout(Duration::from_secs(600)).build()?)
+    Ok(crate::tls::client_builder()?.timeout(Duration::from_secs(600)).build()?)
 }
 
 /// Exporte, chiffre par chunk et dépose une base. Renvoie la clé et la taille

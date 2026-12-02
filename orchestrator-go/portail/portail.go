@@ -28,9 +28,10 @@ type Client struct {
 	HTTP  *http.Client
 }
 
-// Nouveau crée un client avec un délai raisonnable pour un réseau de PME.
+// Nouveau crée un client avec un délai raisonnable pour un réseau de PME. Le
+// portail peut être servi en HTTPS par une CA interne (AMANE_CA_FILE, S3).
 func Nouveau(base, jeton string) *Client {
-	return &Client{Base: strings.TrimRight(base, "/"), Jeton: jeton, HTTP: &http.Client{Timeout: 10 * time.Second}}
+	return &Client{Base: strings.TrimRight(base, "/"), Jeton: jeton, HTTP: clientHTTP(10 * time.Second)}
 }
 
 // etatCluster interroge GET /api/devices/cluster-status/. Le jeton voyage

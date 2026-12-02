@@ -60,7 +60,14 @@ impl RelayClient {
         Self {
             base_url: base_url.into(),
             jeton: jeton.into(),
-            client: reqwest::Client::new(),
+            // CA de l'éditeur (S3) ; sans elle, un relais en HTTPS est refusé
+            // à la vérification du certificat, jamais accepté sans contrôle.
+            client: crate::tls::client_builder()
+                .and_then(|b| Ok(b.build()?))
+                .unwrap_or_else(|e| {
+                    println!("  Relais   : {e:#}");
+                    reqwest::Client::new()
+                }),
         }
     }
 
