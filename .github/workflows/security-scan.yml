@@ -34,9 +34,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Version exacte de go.mod (1.26.5) : gosec charge les paquets avec
+      # GOTOOLCHAIN=local ; une 1.26 plus ancienne en cache sur le runner les
+      # rendait tous illisibles (« go.mod requires go >= 1.26.5 ») et gosec
+      # échouait sans rien signaler (constat CI-02 du 2026-12-02).
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26'
+          go-version-file: orchestrator-go/go.mod
           cache-dependency-path: |
             orchestrator-go/go.sum
             tests/go.sum
