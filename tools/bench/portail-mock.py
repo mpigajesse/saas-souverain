@@ -2,23 +2,23 @@
 """Portail éditeur factice pour le banc de VM AMANE (tâche A-00).
 
 Le banc est isolé du vrai portail (SAAS_URL du banc pointe ici, sur m1).
-Ce serveur imite strictement les deux appels que la pile PME fait au portail
-(orchestrator-go/portail/portail.go) :
+Ce serveur imite les appels que la pile PME fait au portail
+(orchestrator-go/portail/) :
 
   GET  /api/devices/cluster-status/?token=…
        -> {"active_nodes": [{"node_addr": "ip:port"}, …]}
-          = les machines « déjà installées » du tenant ; amane-init s'en sert
-            pour décider de créer ou rejoindre le cluster etcd.
+          = les machines « déjà installées » du tenant.
+  POST /api/devices/amorcage/  (adresse, hostname, node_kind)
+       -> {"action", "pairs", "premier_serveur"} : un seul fondateur du
+          cluster, même si les machines s'installent ensemble (ADR-012).
+          Ni jeton ni licence ne sont contrôlés : c'est le rôle du vrai
+          portail (devices/api_amorcage.py).
   POST /api/devices/register/  (tenant_token, installation_id, node_addr, …)
        -> enregistre la machine et répond 200.
 
-L'état (liste des machines) est lu à chaque requête dans un fichier JSON que
-le déploiement met à jour entre deux amorçages, ce qui rend l'ordre de
-création/jonction du cluster etcd déterministe :
-
-  {}                            -> m1 crée le cluster
-  {"10.77.0.11"}                -> m2 le rejoint
-  {"10.77.0.11","10.77.0.12"}   -> m3 le rejoint
+L'état (fondateur désigné, machines annoncées) tient dans un fichier JSON.
+Le supprimer alors que des machines sont installées ferait créer un second
+cluster à la prochaine machine neuve.
 
 Toute requête est journalisée (preuve des échanges pile <-> portail).
 Usage : portail-mock.py --port 5173 --state etat.json --log serveur.log
@@ -51,6 +51,18 @@ def ecrire_etat(etat: dict) -> None:
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(etat, f, indent=1)
     os.replace(tmp, ARGS.state)
+
+
+def amorcer(etat: dict, adresse: str, genre: str) -> dict:
+    """Décision du portail pour une machine ; complète `etat` si elle fonde."""
+    fondateur = etat.get("fondateur")
+    installes = [n["node_addr"].rsplit(":", 1)[0] for n in etat["active_nodes"]]
+    if not fondateur and not installes and genre != "temoin":
+        fondateur = etat["fondateur"] = adresse
+    if fondateur == adresse and not [ip for ip in installes if ip != adresse]:
+        return {"action": "fonder", "pairs": [], "premier_serveur": True}
+    pairs = [ip for ip in dict.fromkeys([fondateur, *installes]) if ip and ip != adresse]
+    return {"action": "rejoindre" if pairs else "attendre", "pairs": pairs, "premier_serveur": False}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -92,6 +104,20 @@ class Handler(BaseHTTPRequestHandler):
                     ecrire_etat(etat)
             self._repondre(200, {"ok": True})
             self._journal(f"register <- {adresse}")
+            return
+        if u.path == "/api/devices/amorcage/":
+            try:
+                demande = json.loads(corps)
+                adresse = demande["adresse"]
+            except (ValueError, KeyError, TypeError):
+                self._repondre(400, {"error": "adresse manquante"})
+                return
+            with verrou:
+                etat = lire_etat()
+                decision = amorcer(etat, adresse, demande.get("node_kind", "serveur"))
+                ecrire_etat(etat)
+            self._repondre(200, decision)
+            self._journal(f"amorcage {adresse} -> {decision}")
             return
         self._repondre(404, {"erreur": "chemin inconnu"})
         self._journal(f"POST {u.path} -> 404")
