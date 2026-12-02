@@ -13,7 +13,8 @@ name: security-scan
 
 on:
   push:
-    branches: [main]
+    # main3 : refonte V3 ; correctifs-securite : correctifs de sécurité (CI-02).
+    branches: [main, main3, correctifs-securite]
   pull_request:
   schedule:
     - cron: '30 2 * * *'

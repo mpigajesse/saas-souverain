@@ -2,7 +2,8 @@ name: proto-contract
 
 on:
   push:
-    branches: [main]
+    # main3 : refonte V3 ; correctifs-securite : correctifs de sécurité (CI-02).
+    branches: [main, main3, correctifs-securite]
   pull_request:
 
 jobs:
@@ -11,13 +12,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # historique nécessaire à buf breaking (base main)
+          fetch-depth: 0 # historique nécessaire à buf breaking
+      # Référence de buf breaking (décision CI-02 du 2026-12-01) : le défaut de
+      # l'action, soit le commit précédent pour un push et la branche de base
+      # pour une pull request. Chaque branche se compare ainsi à son propre
+      # historique : main3 n'est pas jugée contre le proto V2 de main.
+      # (`against:` n'est pas une entrée de buf-action@v1 : elle était ignorée.)
       - uses: bufbuild/buf-action@v1
         with:
           version: 1.32.2
           lint: true
           breaking: true
-          against: '.git#branch=main,subdir=proto'
       # Réplication du contrôle sans git : le test Go verrouille les numéros de
       # champs et la liste des RPC (équivalent local de buf breaking, cf. AGENTS.md).
       - uses: actions/setup-go@v5
