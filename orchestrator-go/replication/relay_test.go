@@ -159,3 +159,41 @@ func TestMergeAssociative(t *testing.T) {
 		t.Error("merge non idempotent")
 	}
 }
+
+// Une opération locale survenue pendant l'envoi (entre Outgoing et Confirm)
+// n'est pas couverte par l'accusé du pair : elle reste à envoyer. La séquence
+// est absolue, alors que la file se vide à chaque accusé.
+func TestRelayOperationPendantLEnvoiJamaisPerdue(t *testing.T) {
+	a := NewRelay("site-a")
+	b := NewRelay("site-b")
+	for tour := 1; tour <= 3; tour++ {
+		a.Add(10, 0)
+		envoi := a.Outgoing()
+		a.Add(5, 0) // pendant l'envoi
+		_, ack := b.Accept("site-a", envoi)
+		a.Confirm(ack)
+
+		reste := a.Outgoing()
+		if len(reste) != 1 || reste[0].Seq != uint64(2*tour) {
+			t.Fatalf("tour %d : à envoyer = %+v, attendu la seule séquence %d", tour, reste, 2*tour)
+		}
+		_, ack = b.Accept("site-a", reste)
+		a.Confirm(ack)
+		if got := len(a.Outgoing()); got != 0 {
+			t.Fatalf("tour %d : %d delta(s) restants après accusé complet", tour, got)
+		}
+		if a.LocalCount() != b.LocalCount() {
+			t.Fatalf("tour %d : divergence a=%d b=%d", tour, a.LocalCount(), b.LocalCount())
+		}
+	}
+	// Accusé ancien ou aberrant : jamais de retour en arrière ni de panique.
+	a.Add(1, 0)
+	a.Confirm(1)
+	if got := len(a.Outgoing()); got != 1 {
+		t.Fatalf("accusé ancien : %d delta(s) à envoyer, attendu 1", got)
+	}
+	a.Confirm(^uint64(0))
+	if got := len(a.Outgoing()); got != 0 {
+		t.Fatalf("accusé maximal : %d delta(s) à envoyer, attendu 0", got)
+	}
+}

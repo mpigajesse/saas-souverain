@@ -21,8 +21,7 @@ type Relay struct {
 	incTotal int64   // total cumulé local (incréments de notre nœud)
 	decTotal int64   // total cumulé local (décréments de notre nœud)
 	seq      uint64  // séquence locale croissante (générée par Add)
-	pending  []Delta // deltas locaux émis, dans l'ordre (position i ↦ seq i+1)
-	base     int     // index du premier delta non confirmé par le pair
+	pending  []Delta // deltas locaux non confirmés par le pair, séquences croissantes
 }
 
 // NewRelay retourne un Relay lié à un nœud CRDT.
@@ -99,26 +98,27 @@ func (r *Relay) Accept(fromNode NodeID, deltas []Delta) (int, uint64) {
 func (r *Relay) Outgoing() []Delta {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.base >= len(r.pending) {
+	if len(r.pending) == 0 {
 		return nil
 	}
-	out := make([]Delta, len(r.pending)-r.base)
-	copy(out, r.pending[r.base:])
+	out := make([]Delta, len(r.pending))
+	copy(out, r.pending)
 	return out
 }
 
 // Confirm confirme que le pair a appliqué jusqu'à la séquence ackSeq de nos
-// deltas locaux : on les retire du pending (fuite de mémoire évitée).
+// deltas locaux : on les retire du pending (fuite de mémoire évitée). La
+// comparaison porte sur la séquence de chaque delta, jamais sur sa position :
+// un delta ajouté pendant l'envoi n'est pas couvert par l'accusé et reste.
 func (r *Relay) Confirm(ackSeq uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if ackSeq <= uint64(r.base) {
-		return
+	n := 0
+	for n < len(r.pending) && r.pending[n].Seq <= ackSeq {
+		n++
 	}
-	if ackSeq >= uint64(len(r.pending)) {
-		r.pending = nil
-		r.base = 0
-		return
+	if n > 0 {
+		// Copie : les deltas confirmés ne restent pas retenus par le tableau.
+		r.pending = append([]Delta(nil), r.pending[n:]...)
 	}
-	r.base = int(ackSeq)
 }
