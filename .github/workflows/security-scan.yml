@@ -57,12 +57,19 @@ jobs:
         working-directory: tests
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
 
+      # `run: |` obligatoire : sur un scalaire simple, YAML replie les lignes et
+      # la barre oblique inverse collait une espace devant « -severity », que
+      # gosec prenait pour un chemin : il ignorait alors tous ses filtres.
       - name: gosec — orchestrator-go (sévérité high bloquante)
         working-directory: orchestrator-go
-        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.28.0 \
-          -severity high -confidence high -exclude-dir=gen ./...
+        run: |
+          go run github.com/securego/gosec/v2/cmd/gosec@v2.28.0 \
+            -severity high -confidence high -exclude-dir=gen ./...
 
+      # -tests : ce module ne contient que des fichiers _test.go, que gosec
+      # saute par défaut (0 fichier analysé).
       - name: gosec — tests
         working-directory: tests
-        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.28.0 \
-          -severity high -confidence high ./...
+        run: |
+          go run github.com/securego/gosec/v2/cmd/gosec@v2.28.0 \
+            -tests -severity high -confidence high ./...
