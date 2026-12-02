@@ -34,7 +34,7 @@ avant/après, commit.
 
 | État | Nombre | Points |
 |---|---:|---|
-| 🟢 Corrigé | 19 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, D-02b/c, R-01 (plan amendé) |
+| 🟢 Corrigé | 20 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé) |
 | 🟡 Corrigé en partie | 4 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt) |
 | 🔴 Ouvert | 6 | Lot 4 : S3 (TLS), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
@@ -83,6 +83,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | CI-01 | Intégrité du socle | Aucune CI n'exécute les tests Rust : le socle crypto et le journal ne sont pas surveillés ; les tests C-02, C-05, C-06 échouent sans que rien ne le signale | Moyenne | 3 | 🟢 Corrigé (`0750d11`) |
 | CI-02 | Intégrité | Les workflows `build-go`, `integration-tests`, `proto-contract` et `security-scan` ne se déclenchent que sur `main` : rien ne vérifie `main3`, la branche de travail (régressions `lanceur` et compilation du nœud passées inaperçues) | Moyenne | 3 | 🟢 Corrigé : quatre workflows étendus, couverture, buf et vulnérabilités remis au vert (voir journal) |
 | VULN-01 | Dépendances | `golang.org/x/net` 0.55.0 : six vulnérabilités HTTP/2 atteignables par le serveur gRPC de l'orchestrateur (GO-2026-6617, 6612, 6611, 6610, 6603, 5026) | Élevée | 3 | 🟢 Corrigé : 0.60.0 |
+| VULN-02 | Dépendances | `google.golang.org/grpc` 1.82.1 : GO-2026-6348 et GO-2026-6443 (crash du serveur gRPC sur en-tête `authority`/`Host` manquant), atteignables depuis `grpc.Server.Serve` | Élevée | 3 | 🟢 Corrigé : 1.83.2 |
 | F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
 | F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
 | F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (`14035c8`) ; services du cluster : F4b |
@@ -1645,6 +1646,38 @@ portail : publier l'image d'abord ne casse rien.
   - la console `/amane/` n'affiche pas encore l'état de la licence ; l'espace
     PME du portail l'affiche (D-02b).
 - **Commit** : voir ci-dessous.
+
+### 2026-12-02 — CI-02 (fin) — Deuxième passage : deux causes de plus, corrigées
+
+Deuxième passage sur la branche (`37866ee`) : `proto-contract`,
+`build-rust` et `integration-tests` **verts** ; `security-scan` et
+`build-go` encore en échec. Les journaux complets exigeant une
+authentification GitHub, les deux étapes ont été rejouées dans un conteneur
+`golang:1.26` (Linux, Go 1.26.11) avec un etcd réel, en extrayant **le
+script exact** de l'étape du workflow.
+
+- **`build-go` — défaut du workflow lui-même** : la boucle des planchers par
+  paquet finissait par `awk … && { …; exit 1; }`. Quand tous les paquets
+  passent, la dernière condition est fausse et laisse le code 1 : **l'étape
+  échouait précisément quand tout allait bien** (simulé : code 1 avec des
+  paquets à 77,6 % et 67,2 %). Corrigé en `if … then … fi` (seuil agrégé et
+  planchers) ; simulation : code 0 quand tout passe, code 1 avec un paquet à
+  55 %. Avec le script exact : **73,2 %**, tous les planchers tenus, code 0.
+- **`security-scan` — VULN-02** : la base de vulnérabilités signalait aussi
+  `google.golang.org/grpc` 1.82.1 : GO-2026-6348 (corrigée en 1.83.1) et
+  GO-2026-6443, **crash du serveur gRPC** sur en-tête `authority` ou `Host`
+  manquant, atteignable depuis `grpc.Server.Serve` de l'orchestrateur
+  (corrigée en 1.83.2). Montée en **1.83.2** (et `genproto` associé) dans
+  `orchestrator-go` et `tests/` ; `govulncheck` : aucune vulnérabilité
+  atteignable dans les deux modules ; 14 paquets et contrats OK.
+- **`gosec`** (étape jamais atteinte jusque-là, `govulncheck` échouant
+  avant) : G702 « injection de commande » sur `syscall.Exec` dans
+  `cmd/orchestrator/executer_unix.go`. **Exécution voulue** : c'est la seule
+  fonction du lanceur, qui exécute la commande d'origine de l'application
+  (compose généré depuis le manifeste validé, décision D-05c), en tableau
+  d'arguments, sans shell. Annotée `#nosec G702` avec sa justification ;
+  `gosec` : 0 problème dans les deux modules.
+- **Commits** : voir ci-dessous ; résultat du passage suivant consigné après.
 ---
 
 ## 5. Points à arbitrer
