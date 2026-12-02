@@ -9,6 +9,7 @@ mod auth;
 mod cmd;
 mod config;
 mod enrolement;
+mod licence;
 mod patroni;
 mod recuperation;
 mod relay_client;

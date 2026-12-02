@@ -34,8 +34,8 @@ avant/après, commit.
 
 | État | Nombre | Points |
 |---|---:|---|
-| 🟢 Corrigé | 18 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, R-01 (plan amendé) |
-| 🟡 Corrigé en partie | 5 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), D-02b/c (portail fait, lecture seule du nœud à faire) |
+| 🟢 Corrigé | 19 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, D-02b/c, R-01 (plan amendé) |
+| 🟡 Corrigé en partie | 4 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt) |
 | 🔴 Ouvert | 6 | Lot 4 : S3 (TLS), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
@@ -94,7 +94,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ Risque accepté (décision du 2026-12-01 : avertissement conservé) |
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | 🟢 Conforme : 401 conservé, plan amendé (décision du 2026-12-01) |
 | A-09 | Propriété intellectuelle | Le code de l'éditeur tiers est extractible par la PME | — | — | ⚪ Tranché : protection par le contrat (décision du 2026-12-01) |
-| D-02c | Contrôle d'accès | À l'expiration d'une licence, le cluster en service continue d'écrire ; rien ne l'affiche | Moyenne | 1 | 🟡 Portail fait (échéance, alertes J-30/J-7, tableau de bord) ; lecture seule par le nœud à faire |
+| D-02c | Contrôle d'accès | À l'expiration d'une licence, le cluster en service continue d'écrire ; rien ne l'affiche | Moyenne | 1 | 🟢 Corrigé : échéance et alertes au portail, lecture seule par le nœud primaire |
 | L-12 | Chiffrement au repos | Chiffrement de disque jamais testé (banc sans LUKS) | — | 5 | ⚪ À tester |
 | N-03 | Authentification | Brute force des codes d'enrôlement | Élevée | — | 🟢 Corrigé (`00066a6`, `57c2a1f`) ; contournement par `X-Forwarded-For` fermé (`89b614f`) |
 | F5 | Authentification | Compte `admin/admin` par défaut | Élevée | — | 🟢 Corrigé (mot de passe aléatoire, `spike/node/src/auth/mod.rs:161`) |
@@ -1605,6 +1605,45 @@ portail : publier l'image d'abord ne casse rien.
   date, sans licence active, licence valide prioritaire, API de l'espace PME,
   compteurs du tableau de bord). `manage.py test` → **201 tests OK** (deux
   ordres) ; suite D 12/12 ; console `tsc -b` et `eslint` sans erreur.
+- **Commit** : voir ci-dessous.
+
+### 2026-12-02 — D-02c — Lecture seule de l'application à l'expiration
+
+- **Statut** : 🟢 Corrigé (avec D-02b ci-dessus, la décision du 2026-12-01
+  est entièrement appliquée).
+- **Fichiers** : `spike/node/src/licence.rs` (nouveau), `spike/node/src/main.rs`,
+  `spike/node/src/cmd/run.rs`
+- **Correctif** :
+  - la réponse à l'annonce donne l'état de la licence : 2xx → valide ;
+    `403 {"reason": "license_expired"}` → expirée ; tout autre cas (portail
+    injoignable, autre refus) → inconnu, **sans changement de mode** ;
+  - au battement de cœur, le **nœud primaire**, si une application avec base
+    est hébergée (`AMANE_APP_BASE`), applique l'état avec la connexion
+    superutilisateur déjà utilisée pour les sauvegardes :
+    `ALTER ROLE application SET default_transaction_read_only = on` puis
+    fermeture des sessions de l'application ; `RESET` au renouvellement.
+    Idempotent : le réglage en place est lu d'abord, rien n'est coupé s'il
+    n'y a rien à changer, et un redémarrage du nœud ne perd pas l'état (le
+    réglage vit dans PostgreSQL et se réplique) ;
+  - journal du nœud : « Licence : expirée — application en lecture seule,
+    données conservées » / « valide — écritures de l'application rétablies ».
+- **Preuve** (`docs/tests/artifacts-securite/d02c-lecture-seule.txt`) : test
+  d'intégration contre un **PostgreSQL 17 réel** — session ouverte fermée à
+  l'expiration, lecture conservée, `INSERT` refusé (« read-only »), second
+  appel sans effet, écritures rétablies au renouvellement ; test unitaire de
+  lecture de la réponse (valide, expirée, `no_license`, `licence_exceeded`,
+  corps illisible, 429, 500). Workspace `spike` vert (nœud 43 tests).
+- **Effets de bord / limites** :
+  - délai : la lecture seule s'applique au premier battement de cœur après
+    l'expiration (60 s par défaut) ; le portail refuse dès le lendemain du
+    dernier jour valide ;
+  - une application qui forcerait explicitement
+    `SET transaction_read_only = off` contournerait le blocage : le mécanisme
+    ne modifie ni l'image de l'éditeur ni la propriété de sa base ;
+  - la base du nœud AMANE et sa console `/amane/` restent en écriture
+    (administration, sauvegardes) ;
+  - la console `/amane/` n'affiche pas encore l'état de la licence ; l'espace
+    PME du portail l'affiche (D-02b).
 - **Commit** : voir ci-dessous.
 ---
 

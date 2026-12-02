@@ -1,0 +1,24 @@
+# D-02c — lecture seule de l'application à l'expiration de la licence
+# cargo test -p node licence, avec AMANE_TEST_PG vers un PostgreSQL 17 réel (postgres:17-alpine)
+
+test licence::tests::etat_de_la_licence_selon_la_reponse ... ok
+test licence::tests::lecture_seule_contre_postgresql ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.42s
+
+Scénario du test d'intégration :
+1. rôle et base « application », table créée et une ligne écrite par l'application ;
+2. expiration : garantir_lecture_seule(true) -> true ; la session ouverte de l'application est fermée ;
+3. nouvelle session : lecture OK (1 ligne), INSERT refusé (« read-only ») ;
+4. second appel : false, la session de lecture n'est pas coupée (idempotent) ;
+5. renouvellement : garantir_lecture_seule(false) -> true ; INSERT accepté ; second appel : false.
+
+# Workspace spike complet (sans AMANE_TEST_PG, comme la CI)
+
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.97s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

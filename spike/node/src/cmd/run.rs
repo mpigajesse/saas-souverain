@@ -562,14 +562,48 @@ fn lancer_heartbeat_saas(
             let a_loguer = !premier_succes_logue || en_echec;
             // Une panne du SaaS ne doit jamais arrêter la boucle : `annoncer_au_saas`
             // absorbe et logue ses propres erreurs.
-            if annoncer_au_saas(node_id, &role, &etat, &app, &recuperation, a_loguer).await.reussi {
+            let annonce = annoncer_au_saas(node_id, &role, &etat, &app, &recuperation, a_loguer).await;
+            if annonce.reussi {
                 premier_succes_logue = true;
                 en_echec = false;
             } else {
                 en_echec = true;
             }
+            appliquer_etat_licence(annonce.licence, &role).await;
         }
     });
+}
+
+/// Lecture seule de l'application hébergée selon la licence (D-02c). Seul le
+/// primaire agit (le réglage du rôle est répliqué) et seulement si une
+/// application avec base est hébergée. Un état inconnu (portail injoignable,
+/// autre refus) ne change rien. Les erreurs sont journalisées, jamais
+/// bloquantes : nouvel essai au battement suivant.
+async fn appliquer_etat_licence(licence: crate::licence::EtatLicence, role: &str) {
+    use crate::licence::{garantir_lecture_seule, EtatLicence};
+    if licence == EtatLicence::Inconnu || role != "primary" {
+        return;
+    }
+    if std::env::var(crate::sauvegarde::VARIABLE_BASE_APPLICATION).map_or(true, |b| b.is_empty()) {
+        return;
+    }
+    let hote = std::env::var("AMANE_PG_PRIMAIRE").unwrap_or_else(|_| "amane-haproxy:5000".into());
+    let url = match crate::sauvegarde::url_superutilisateur(crate::sauvegarde::SECRETS_PG, &hote) {
+        Ok(u) => u,
+        Err(e) => {
+            println!("  Licence  : réglage impossible, secrets illisibles — {e}");
+            return;
+        }
+    };
+    let lecture_seule = licence == EtatLicence::Expiree;
+    match garantir_lecture_seule(&url, lecture_seule).await {
+        Ok(true) if lecture_seule => {
+            println!("  Licence  : expirée — application en lecture seule, données conservées")
+        }
+        Ok(true) => println!("  Licence  : valide — écritures de l'application rétablies"),
+        Ok(false) => {}
+        Err(e) => println!("  Licence  : réglage de l'application impossible — {e:#} (nouvel essai au prochain battement)"),
+    }
 }
 
 /// Résultat d'une annonce au SaaS éditeur.
@@ -578,11 +612,13 @@ struct Annonce {
     reussi: bool,
     /// Nom du tenant renvoyé par le SaaS, s'il en fournit un.
     tenant_name: Option<String>,
+    /// État de la licence déduit de la réponse (D-02c).
+    licence: crate::licence::EtatLicence,
 }
 
 impl Annonce {
     fn echec() -> Self {
-        Self { reussi: false, tenant_name: None }
+        Self { reussi: false, tenant_name: None, licence: crate::licence::EtatLicence::Inconnu }
     }
 }
 
@@ -674,10 +710,14 @@ async fn annoncer_au_saas(
                         None => println!("  SaaS     : appareil enregistré dans le portail"),
                     }
                 }
-                return Annonce { reussi: true, tenant_name };
+                return Annonce { reussi: true, tenant_name, licence: crate::licence::EtatLicence::Valide };
             } else {
                 let text = resp.text().await.unwrap_or_default();
                 println!("  SaaS     : enregistrement — {} {}", status, text.trim());
+                return Annonce {
+                    licence: crate::licence::etat_depuis_reponse(status.as_u16(), &text),
+                    ..Annonce::echec()
+                };
             }
         }
         Err(e) => println!("  SaaS     : injoignable — {} (non bloquant)", e),
