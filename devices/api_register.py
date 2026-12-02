@@ -13,12 +13,12 @@ from rest_framework import status
 
 from api.limites import LimiteJetonPme
 from tenants.models import Tenant
-from .models import Device
+from .models import Device, ReservationAmorcage, ip_annoncee
 
 logger = logging.getLogger(__name__)
 
 
-def _refus_sieges(occupes: int, total: int) -> Response:
+def refus_sieges(occupes: int, total: int) -> Response:
     return Response(
         {
             'status': 'refused',
@@ -29,6 +29,31 @@ def _refus_sieges(occupes: int, total: int) -> Response:
         },
         status=status.HTTP_403_FORBIDDEN,
     )
+
+
+def licence_en_cours(tenant):
+    """Licence qui autorise les machines du tenant : `(licence, None)`, ou
+    `(None, réponse de refus)`.
+
+    Une licence désactivée l'emporte (no_license) ; parmi les actives, seule
+    compte une licence non expirée : `expires_at` est le dernier jour valide,
+    une licence sans date n'expire pas (D-02).
+    """
+    actives = tenant.licenses.filter(is_active=True).order_by('-created_at')
+    if not actives.exists():
+        return None, Response(
+            {'status': 'refused', 'reason': 'no_license', 'message': 'Aucune licence active pour ce tenant.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    licence = actives.filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gte=timezone.localdate()),
+    ).first()
+    if licence is None:
+        return None, Response(
+            {'status': 'refused', 'reason': 'license_expired', 'message': 'La licence de ce tenant a expiré.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return licence, None
 
 
 def _ip_client(request) -> str:
@@ -165,23 +190,9 @@ def device_register(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    # Vérifier la licence active. Une licence désactivée l'emporte (no_license) ;
-    # parmi les actives, seule compte une licence non expirée : `expires_at` est
-    # le dernier jour valide, une licence sans date n'expire pas (D-02).
-    licences_actives = tenant.licenses.filter(is_active=True).order_by('-created_at')
-    if not licences_actives.exists():
-        return Response(
-            {'status': 'refused', 'reason': 'no_license', 'message': 'Aucune licence active pour ce tenant.'},
-            status=status.HTTP_403_FORBIDDEN,
-        )
-    active_license = licences_actives.filter(
-        Q(expires_at__isnull=True) | Q(expires_at__gte=timezone.localdate()),
-    ).first()
-    if active_license is None:
-        return Response(
-            {'status': 'refused', 'reason': 'license_expired', 'message': 'La licence de ce tenant a expiré.'},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+    active_license, refus = licence_en_cours(tenant)
+    if refus is not None:
+        return refus
 
     # Créer ou retrouver la machine par installation_id.
     # Les adresses annoncées sont complétées par l'IP source vue du serveur : le
@@ -226,7 +237,7 @@ def device_register(request):
     if node_kind != 'temoin' and not Device.objects.filter(installation_id=installation_id).exists():
         occupes = tenant.devices.filter(is_active=True).exclude(node_kind='temoin').count()
         if occupes >= active_license.seats:
-            return _refus_sieges(occupes, active_license.seats)
+            return refus_sieges(occupes, active_license.seats)
 
     device, created = Device.objects.get_or_create(
         installation_id=installation_id,
@@ -313,7 +324,13 @@ def device_register(request):
     # enregistrement. Un témoin etcd ne consomme pas de poste (ADR-005).
     active_device_count = tenant.devices.filter(is_active=True).exclude(node_kind='temoin').count()
     if node_kind != 'temoin' and active_device_count > active_license.seats:
-        return _refus_sieges(active_device_count, active_license.seats)
+        return refus_sieges(active_device_count, active_license.seats)
+
+    # La machine est dans le cluster : sa réservation d'amorçage a servi
+    # (ADR-012). Les suivantes la trouveront parmi les machines actives.
+    ip = ip_annoncee(device.node_addr)
+    if ip:
+        ReservationAmorcage.objects.filter(tenant=tenant, adresse=ip).delete()
 
     return Response(
         {

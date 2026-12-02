@@ -16,7 +16,7 @@ name: build-go
 on:
   push:
     # main3 : refonte V3 ; correctifs-securite : correctifs de sécurité (CI-02).
-    branches: [main, main3, correctifs-securite]
+    branches: [main, main3, correctifs-securite, integration-v3]
   pull_request:
 
 concurrency:

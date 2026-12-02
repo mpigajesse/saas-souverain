@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"log/slog"
 	"net"
@@ -74,25 +75,26 @@ func cmdInit(args []string) int {
 	}
 
 	var listePairs []string
+	var decision *portail.Decision
 	switch {
+	case bootstrap.DejaInitialise(*donnees):
+		// Redémarrage : la machine appartient déjà au cluster. Le portail
+		// n'est pas consulté, son indisponibilité ne doit pas arrêter une PME.
 	case *pairs != "":
 		listePairs = strings.Split(*pairs, ",")
 	case *urlPortail != "":
-		// Sans réponse du portail, impossible de savoir s'il faut créer ou
-		// rejoindre un cluster : on attend plutôt que de deviner.
-		limite := time.Now().Add(*delai)
-		for {
-			l, err := portail.Nouveau(*urlPortail, *jeton).Pairs(ctx, *ip)
-			if err == nil {
-				listePairs = l
-				break
-			}
-			if time.Now().After(limite) || ctx.Err() != nil {
-				logger.Error("liste des machines indisponible", "err", err)
-				return 1
-			}
-			logger.Warn("portail indisponible, nouvelle tentative", "err", err)
-			time.Sleep(5 * time.Second)
+		genre := "serveur"
+		if *temoin != "" {
+			genre = "temoin"
+		}
+		d, err := demanderAmorcage(ctx, portail.Nouveau(*urlPortail, *jeton), *ip, *nom, genre, *nouveau, *delai, logger)
+		if err != nil {
+			logger.Error("amorçage non autorisé par le portail", "err", err)
+			return 1
+		}
+		listePairs = d.Pairs
+		if d.Action != "" {
+			decision = &d
 		}
 	}
 	logger.Info("machines déjà installées", "pairs", listePairs)
@@ -112,8 +114,53 @@ func cmdInit(args []string) int {
 		logger.Error("amorçage etcd impossible", "err", err)
 		return 1
 	}
+	// Création forcée (-nouveau-cluster) : l'opérateur décide, NODE_MODE compris.
+	if decision != nil && *secrets != "" && !*nouveau {
+		if err := bootstrap.EcrireRole(*secrets, decision.PremierServeur); err != nil {
+			logger.Error("écriture du rôle du nœud impossible", "err", err)
+			return 1
+		}
+	}
 	logger.Info("amorçage etcd terminé", "etat", plan.Etat, "cluster", plan.Cluster, "deja_initialise", plan.DejaInitialise)
 	return 0
+}
+
+// pauseAmorcage : intervalle entre deux demandes au portail.
+const pauseAmorcage = 5 * time.Second
+
+// demanderAmorcage obtient du portail la décision pour cette machine. Sans
+// réponse, impossible de savoir s'il faut créer ou rejoindre un cluster : on
+// attend plutôt que de deviner. Un refus (licence, jeton) est définitif.
+//
+// Avec un portail antérieur à ADR-012, la décision a une Action vide et
+// seulement la liste des machines annoncées (ancien comportement), pour que
+// l'image de l'orchestrateur puisse être publiée avant la mise à jour du
+// portail.
+func demanderAmorcage(ctx context.Context, client *portail.Client, ip, nom, genre string, nouveau bool, delai time.Duration, logger *slog.Logger) (portail.Decision, error) {
+	limite := time.Now().Add(delai)
+	for {
+		d, err := client.Amorcer(ctx, ip, nom, genre)
+		if errors.Is(err, portail.ErrSansAmorcage) {
+			logger.Warn("installations simultanées non protégées : mettre le portail à jour", "err", err)
+			d = portail.Decision{}
+			d.Pairs, err = client.Pairs(ctx, ip)
+		}
+		if err == nil && d.Action == portail.ActionAttendre && !nouveau {
+			err = errors.New("aucun serveur du cluster n'est encore connu du portail : installer d'abord un serveur")
+		}
+		if err == nil {
+			return d, nil
+		}
+		if errors.Is(err, portail.ErrRefus) || ctx.Err() != nil || time.Now().After(limite) {
+			return portail.Decision{}, err
+		}
+		logger.Warn("amorçage en attente du portail, nouvelle tentative", "err", err)
+		select {
+		case <-ctx.Done():
+			return portail.Decision{}, ctx.Err()
+		case <-time.After(pauseAmorcage):
+		}
+	}
 }
 
 // jetonEnregistrement renvoie le jeton d'enregistrement du tenant : le

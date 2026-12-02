@@ -151,6 +151,8 @@ fi
 # ── 5. Premier serveur du cluster ? ──────────────────────────────────────────
 # NODE_MODE ne décide plus du rôle PostgreSQL (Patroni le fait) : le premier
 # serveur génère la DEK au premier démarrage du nœud. Les témoins ne comptent pas.
+# Valeur indicative : la désignation du portail, obtenue par amane-init, l'emporte
+# (deux installations simultanées se croiraient ici toutes deux premières, ADR-012).
 NODE_MODE="passive"
 if [ "$TYPE_MACHINE" = "serveur" ]; then
     echo "[5/8] Recherche des serveurs déjà installés..."

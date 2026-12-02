@@ -211,3 +211,33 @@ func TestAPIClientListerAgainstEtcd(t *testing.T) {
 		t.Fatal("une IP injoignable doit remonter une erreur")
 	}
 }
+
+func TestAPIClientAjouterMembreConnuAgainstEtcd(t *testing.T) {
+	// Sous le verrou d'ajout, un membre déjà présent n'est pas ajouté une
+	// seconde fois. Seul cas jouable sans faire perdre sa majorité à l'etcd de
+	// test : on redemande l'ajout de son propre membre.
+	endpoints := os.Getenv("AMANE_TEST_ETCD")
+	if endpoints == "" {
+		t.Skip("AMANE_TEST_ETCD non défini — intégration etcd réelle ignorée")
+	}
+	hote, port, err := net.SplitHostPort(strings.TrimPrefix(endpoints, "http://"))
+	if err != nil || port != "2379" {
+		t.Skipf("etcd de test hors du port 2379 (%s) : APIClient vise toujours 2379", endpoints)
+	}
+	api := APIClient{Delai: 5 * time.Second}
+	avant, err := api.Lister(context.Background(), hote)
+	if err != nil || len(avant) == 0 {
+		t.Fatalf("liste des membres : %+v, %v", avant, err)
+	}
+	// Deux fois de suite : le verrou a bien été rendu.
+	for i := 0; i < 2; i++ {
+		debut := time.Now()
+		apres, err := api.Ajouter(context.Background(), hote, avant[0].PeerURLs[0])
+		if err != nil || len(apres) != len(avant) {
+			t.Fatalf("appel %d : %+v, %v", i+1, apres, err)
+		}
+		if d := time.Since(debut); d > 3*time.Second {
+			t.Fatalf("appel %d : %v, le verrou précédent n'a pas été rendu", i+1, d)
+		}
+	}
+}

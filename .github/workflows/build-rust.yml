@@ -16,7 +16,7 @@ name: build-rust
 
 on:
   push:
-    branches: [main, main3, correctifs-securite]
+    branches: [main, main3, correctifs-securite, integration-v3]
   pull_request:
 
 concurrency:

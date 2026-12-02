@@ -2,8 +2,8 @@
 titre: AMANE — Refonte V3
 sous-titre: Faire d'AMANE une enveloppe d'exécution souveraine pour SaaS externes
 document: Journal de refonte, décisions d'architecture et tri du dépôt
-version: 2.11
-date: 2026-12-01
+version: 2.12
+date: 2026-12-02
 branche: main3
 statut: Étapes 1 à 10 terminées — séance de banc du 2026-11-13 interrompue par le réseau, à refaire sur un réseau local
 ---
@@ -40,6 +40,7 @@ Il est mis à jour à chaque étape de la refonte. La source fait foi (`docs/ref
 | 2.9 | 2026-11-05 | main3 | Étape 10 : relais reconstruit et redémarré avec son secret, nœud et pile republiés, portail reconstruit ; adresse Tailscale de l'éditeur passée à `100.64.0.6` ; sauvegarde et restauration vérifiées de bout en bout contre le relais réel |
 | 2.10 | 2026-11-13 | main3 | Séance de banc listmonk : installeur serveur lancé à la place du témoin, remise à zéro ; liaisons Tailscale relayées et instables, tempête d'élections etcd et de promotions Patroni, délais etcd allongés à la main ; séance interrompue. Quatre points ouverts ajoutés (tempête de bascules, délais etcd, prérequis réseau, garde de l'installeur) |
 | 2.11 | 2026-12-01 | main3 | Campagne de tests : ADR-006 révisé (`loop_wait` 1 s, cible < 6 s pour la coupure REST d'un primaire vivant) ; N-01 (split-brain) et E-03 corrigés, E-05 ajouté (`docs/tests/REGISTRE.md`) |
+| 2.12 | 2026-12-02 | fix/amorcage | ADR-012 : un seul premier serveur désigné par le portail (installations simultanées), licence contrôlée avant l'entrée dans etcd, redémarrage sans portail, ajouts etcd un par un |
 
 # 1. Objet de la refonte
 
@@ -107,6 +108,7 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | ADR-009 | Catalogue des applications hébergées : modèle, cycle de vie, rattachement à la licence | Acceptée (décidée seule) | 2026-10-29 |
 | ADR-010 | Récupération de la DEK après perte totale : passphrase et parts papier, vsss-rs, garde-fou, protection des anciennes sauvegardes | Acceptée (décisions 1 à 3 de l'utilisateur) | 2026-11-04 |
 | ADR-011 | Jeton du relais propre à chaque tenant et sauvegardes liées à leur nom | Acceptée (correctif proposé le 29/10, mis en œuvre sur demande) | 2026-11-05 |
+| ADR-012 | Amorçage : un seul premier serveur désigné par le portail, licence contrôlée avant etcd | Acceptée (décidée sur demande) | 2026-12-02 |
 
 ## ADR-001 — Haute disponibilité PME : etcd + Patroni piloté par l'orchestrateur Go
 
@@ -283,6 +285,27 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | 6 | Anciens blobs | Les blobs sans en-tête (antérieurs à l'étape 9) sont **refusés** à la restauration : aucune PME n'est en production, et la rotation sur 7 jours les remplace d'elle-même | Lecture de compatibilité : elle rouvrirait précisément le défaut corrigé |
 
 **Conséquences.** Le portail, donc l'éditeur AMANE, connaît les jetons : il peut lire et supprimer les blobs d'un tenant, ce que l'exploitant du relais pouvait déjà faire sur son disque. Le zero-knowledge n'en dépend pas : les blobs restent chiffrés par la DEK, que ni le portail ni le relais ne détiennent. L'en-tête révèle au relais le nom de la base et la date de la sauvegarde ; le nom du blob et l'heure du dépôt les lui donnaient déjà. Un détenteur du jeton peut encore remettre sous son nom une sauvegarde plus ancienne du même jour de la semaine (d'une semaine précédente) : elle est acceptée, mais sa date est affichée à la restauration. Renouveler le jeton d'un seul tenant exige aujourd'hui de changer le secret commun, donc de retélécharger la pile de tous les tenants (§ 7).
+
+## ADR-012 — Amorçage : un seul premier serveur, désigné par le portail
+
+**Contexte.** Au premier démarrage, chaque machine lisait au portail la liste des machines déjà annoncées ; liste vide, elle créait un cluster etcd. Une machine ne s'annonce qu'une fois sa pile démarrée : cinq serveurs installés en même temps lisaient tous une liste vide et créaient cinq clusters, donc cinq primaires et cinq DEK. Deux autres défauts de l'amorçage : une machine refusée par la licence entrait quand même dans etcd et Patroni, et une machine déjà installée interrogeait le portail à chaque relance de la pile, au point de ne pas démarrer s'il était injoignable.
+
+| # | Sujet | Décision | Options écartées |
+|---|---|---|---|
+| 1 | Désignation | **Le portail désigne un seul premier serveur par tenant** (`POST /api/devices/amorcage/`), sous verrou de la ligne du tenant, avec une contrainte d'unicité en base. Les autres machines reçoivent son IP et attendent que son etcd réponde | Découverte entre machines sur le réseau local : ce serait une élection écrite à la main (règle n° 2), avant tout quorum |
+| 2 | Identité | La machine est connue par son **IP LAN**, comme dans etcd ; la réservation disparaît à sa première annonce | UUID d'installation : celui du nœud n'existe pas encore à ce stade |
+| 3 | Fondateur abandonné | **Aucune expiration automatique.** Un fondateur lent, remplacé puis revenu, créerait un second cluster. Un opérateur supprime la réservation dans `/admin/`, après s'être assuré que la machine n'a pas créé de cluster | Expiration après un délai |
+| 4 | DEK | La même décision désigne la machine qui génère la DEK. `amane-init` l'écrit dans `noeud.env`, qui l'emporte sur le `NODE_MODE` du `.env` | Laisser l'installeur en décider par une lecture du portail : même course |
+| 5 | Témoin | Un témoin ne fonde jamais le cluster : il attend un serveur | |
+| 6 | Licence | Sièges et validité contrôlés **avant** etcd ; un siège accordé est réservé une heure. Un refus arrête l'amorçage aussitôt | |
+| 7 | Redémarrage | Une machine qui a ses données etcd **n'interroge plus le portail** | |
+| 8 | Ajouts à etcd | **Un membre à la fois**, sous un verrou etcd : un ajout pendant qu'un autre membre n'a pas démarré fausserait la configuration de ce dernier | |
+
+**Conséquences.** Le portail doit être joignable pour installer une machine (c'était déjà le cas), jamais pour la relancer. Avec un portail antérieur, l'orchestrateur garde l'ancien comportement et le signale dans ses journaux : mettre le portail à jour en premier. La protection prend effet après republication de l'image de l'orchestrateur et téléchargement de la nouvelle pile.
+
+**Limites.** Une machine déjà entrée dans le cluster n'en est pas retirée si la licence est réduite ensuite. Le retrait définitif d'un serveur reste manuel (`etcdctl member remove`).
+
+**Vérification.** Essai du 2026-12-02 (`docs/tests/artifacts-amorcage/essai-simultane.txt`) : portail sur PostgreSQL, binaires réels, une machine simulée par adresse de bouclage, etcd 3.5.21. Cinq installations simultanées : 5 clusters avec l'ancien orchestrateur, 1 seul avec le nouveau, une seule machine désignée pour la DEK. Trois machines de plus en même temps sur une licence de 7 postes : deux entrent, la troisième est refusée avant etcd. L'essai ne couvre ni Patroni, ni le nœud, ni Docker : à rejouer au banc. HA-06 ne couvrait pas ce cas (la seconde machine y connaît déjà la première).
 
 # 4. Tri du dépôt
 
@@ -1082,7 +1105,7 @@ Après la remise à zéro, jose a été réinstallé en premier serveur, puis en
 | Taille des sauvegardes | L'export est chiffré en mémoire en un seul bloc (limite pratique : quelques centaines de Mo). Au-delà : chiffrement par morceaux en flux | ADR-008 |
 | Renouvellement du jeton d'un tenant | Le jeton dérive du seul secret commun : en cas de fuite du jeton d'un tenant, le renouveler oblige à changer le secret et à retélécharger la pile de tous les tenants. Piste : un compteur de génération par tenant inclus dans le HMAC, incrémenté par le portail | ADR-011 |
 | Relais à secret unique | Le secret commun est la clé de tous les jetons : sa fuite côté portail ou relais rouvre l'accès aux blobs (toujours chiffrés) de tous les tenants. Le garder hors du dépôt, dans les `.env` du portail et du relais | ADR-011 |
-| **Refus de licence sans effet sur le cluster** | Un serveur au-delà du nombre de postes est refusé et désactivé par le portail (`devices/api_register.py`), mais ni le nœud ni l'orchestrateur n'agissent sur ce refus : l'amorçage le fait entrer dans etcd et Patroni, et il sert l'application. À confirmer sur le banc (test E1), puis faire respecter le refus par l'amorçage | Licences, ADR-005 |
+| Refus de licence après l'installation | Une nouvelle machine hors licence n'entre plus dans le cluster (ADR-012). Reste : une machine déjà membre n'est pas retirée quand la licence est réduite ou la machine désactivée au portail. À confirmer sur le banc (test E1) | Licences, ADR-012 |
 | Superutilisateur joignable depuis le réseau de l'application | HAProxy, attaché au réseau de l'application, mène au primaire pour tous les rôles. Défense en profondeur : restreindre par `pg_hba` le réseau de l'application au seul rôle `application` | ADR-008 |
 | Sauvegarde sur un serveur non enrôlé | Un primaire sans DEK ne sauvegarde pas (il le signale dans ses journaux). Alerter le portail ? | ADR-008 |
 | Vulnérabilités préexistantes | `govulncheck` signale 12 vulnérabilités atteignables antérieures à 2b : bibliothèque standard (toolchain 1.27.0), `golang.org/x/net`, `google.golang.org/grpc` | Commit de mise à jour dédié |

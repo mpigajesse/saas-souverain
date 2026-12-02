@@ -1,0 +1,21 @@
+Installations simultanées (ADR-012), 2026-12-02
+Portail sur PostgreSQL 18, binaires réels de l'orchestrateur, etcd 3.5.21,
+une machine simulée par adresse de bouclage. Ni Docker, ni Patroni, ni ss-node.
+
+ANCIEN ORCHESTRATEUR (3f22b1d), 5 machines en même temps
+  .11  new   .12  new   .13  new   .14  new   .15  new
+  => clusters etcd distincts : 5
+
+NOUVEL ORCHESTRATEUR, 5 machines en même temps
+  .15  new       NODE_MODE=active    1,7 s
+  .12  existing  NODE_MODE=passive   3,9 s
+  .11  existing  NODE_MODE=passive  17,8 s
+  .14  existing  NODE_MODE=passive  28,0 s
+  .13  existing  NODE_MODE=passive  38,1 s
+  => clusters etcd distincts : 1
+
+PUIS 3 machines de plus en même temps, licence de 7 postes
+  .17  existing  NODE_MODE=passive   6,4 s
+  .16  existing  NODE_MODE=passive  16,7 s
+  .18  refusée en 0,9 s : Nombre maximum de postes atteint (7/7). (licence_exceeded)
+  => clusters etcd distincts : 1 (7 membres)

@@ -159,6 +159,7 @@ Authentification par **session + CSRF**. Toute écriture exige l'en-tête `X-CSR
 | Méthode | URL | Rôle |
 | :--- | :--- | :--- |
 | POST | `/api/devices/register/` | Annonce d'un nœud ou d'un témoin (`tenant_token` + `installation_id`, états V3) |
+| POST | `/api/devices/amorcage/` | Fonder ou rejoindre le cluster, avant le premier démarrage d'etcd (ADR-012) |
 | GET | `/api/devices/cluster-status/?token=<REGISTRATION_TOKEN>` | Pairs du cluster ; `400` sans `token` |
 | GET | `/api/tenants/pme/compose/?token=…&type=serveur\|temoin` | Pile de la machine, appelée par l'installeur |
 | GET | `/api/node-image/telecharger/?token=…` | Image du nœud pour une installation hors ligne |
