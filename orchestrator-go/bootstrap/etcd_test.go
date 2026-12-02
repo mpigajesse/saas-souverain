@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -188,5 +189,25 @@ func TestEcrireEnvRefuseLesApostrophes(t *testing.T) {
 	err := ecrireEnv(filepath.Join(t.TempDir(), "x.env"), [][2]string{{"A", "l'injection"}}, 0o644)
 	if err == nil {
 		t.Fatal("une valeur contenant une apostrophe doit être refusée")
+	}
+}
+
+func TestAPIClientListerAgainstEtcd(t *testing.T) {
+	// Le client réel joint etcd sur le port 2379 de l'IP donnée.
+	endpoints := os.Getenv("AMANE_TEST_ETCD")
+	if endpoints == "" {
+		t.Skip("AMANE_TEST_ETCD non défini — intégration etcd réelle ignorée")
+	}
+	hote, port, err := net.SplitHostPort(strings.TrimPrefix(endpoints, "http://"))
+	if err != nil || port != "2379" {
+		t.Skipf("etcd de test hors du port 2379 (%s) : APIClient vise toujours 2379", endpoints)
+	}
+	membres, err := APIClient{Delai: 5 * time.Second}.Lister(context.Background(), hote)
+	if err != nil || len(membres) == 0 || membres[0].Nom == "" || len(membres[0].PeerURLs) == 0 {
+		t.Fatalf("liste des membres : %+v, %v", membres, err)
+	}
+	// Une IP sans etcd : erreur, pas de liste vide trompeuse.
+	if _, err := (APIClient{Delai: 500 * time.Millisecond}).Lister(context.Background(), "192.0.2.1"); err == nil {
+		t.Fatal("une IP injoignable doit remonter une erreur")
 	}
 }

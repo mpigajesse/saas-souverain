@@ -140,6 +140,13 @@ func jetonCluster(jeton string) string {
 // cmdTemoin signale régulièrement le témoin etcd au portail (il n'a pas de
 // nœud AMANE pour le faire à sa place). Seules des métadonnées sont envoyées.
 func cmdTemoin(args []string) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return lancerTemoin(ctx, args)
+}
+
+// lancerTemoin signale le témoin jusqu'à l'annulation de ctx.
+func lancerTemoin(ctx context.Context, args []string) int {
 	fs := flag.NewFlagSet("temoin", flag.ExitOnError)
 	urlPortail := fs.String("portail", "", "URL du portail éditeur")
 	jeton := fs.String("jeton", "", "jeton d'enregistrement du tenant (sinon variable AMANE_JETON)")
@@ -150,9 +157,6 @@ func cmdTemoin(args []string) int {
 	fs.Parse(args)
 	*jeton = jetonEnregistrement(*jeton)
 	logger := loggerJSON()
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	id, err := portail.IdentifiantInstallation(*fichierID)
 	if err != nil {

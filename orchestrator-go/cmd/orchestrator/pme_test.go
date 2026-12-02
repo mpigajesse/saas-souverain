@@ -17,6 +17,7 @@ import (
 	"github.com/amane/orchestrator-go/bootstrap"
 	"github.com/amane/orchestrator-go/consensus"
 	"github.com/amane/orchestrator-go/portail"
+	clientv3 "go.etcd.io/etcd/client/v3"
 )
 
 var logDiscret = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -147,6 +148,86 @@ func TestCmdInitPairsDuPortailInjoignables(t *testing.T) {
 	}
 	if _, err := os.Stat(config); err == nil {
 		t.Fatal("aucune configuration etcd ne doit être écrite")
+	}
+}
+
+func TestLancerTemoinSignaleLeTemoinJusquALArret(t *testing.T) {
+	var annonces atomic.Int32
+	var corps atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		corps.Store(string(b))
+		annonces.Add(1)
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer srv.Close()
+	t.Setenv("AMANE_JETON", "jeton-temoin")
+	fichierID := filepath.Join(t.TempDir(), "temoin", "installation-id")
+	ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
+	defer cancel()
+	code := lancerTemoin(ctx, []string{"-portail", srv.URL, "-ip", "192.168.1.30", "-nom", "temoin-a",
+		"-identifiant", fichierID, "-periode", "50ms"})
+	if code != 0 {
+		t.Fatalf("code de sortie %d", code)
+	}
+	if annonces.Load() < 2 {
+		t.Fatalf("annonces périodiques attendues, reçues : %d", annonces.Load())
+	}
+	c, _ := corps.Load().(string)
+	for _, attendu := range []string{`"node_kind":"temoin"`, `"tenant_token":"jeton-temoin"`, `"node_addr":"192.168.1.30:2379"`} {
+		if !strings.Contains(c, attendu) {
+			t.Errorf("annonce sans %s : %s", attendu, c)
+		}
+	}
+	if _, err := os.Stat(fichierID); err != nil {
+		t.Fatalf("identifiant d'installation non créé : %v", err)
+	}
+}
+
+func clientEtcdDeTest(t *testing.T) *clientv3.Client {
+	t.Helper()
+	endpoints := os.Getenv("AMANE_TEST_ETCD")
+	if endpoints == "" {
+		t.Skip("AMANE_TEST_ETCD non défini — intégration etcd réelle ignorée")
+	}
+	cli, err := consensus.NewClient([]string{endpoints})
+	if err != nil {
+		t.Fatalf("client etcd: %v", err)
+	}
+	t.Cleanup(func() { cli.Close() })
+	return cli
+}
+
+func TestProvisionnerSansPrimaireAttendSansEchouer(t *testing.T) {
+	// Aucun membre Patroni sous ce scope : la provision attend un primaire et
+	// rend la main proprement à l'annulation, sans paniquer ni boucler.
+	cli := clientEtcdDeTest(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	debut := time.Now()
+	provisionner(ctx, cli, "scope-sans-primaire-"+strconv.FormatInt(time.Now().UnixNano(), 36),
+		bootstrap.Secrets{Superutilisateur: "su", Replication: "re", Amane: "am", PgAdmin: "pa"}, logDiscret)
+	if d := time.Since(debut); d > 6*time.Second {
+		t.Fatalf("provisionner n'a pas rendu la main à l'annulation (%v)", d)
+	}
+}
+
+func TestProduireSecretsApplicationNEcritRienSansPrimaire(t *testing.T) {
+	cli := clientEtcdDeTest(t)
+	cli.Delete(context.Background(), bootstrap.CleSecretApplication)
+	t.Cleanup(func() { cli.Delete(context.Background(), bootstrap.CleSecretApplication) })
+	chemin := filepath.Join(t.TempDir(), "application.env")
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	produireSecretsApplication(ctx, cli, chemin, "scope-sans-primaire-"+strconv.FormatInt(time.Now().UnixNano(), 36),
+		bootstrap.Secrets{Superutilisateur: "su", Replication: "re", Amane: "am", PgAdmin: "pa"}, logDiscret)
+	if _, err := os.Stat(chemin); err == nil {
+		t.Fatal("identifiants de l'application écrits alors qu'aucun primaire n'a créé sa base")
+	}
+	// Le mot de passe de l'application est créé une fois dans etcd.
+	r, err := cli.Get(context.Background(), bootstrap.CleSecretApplication)
+	if err != nil || len(r.Kvs) != 1 {
+		t.Fatalf("secret de l'application absent d'etcd : %v", err)
 	}
 }
 

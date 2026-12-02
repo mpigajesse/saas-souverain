@@ -57,6 +57,52 @@ func TestEcrireEnvPgAdminSeulSonMotDePasse(t *testing.T) {
 	}
 }
 
+func TestEcrireEnvApplication(t *testing.T) {
+	chemin := filepath.Join(t.TempDir(), "secrets-application", "application.env")
+	if err := EcrireEnvApplication(chemin, "application", "mdp-app", "amane-haproxy", "5000", "application"); err != nil {
+		t.Fatalf("écriture: %v", err)
+	}
+	b, _ := os.ReadFile(chemin)
+	for _, attendu := range []string{
+		"export AMANE_APP_DB_UTILISATEUR='application'",
+		"export AMANE_APP_DB_MOT_DE_PASSE='mdp-app'",
+		"export AMANE_APP_DB_HOTE='amane-haproxy'",
+		"export AMANE_APP_DB_PORT='5000'",
+		"export AMANE_APP_DB_BASE='application'",
+	} {
+		if !strings.Contains(string(b), attendu) {
+			t.Errorf("ligne absente : %q", attendu)
+		}
+	}
+	// Une valeur non exportable (apostrophe) est refusée plutôt qu'échappée.
+	if err := EcrireEnvApplication(chemin, "application", "mdp'app", "h", "1", "b"); err == nil {
+		t.Fatal("valeur contenant une apostrophe acceptée")
+	}
+}
+
+func TestObtenirSecretApplicationAgainstEtcd(t *testing.T) {
+	endpoints := os.Getenv("AMANE_TEST_ETCD")
+	if endpoints == "" {
+		t.Skip("AMANE_TEST_ETCD non défini — intégration etcd réelle ignorée")
+	}
+	cli, err := consensus.NewClient([]string{endpoints})
+	if err != nil {
+		t.Fatalf("client etcd: %v", err)
+	}
+	defer cli.Close()
+	ctx := context.Background()
+	cli.Delete(ctx, CleSecretApplication)
+	defer cli.Delete(ctx, CleSecretApplication)
+	premier, err := ObtenirSecretApplication(ctx, cli)
+	if err != nil || len(premier) < 16 {
+		t.Fatalf("création: %q, %v", premier, err)
+	}
+	second, err := ObtenirSecretApplication(ctx, cli)
+	if err != nil || second != premier {
+		t.Fatalf("le secret doit être stable d'une machine à l'autre : %q puis %q (%v)", premier, second, err)
+	}
+}
+
 func TestPreparerDossiers(t *testing.T) {
 	d := t.TempDir()
 	secrets, hap := filepath.Join(d, "secrets"), filepath.Join(d, "haproxy")
