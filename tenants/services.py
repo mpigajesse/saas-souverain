@@ -210,6 +210,8 @@ def build_compose_response(request, tenant: Tenant, type_machine: str = 'serveur
         # Application externe hébergée (étape 3) : None si le tenant n'en a pas.
         'application': pour_compose(manifeste, registre) if manifeste else None,
         'relay_url': getattr(settings, 'RELAY_URL', 'http://localhost:8080'),
+        # Machines reliées par WireGuard (F2b) : mode de tout le cluster.
+        'maillage': tenant.maillage,
         'generated_at': datetime.now().strftime('%d/%m/%Y à %H:%M'),
     }).content.decode('utf-8')
 
@@ -273,6 +275,8 @@ def build_installeur_response(request, tenant: Tenant, os_type: str, type_machin
         # déposé dans le `.env` protégé, jamais dans le compose, que le seul
         # jeton d'enregistrement permet de télécharger (F3).
         'jeton_relais': jeton_relais(tenant.id) if type_machine == 'serveur' else '',
+        # Machines reliées par WireGuard (F2b) : mode de tout le cluster.
+        'maillage': tenant.maillage,
         'generated_at': datetime.now().strftime('%d/%m/%Y à %H:%M'),
         # Variante sans accent pour l'en-tête du .bat : « à » est un caractère
         # multi-octets, et le .bat doit rester en ASCII pur (cf. `nom_ascii`).

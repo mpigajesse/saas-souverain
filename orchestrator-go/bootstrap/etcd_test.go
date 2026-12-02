@@ -77,6 +77,45 @@ func TestPremiereMachineCreeLeCluster(t *testing.T) {
 	}
 }
 
+// F2b : avec le maillage, etcd n'annonce que des adresses du tunnel.
+func TestMaillageAdressesDuTunnel(t *testing.T) {
+	api := &fausseAPI{joignables: map[string][]MembreEtcd{
+		"amane-maillage:21001": {{Nom: "poste-a", PeerURLs: []string{"http://amane-maillage:22001"}}},
+	}}
+	o := options(t, "amane-maillage:21001")
+	o.URLClient, o.URLPair = "http://amane-maillage:21002", "http://amane-maillage:22002"
+	plan, err := PreparerEtcd(context.Background(), o, api, logDiscret)
+	if err != nil || plan.Cluster != "poste-a=http://amane-maillage:22001,poste-b=http://amane-maillage:22002" {
+		t.Fatalf("plan inattendu : %+v, %v", plan, err)
+	}
+	if cfg := lireConfig(t, o); strings.Contains(cfg, o.IP) || !strings.Contains(cfg, "ETCD_ADVERTISE_CLIENT_URLS='http://amane-maillage:21002'") {
+		t.Fatalf("adresse LAN annoncée :\n%s", cfg)
+	}
+	// Redémarrage : configuration conservée, même adresse.
+	if err := os.MkdirAll(filepath.Join(o.DossierDonnees, "member"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if plan, err := PreparerEtcd(context.Background(), o, api, logDiscret); err != nil || !plan.DejaInitialise {
+		t.Fatalf("redémarrage : %+v, %v", plan, err)
+	}
+}
+
+// Une machine installée sans maillage ne passe pas au tunnel en silence : ses
+// pairs la chercheraient sur des ports qui ne sont plus publiés.
+func TestMaillageRefuseUnClusterSurLeLAN(t *testing.T) {
+	o := options(t)
+	if _, err := PreparerEtcd(context.Background(), o, &fausseAPI{}, logDiscret); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(o.DossierDonnees, "member"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	o.URLPair = "http://amane-maillage:22001"
+	if _, err := PreparerEtcd(context.Background(), o, &fausseAPI{}, logDiscret); !errors.Is(err, ErrAncienneAdresse) {
+		t.Fatalf("refus attendu, reçu %v", err)
+	}
+}
+
 func TestSeulementSoiMemeDansLesPairs(t *testing.T) {
 	plan, err := PreparerEtcd(context.Background(), options(t, "192.168.1.20", " "), &fausseAPI{}, logDiscret)
 	if err != nil || plan.Etat != "new" {

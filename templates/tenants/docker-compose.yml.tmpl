@@ -6,7 +6,9 @@
 # installeurs Windows et Linux la téléchargent depuis le portail ; Windows et
 # Linux déploient donc rigoureusement les mêmes services.
 #
-#   amane-init          amorçage (une fois par démarrage) : rejoint ou crée le
+{% if maillage %}#   amane-maillage      tunnel WireGuard entre les machines (F2b) : seul port du
+#                       cluster ouvert sur le réseau, 51820/udp
+{% endif %}#   amane-init          amorçage (une fois par démarrage) : rejoint ou crée le
 #                       cluster etcd sur le réseau local de la PME
 #   amane-etcd          consensus Raft : décide qui est primaire
 #   amane-postgresql    PostgreSQL 17 piloté par Patroni (Spilo)
@@ -42,7 +44,43 @@ networks:
     internal: true
 {% endif %}
 services:
-  amane-init:
+{% if maillage %}  # Tunnel WireGuard entre les machines du cluster (F2b), en espace
+  # utilisateur : ni module noyau, ni capacité, ni interface sur la machine.
+  # Seul port du cluster ouvert sur le réseau, et muet pour qui n'a pas la clé
+  # d'une machine. Les conteneurs joignent la machine N par
+  # amane-maillage:2100N (etcd), 2200N (pairs etcd), 2300N (PostgreSQL) et
+  # 2400N (Patroni).
+  amane-maillage:
+    image: {{ images.orchestrateur }}
+    container_name: amane-maillage
+    restart: unless-stopped
+    networks: [amane]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    command:
+      - maillage
+      - -nom=${NODE_HOSTNAME}
+      - -ip=${NODE_IP}
+      - -portail=${SAAS_URL}
+      - -postgresql=amane-postgresql
+    environment:
+      AMANE_JETON: "${REGISTRATION_TOKEN}"
+      AMANE_CA_PEM_B64: "${AMANE_CA_PEM_B64:-}"
+    ports:
+      - "${NODE_IP:?NODE_IP absent du .env}:51820:51820/udp"
+    volumes:
+      # Clé privée et code de cluster : montés ici et nulle part ailleurs.
+      - maillage-prive:/amane/maillage-prive
+      - maillage:/amane/maillage
+    healthcheck:
+      test: ["CMD", "test", "-f", "/amane/maillage/membres.json"]
+      interval: 3s
+      timeout: 2s
+      # Le premier démarrage attend le portail.
+      retries: 200
+
+{% endif %}  amane-init:
     image: {{ images.orchestrateur }}
     container_name: amane-init
     # Root le temps de l'amorçage : il prépare les droits des volumes partagés.
@@ -53,7 +91,8 @@ services:
       - init
       - -nom=${NODE_HOSTNAME}
       - -ip=${NODE_IP}
-      - -portail=${SAAS_URL}
+{% if maillage %}      - -maillage=/amane/maillage
+{% endif %}      - -portail=${SAAS_URL}
       - -jeton=${REGISTRATION_TOKEN}
       - -dossier-secrets=/amane/secrets
       - -dossier-haproxy=/amane/haproxy
@@ -68,8 +107,11 @@ services:
       - etcd-conf:/amane/etcd
       - secrets:/amane/secrets
       - haproxy:/amane/haproxy
-{% if application.base %}      - amane-bin:/amane/bin
+{% if maillage %}      - maillage:/amane/maillage:ro
+{% endif %}{% if application.base %}      - amane-bin:/amane/bin
       - secrets-application:/amane/secrets-application
+{% endif %}{% if maillage %}    depends_on:
+      amane-maillage: { condition: service_healthy }
 {% endif %}
   amane-etcd:
     image: {{ images.etcd }}
@@ -78,13 +120,15 @@ services:
     networks: [amane]
     # Configuration (ETCD_*) produite par l'amorçage.
     command: ["sh", "-c", ". /amane/etcd/etcd.env && exec etcd"]
-    # Publiés sur l'IP de la machine seulement, pas sur toutes ses interfaces
+{% if maillage %}    # Aucun port publié (F2b) : etcd, sans authentification, n'est joint par
+    # les autres machines que dans le tunnel (amane-maillage).
+{% else %}    # Publiés sur l'IP de la machine seulement, pas sur toutes ses interfaces
     # (F2) : etcd n'a pas d'authentification, il ne doit être joint que par
     # les machines du cluster.
     ports:
       - "${NODE_IP:?NODE_IP absent du .env}:2379:2379"
       - "${NODE_IP:?NODE_IP absent du .env}:2380:2380"
-    volumes:
+{% endif %}    volumes:
       - etcd-data:/etcd-data
       - etcd-conf:/amane/etcd
     healthcheck:
@@ -130,29 +174,34 @@ services:
     hostname: "${NODE_HOSTNAME}"
     restart: unless-stopped
     networks: [amane]
-    # Réplication et API Patroni, jointes par les autres serveurs : IP de la
+{% if maillage %}    # Aucun port publié (F2b) : réplication et API Patroni passent par le tunnel.
+{% else %}    # Réplication et API Patroni, jointes par les autres serveurs : IP de la
     # machine seulement (F2).
     ports:
       - "${NODE_IP:?NODE_IP absent du .env}:5432:5432"
       - "${NODE_IP:?NODE_IP absent du .env}:8008:8008"
-    # Mots de passe du cluster, écrits par l'orchestrateur local.
+{% endif %}    # Mots de passe du cluster, écrits par l'orchestrateur local.
     command:
       - /bin/sh
       - -c
-      - until [ -f /amane/secrets/postgresql.env ]; do sleep 1; done; . /amane/secrets/postgresql.env; exec /bin/sh /launch.sh init
+      - until [ -f /amane/secrets/postgresql.env ]; do sleep 1; done; . /amane/secrets/postgresql.env; {% if maillage %}. /amane/maillage/maillage.env; {% endif %}exec /bin/sh /launch.sh init
     environment:
       SCOPE: amane
       PATRONI_NAME: "${NODE_HOSTNAME}"
       ETCD3_HOSTS: "amane-etcd:2379"
       PATRONI_RESTAPI_LISTEN: 0.0.0.0:8008
       PATRONI_POSTGRESQL_LISTEN: 0.0.0.0:5432
-      # Adresses annoncées aux autres machines : l'IP LAN, pas celle du
+{% if maillage %}      # Adresses annoncées aux autres machines : celles du tunnel, lues dans
+      # maillage.env (RESTAPI_CONNECT_ADDRESS, PG_CONNECT_ADDRESS).
+      # Connexions sans TLS admises : elles ne quittent la machine que dans le
+      # tunnel WireGuard (ADR-004, décision 6).
+{% else %}      # Adresses annoncées aux autres machines : l'IP LAN, pas celle du
       # conteneur (Spilo lit ces variables, et non les PATRONI_*).
       RESTAPI_CONNECT_ADDRESS: "${NODE_IP}:8008"
       PG_CONNECT_ADDRESS: "${NODE_IP}:5432"
-      # Connexions non chiffrées admises sur le réseau PME ; chiffrement entre
-      # machines : mesh WireGuard, étape 4 (ADR-004, décision 6).
-      ALLOW_NOSSL: "true"
+      # Connexions non chiffrées admises sur le réseau PME : en clair entre
+      # machines sans le maillage (F2b).
+{% endif %}      ALLOW_NOSSL: "true"
       SPILO_CONFIGURATION: |
         bootstrap:
           dcs:
@@ -172,7 +221,8 @@ services:
     volumes:
       - pg-data:/home/postgres/pgdata
       - secrets:/amane/secrets:ro
-    depends_on:
+{% if maillage %}      - maillage:/amane/maillage:ro
+{% endif %}    depends_on:
       amane-etcd: { condition: service_healthy }
 
   amane-haproxy:
@@ -300,7 +350,9 @@ services:
     depends_on: [amane-haproxy]
 
 volumes:
-  etcd-data:
+{% if maillage %}  maillage-prive:
+  maillage:
+{% endif %}  etcd-data:
   etcd-conf:
   secrets:
   haproxy:

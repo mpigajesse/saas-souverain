@@ -35,17 +35,18 @@ avant/après, commit.
 | État | Nombre | Points |
 |---|---:|---|
 | 🟢 Corrigé | 23 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé), ED-01, REP-01 |
-| 🟡 Corrigé en partie | 7 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), S3 (HTTPS disponible, bascule S3c au banc), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
-| 🔴 Ouvert | 3 | Lot 4 : F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
+| 🟡 Corrigé en partie | 8 | F2 (liaison `NODE_IP`, pare-feu Windows), F2b (maillage WireGuard prêt et prouvé, désactivé par défaut), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), S3 (HTTPS disponible, bascule S3c au banc), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
+| 🔴 Ouvert | 2 | Bascule des images : F3b ; F4b (cluster en non-root) |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
-en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **218 tests** (SQLite ; 196
-rejoués aussi sur PostgreSQL), `orchestrator-go` **14 paquets**, Rust `spike` (5 paquets) et
+en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **231 tests** (SQLite ; 196
+rejoués aussi sur PostgreSQL), `orchestrator-go` **15 paquets**, Rust `spike` (5 paquets) et
 `core-rust` verts.
 
 **Ce qui reste demande une décision ou le banc, pas seulement du code** :
-1. **Lot 4** : F2b (maillage WireGuard, décidé) ; bascule HTTPS S3c au banc,
+1. **Lot 4** : F2b, activer le maillage (`MAILLAGE_WIREGUARD`) après
+   publication des images et réinstaller les clusters du banc ; bascule HTTPS S3c au banc,
    avec `REGISTRE_TLS` (REG-01, S4) ; certificat de la console `ss-node` ;
 2. **Bascule des images** (F3b, F1b) : republier l'image de l'orchestrateur,
    puis appliquer au gabarit les modifications listées dans « Bascule à la
@@ -69,7 +70,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans connexion (mode bureau), avec tous les mots de passe PostgreSQL dans son environnement | Critique | 2 | 🟢 Corrigé (`bd0ba02`) |
 | F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🟡 Orchestrateur prêt (`a10d11e`) ; gabarit à basculer avec F3b |
 | F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés (`de18341`) ; filtrage Linux : F2b ; authentification et TLS : lot 4 |
-| F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🔴 Ouvert — traité par le maillage WireGuard (décision du 2026-12-01) |
+| F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🟡 Maillage WireGuard prêt, désactivé par défaut ; prouvé sur trois machines simulées. Reste : publier, activer, réinstaller les clusters |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
 | S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 S3a et S3b faits : HTTPS disponible (Caddy, CA interne), CA distribuée par les installeurs ; bascule (S3c) à suivre |
@@ -1924,6 +1925,61 @@ script exact** de l'étape du workflow.
   couverte par l'accusé (`orchestrator-go/replication/relay.go`).
 - **Preuve** : `TestRelayOperationPendantLEnvoiJamaisPerdue` — avant : échec au
   tour 2 (« à envoyer = [] ») ; après : OK, accusés ancien et maximal compris.
+
+### 2026-12-02 — F2b — Maillage WireGuard entre les machines d'une PME
+
+- **Constat avant** (banc, pile générée telle quelle) : depuis n'importe quelle
+  machine du réseau local, `etcdctl --endpoints <IP>:2379 get --prefix /amane`
+  rend, **sans aucun identifiant**, les mots de passe du superutilisateur
+  PostgreSQL, de la réplication, du rôle `amane` et de pgAdmin. etcd et l'API
+  Patroni circulent en clair ; la réplication PostgreSQL était déjà en TLS.
+- **Correctif** (ADR-012) : `orchestrator-go/maillage`, conteneur
+  `amane-maillage`. WireGuard officiel en espace utilisateur : ni module noyau,
+  ni `NET_ADMIN`, ni interface sur l'hôte ; `cap_drop: ALL`, système de fichiers
+  en lecture seule. La pile ne publie plus que **51820/udp** (et l'interface du
+  nœud) ; etcd, PostgreSQL et Patroni annoncent des adresses du tunnel.
+- **Qui peut entrer** (décision de l'utilisateur, 2026-12-02) : un **code de
+  cluster** de 120 bits, créé par la première machine et saisi sur les autres.
+  Les clés publiques passent par le portail (`/api/devices/maillage/`), qui ne
+  connaît pas le code : il ne peut ni ajouter une machine, ni en modifier une, ni
+  faire créer un second cluster à une machine qui a reçu le code.
+- **Preuve après**, sur trois machines simulées (vrai portail, vrais installeurs
+  Linux, deux serveurs et un témoin) :
+  - 2379, 2380, 5432 et 8008 fermés sur toutes les machines ; une capture ne
+    montre entre elles que de l'UDP 51820 (et l'ARP), aucune clé etcd ;
+  - sans code, code mal recopié, code d'un autre cluster : refus avec le motif ;
+  - perte brutale de la machine du primaire, huit fois en alternant : écritures
+    reprises en **4,5 à 6,6 s**, aucune ligne validée perdue (mode LAN, même banc,
+    trois fois : 4,9 à 7,2 s) ; machine revenue et synchrone en 13 à 21 s (LAN :
+    11 s) ;
+  - portail arrêté : une machine redémarre et se resynchronise (9 s) ;
+  - conteneur du tunnel recréé à une autre adresse, pile arrêtée puis relancée,
+    installeur relancé : cluster synchrone, aucune question posée ;
+  - Docker Desktop : deux tunnels reliés par le relais UDP de l'hôte, après 100 s
+    de repos et après redémarrage de chacun ;
+  - installeur Windows : fragments rendus exécutés par `cmd.exe` avec un faux
+    `docker` (première machine, code faux puis ressaisi, caractères spéciaux,
+    machine enrôlée) ; l'installeur entier n'a pas été exécuté sous Windows ;
+  - sortie brute : `docs/tests/artifacts-securite/f2b-maillage.txt` (registre, A-10).
+- **Deux défauts trouvés par le banc, pas par les tests unitaires**, corrigés :
+  - HAProxy ne gardait qu'un serveur : tous les membres ont l'adresse du tunnel
+    local et ne diffèrent que par le port (`resolve-opts allow-dup-ip`) ;
+  - bascule en 22 à 25 s : le tunnel local répond toujours, donc une machine
+    éteinte paraissait connectée mais muette. Il interroge désormais ses pairs
+    chaque seconde et, après 3 s de silence, coupe et refuse leurs connexions.
+- **Compatibilité** : mode par tenant (`Tenant.maillage`), choisi à la création
+  d'après `MAILLAGE_WIREGUARD` (`False` par défaut) ; les tenants existants gardent
+  le leur et leur pile est inchangée. Le mode est figé tant que des machines sont
+  actives, et `init` refuse un etcd créé sur une autre adresse.
+- **Reste** :
+  - publier l'image de l'orchestrateur, **puis** activer `MAILLAGE_WIREGUARD` ;
+  - un cluster déjà installé ne passe pas au tunnel : il se réinstalle ;
+  - retirer une machine volée du maillage n'est pas prévu : elle connaît le code
+    et garde sa clé. Aujourd'hui, réinstaller le cluster avec un code neuf ;
+  - essai sur de vraies machines, dont Docker Desktop sous Windows et Tailscale ;
+  - `orchestrator-go/mesh` et `cmd/wgmesh`, première ébauche jamais déployée
+    (découverte par etcd, qui doit lui-même passer dans le tunnel), sont
+    remplacés par `maillage` : à supprimer.
 
 ---
 

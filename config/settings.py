@@ -263,6 +263,11 @@ REGISTRY_PORT = config('REGISTRY_PORT', default='5000')
 # avec la bascule HTTPS (S3c) : les PME doivent relancer leur installeur.
 REGISTRE_TLS = config('REGISTRE_TLS', default=False, cast=bool)
 
+# Maillage WireGuard des clusters PME (F2b) : mode des NOUVEAUX tenants. Les
+# tenants existants gardent le leur (champ `maillage`). À n'activer qu'après
+# avoir publié une image d'orchestrateur qui connaît la sous-commande `maillage`.
+MAILLAGE_WIREGUARD = config('MAILLAGE_WIREGUARD', default=False, cast=bool)
+
 # URL par laquelle le BACKEND joint le registre pour l'interroger. À ne pas
 # confondre avec l'hôte public ci-dessus : Django tourne dans un conteneur, d'où
 # l'IP LAN de la machine hôte n'est pas routable. Sonder « 10.x.x.x:5000 » depuis

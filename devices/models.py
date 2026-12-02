@@ -88,3 +88,22 @@ class Device(models.Model):
             .count()
         )
         return active_device_count <= active_license.seats
+
+
+class AnnonceMaillage(models.Model):
+    """Annonce d'une machine dans le maillage WireGuard de son cluster (F2b) :
+    texte opaque pour l'éditeur, scellé par le code de cluster de la PME
+    (`devices/api_maillage.py`). L'ordre des identifiants fait foi."""
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name='annonces_maillage')
+    cle = models.CharField(max_length=44, help_text='Clé publique WireGuard de la machine')
+    annonce = models.TextField()
+    publiee_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+        constraints = [
+            models.UniqueConstraint(fields=['tenant', 'cle'], name='annonce_maillage_unique_par_machine'),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.cle[:8]}… ({self.tenant.name})'

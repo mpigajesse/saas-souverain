@@ -16,7 +16,10 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/orchestrator ./cmd
 FROM alpine:3.20
 # Compte non privilégié : l'orchestrateur n'a besoin d'aucun droit root
 # (etcd et Patroni sont joints par le réseau).
-RUN adduser -D -H -u 10001 amane
+RUN adduser -D -H -u 10001 amane \
+    # Maillage (F2b) : un volume neuf reprend le propriétaire de ces dossiers.
+    && install -d -o amane -g amane -m 700 /amane/maillage-prive \
+    && install -d -o amane -g amane -m 755 /amane/maillage
 COPY --from=build /out/orchestrator /usr/local/bin/orchestrator
 USER amane
 EXPOSE 50051

@@ -9,14 +9,17 @@ Ces tests verrouillent les promesses de ce que le portail sert à une PME :
 - installeurs Windows et Linux qui déroulent les mêmes étapes, sans question
   sur le primaire.
 """
+import base64
 import json
 import re
 import tempfile
+import uuid
 from datetime import date
 from pathlib import Path
 
 import yaml
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from rest_framework import status
 
@@ -235,7 +238,7 @@ class InstalleursTests(BasePile):
 
     def test_pare_feu(self):
         serveur = self.textes('serveur')
-        self.assertIn('2379 2380 5432 8008', serveur['linux'][0])
+        self.assertIn('2379/tcp 2380/tcp 5432/tcp 8008/tcp', serveur['linux'][0])
         self.assertIn('-LocalPort 2379,2380', serveur['windows'][0])
         self.assertIn('-LocalPort 5432,8008', serveur['windows'][0])
 
@@ -1415,3 +1418,167 @@ class PortsDeLEditeurTests(TestCase):
                 if str(port).startswith('127.0.0.1:'):
                     continue
                 self.assertIn(str(port).rsplit(':', 1)[1], self.OUVERTS.get(nom, set()), f'{nom} : {port}')
+
+
+@override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.dummy.DummyCache'}})
+class MaillageTests(BasePile):
+    """F2b — machines reliées par WireGuard : aucun port TCP du cluster publié,
+    clé et code hors de portée du portail et des autres conteneurs."""
+
+    textes = InstalleursTests.textes
+
+    def setUp(self):
+        super().setUp()
+        Tenant.objects.filter(pk=self.tenant.pk).update(maillage=True)
+        self.tenant.refresh_from_db()
+
+    def pile(self, type_machine):
+        return yaml.safe_load(corps(self.compose(type_machine)))
+
+    def test_seul_le_tunnel_est_publie(self):
+        for type_machine, attendus in (
+            ('serveur', {'amane-maillage': ['${NODE_IP:?NODE_IP absent du .env}:51820:51820/udp'],
+                         'ss-node': ['${WEB_PORT:-9001}:${WEB_PORT:-9001}'],
+                         'pgadmin': ['127.0.0.1:5050:80']}),
+            ('temoin', {'amane-maillage': ['${NODE_IP:?NODE_IP absent du .env}:51820:51820/udp']}),
+        ):
+            services = self.pile(type_machine)['services']
+            self.assertEqual({n: s['ports'] for n, s in services.items() if s.get('ports')}, attendus)
+
+    def test_tunnel_sans_privilege_et_secrets_isoles(self):
+        for type_machine in ('serveur', 'temoin'):
+            services = self.pile(type_machine)['services']
+            tunnel = services['amane-maillage']
+            self.assertEqual(tunnel['cap_drop'], ['ALL'])
+            self.assertNotIn('cap_add', tunnel)
+            self.assertTrue(tunnel['read_only'])
+            montes = [n for n, s in services.items()
+                      if any(str(v).startswith('maillage-prive:') for v in s.get('volumes', []))]
+            self.assertEqual(montes, ['amane-maillage'])
+            for nom, s in services.items():
+                for v in s.get('volumes', []):
+                    if v.startswith('maillage:') and nom != 'amane-maillage':
+                        self.assertTrue(v.endswith(':ro'), (nom, v))
+
+    def test_adresses_annoncees_dans_le_tunnel(self):
+        services = self.pile('serveur')['services']
+        pg = services['amane-postgresql']
+        self.assertNotIn('RESTAPI_CONNECT_ADDRESS', pg['environment'])
+        self.assertNotIn('PG_CONNECT_ADDRESS', pg['environment'])
+        self.assertIn('. /amane/maillage/maillage.env; exec /bin/sh /launch.sh init', pg['command'][-1])
+        for type_machine in ('serveur', 'temoin'):
+            init = self.pile(type_machine)['services']['amane-init']
+            self.assertIn('-maillage=/amane/maillage', init['command'])
+            self.assertEqual(init['depends_on'], {'amane-maillage': {'condition': 'service_healthy'}})
+        self.assertNotIn('-postgresql=amane-postgresql', self.pile('temoin')['services']['amane-maillage']['command'])
+
+    def test_application_hebergee_hors_du_tunnel(self):
+        self.assertEqual(self.pile('serveur')['services']['amane-maillage']['networks'], ['amane'])
+
+    def test_installeurs(self):
+        for type_machine in ('serveur', 'temoin'):
+            textes = self.textes(type_machine)
+            linux, windows = textes['linux'][0], textes['windows'][0]
+            self.assertIn('PORTS="51820/udp"', linux)
+            self.assertNotRegex(linux, r'PORTS="[^"]*(2379|5432|8008)')
+            self.assertIn('-Protocol UDP -LocalPort 51820 -RemoteAddress LocalSubnet,100.64.0.0/10', windows)
+            self.assertNotRegex(windows, r'-LocalPort (2379|5432)')
+            windows.encode('ascii')
+            for texte in (linux, windows):
+                self.assertIn('-enregistrer-code', texte)
+                self.assertIn('-afficher-code', texte)
+                self.assertNotIn('{%', texte)
+
+    def test_sans_maillage_la_pile_est_inchangee(self):
+        Tenant.objects.filter(pk=self.tenant.pk).update(maillage=False)
+        for type_machine in ('serveur', 'temoin'):
+            textes = [corps(self.compose(type_machine))] + [t[0] for t in self.textes(type_machine).values()]
+            for texte in textes:
+                self.assertNotIn('51820', texte)
+                self.assertNotIn('amane-maillage', texte)
+
+    def test_mode_choisi_a_la_creation(self):
+        def creer(email):
+            return Tenant.objects.create(name='X', email=email, employee_count=1).maillage
+        self.assertFalse(creer('a@x.fr'))
+        with override_settings(MAILLAGE_WIREGUARD=True):
+            self.assertTrue(creer('b@x.fr'))
+
+    def test_mode_fige_avec_des_machines_actives(self):
+        self.tenant.maillage = False
+        self.tenant.clean()
+        machine = Device.objects.create(tenant=self.tenant, installation_id=uuid.uuid4())
+        with self.assertRaises(ValidationError):
+            self.tenant.clean()
+        Device.objects.filter(pk=machine.pk).update(is_active=False)
+        self.tenant.clean()
+
+
+@override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.dummy.DummyCache'}})
+class BoiteMaillageTests(TestCase):
+    """F2b — le portail range des annonces opaques, dans l'ordre où elles
+    changent, et chaque tenant ne voit que les siennes."""
+
+    URL = '/api/devices/maillage/'
+
+    def setUp(self):
+        self.a = Tenant.objects.create(name='A', email='a@a.fr', employee_count=1)
+        self.b = Tenant.objects.create(name='B', email='b@b.fr', employee_count=1)
+
+    @staticmethod
+    def cle(n):
+        return base64.b64encode(bytes([n]) * 32).decode()
+
+    @staticmethod
+    def annonce(texte):
+        return f'{texte}.' + 'S' * 43
+
+    def lire(self, tenant):
+        return self.client.get(self.URL, HTTP_AUTHORIZATION=f'Bearer {tenant.registration_token}').json()['annonces']
+
+    def publier(self, tenant, cle, annonce, **extra):
+        return self.client.post(self.URL, {'cle': cle, 'annonce': annonce}, content_type='application/json',
+                                HTTP_AUTHORIZATION=f'Bearer {tenant.registration_token}', **extra)
+
+    def test_ordre_des_modifications(self):
+        un, deux, trois = (self.annonce(x) for x in ('un', 'deux', 'trois'))
+        self.publier(self.a, self.cle(1), un)
+        r = self.publier(self.a, self.cle(2), deux)
+        self.assertEqual((r.status_code, r.json()['annonces']), (200, [un, deux]))
+        # Identique : garde sa place. Modifiée : passe en dernier.
+        self.assertEqual(self.publier(self.a, self.cle(1), un).json()['annonces'], [un, deux])
+        self.assertEqual(self.publier(self.a, self.cle(1), trois).json()['annonces'], [deux, trois])
+
+    def test_cloisonnement_des_tenants(self):
+        self.publier(self.a, self.cle(1), self.annonce('a'))
+        self.publier(self.b, self.cle(1), self.annonce('b'))
+        self.assertEqual(self.lire(self.a), [self.annonce('a')])
+        self.assertEqual(self.lire(self.b), [self.annonce('b')])
+
+    def test_jeton_exige_dans_l_en_tete(self):
+        self.assertEqual(self.client.get(self.URL).status_code, 400)
+        self.assertEqual(self.client.get(self.URL, {'token': str(self.a.registration_token)}).status_code, 400)
+        self.assertEqual(self.client.get(self.URL, HTTP_AUTHORIZATION='Bearer pas-un-uuid').status_code, 400)
+        self.assertEqual(self.client.get(self.URL, HTTP_AUTHORIZATION=f'Bearer {uuid.uuid4()}').status_code, 403)
+        Tenant.objects.filter(pk=self.a.pk).update(is_active=False)
+        self.assertEqual(self.client.get(self.URL, HTTP_AUTHORIZATION=f'Bearer {self.a.registration_token}').status_code, 403)
+
+    def test_corps_invalide(self):
+        bonne = self.annonce('x')
+        for cle, annonce in (
+            ('', bonne), ('abc', bonne), (None, bonne), (['x'], bonne), ('é' * 44, bonne), ('A' * 44, bonne),
+            (self.cle(1), ''), (self.cle(1), 'sans-sceau'), (self.cle(1), 'a' * 2000 + '.' + 'S' * 43),
+            (self.cle(1), '<script>.' + 'S' * 43), (self.cle(1), bonne + '\n'), (self.cle(1), None), (self.cle(1), {}),
+        ):
+            with self.subTest(cle=cle, annonce=str(annonce)[:20]):
+                self.assertEqual(self.publier(self.a, cle, annonce).status_code, 400)
+        self.assertEqual(self.lire(self.a), [])
+
+    def test_nombre_borne(self):
+        with mock.patch('devices.api_maillage.ANNONCES_MAX', 2):
+            for n in (1, 2):
+                self.assertEqual(self.publier(self.a, self.cle(n), self.annonce('x')).status_code, 200)
+            self.assertEqual(self.publier(self.a, self.cle(3), self.annonce('x')).status_code, 409)
+            # Une machine déjà annoncée peut toujours se mettre à jour.
+            self.assertEqual(self.publier(self.a, self.cle(1), self.annonce('y')).status_code, 200)
+            self.assertEqual(self.publier(self.b, self.cle(3), self.annonce('x')).status_code, 200)

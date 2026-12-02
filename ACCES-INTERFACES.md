@@ -66,11 +66,18 @@ autorité inconnue tant que ce certificat racine n'est pas importé :
 | :--- | :--- | :--- |
 | **9001** | `ss-node` : application hébergée à la racine, console AMANE sous `/amane/` (`WEB_PORT`) | Utilisateurs et administrateurs de la PME |
 | **5050** | pgAdmin — désactivé par défaut, `127.0.0.1` seulement (profil `outils`) | Administrateur PME, sur le serveur lui-même |
-| **5432** | PostgreSQL (Patroni) | Réplication entre serveurs, outils DBA |
-| **8008** | API REST Patroni | Orchestrateur, nœud, exploitation |
-| **2379 / 2380** | etcd (client / pairs) — aussi sur le témoin | Orchestrateurs, Patroni |
+| **51820/udp** | Tunnel WireGuard entre les machines (`amane-maillage`, F2b) — tenants avec maillage, témoin compris | Machines du cluster |
+| **5432** | PostgreSQL (Patroni) — tenants **sans** maillage | Réplication entre serveurs, outils DBA |
+| **8008** | API REST Patroni — tenants **sans** maillage | Orchestrateur, nœud, exploitation |
+| **2379 / 2380** | etcd (client / pairs) — aussi sur le témoin ; tenants **sans** maillage | Orchestrateurs, Patroni |
 
 HAProxy (`amane-haproxy:5000`) n'est pas publié : il n'est joint que depuis la pile.
+
+Avec le maillage, etcd, PostgreSQL et Patroni ne sont joignables que dans le tunnel.
+Pour les consulter, passer par un conteneur de la machine, par exemple
+`docker exec amane-postgresql patronictl list`. Le code de cluster, à saisir sur
+chaque nouvelle machine, se relit par
+`docker exec amane-maillage orchestrator maillage -afficher-code`.
 
 ---
 

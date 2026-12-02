@@ -193,7 +193,12 @@ fi
 chmod 600 "${INSTALL_DIR}/.env" "${INSTALL_DIR}/docker-compose.yml"
 
 # ── 7. Pare-feu ──────────────────────────────────────────────────────────────
-# etcd 2379/2380 sur toutes les machines ; sur un serveur, PostgreSQL 5432,
+{% if maillage %}# Le tunnel WireGuard (51820/udp) est le seul port du cluster ouvert sur le
+# réseau (F2b) ; un serveur y ajoute l'interface du nœud. pgAdmin (5050)
+# n'écoute que sur 127.0.0.1 (F1).
+PORTS="51820/udp"
+[ "$TYPE_MACHINE" = "serveur" ] && PORTS="${PORTS} ${WEB_PORT}/tcp"
+{% else %}# etcd 2379/2380 sur toutes les machines ; sur un serveur, PostgreSQL 5432,
 # API Patroni 8008 et nœud en plus. pgAdmin (5050) n'écoute que sur
 # 127.0.0.1 : il n'est jamais ouvert au réseau (F1).
 # ATTENTION (F2) : ufw et firewalld ne filtrent PAS les ports publiés par
@@ -202,16 +207,16 @@ chmod 600 "${INSTALL_DIR}/.env" "${INSTALL_DIR}/docker-compose.yml"
 # NODE_IP seulement (docker-compose.yml). Le filtrage par source se fait dans
 # la chaîne DOCKER-USER (point F2b de BUGS_ET_CORRECTIFS_SECURITE.md).
 if [ "$TYPE_MACHINE" = "serveur" ]; then
-    PORTS="2379 2380 5432 8008 ${WEB_PORT}"
+    PORTS="2379/tcp 2380/tcp 5432/tcp 8008/tcp ${WEB_PORT}/tcp"
 else
-    PORTS="2379 2380"
+    PORTS="2379/tcp 2380/tcp"
 fi
-echo "[7/8] Ouverture du pare-feu (${PORTS})..."
+{% endif %}echo "[7/8] Ouverture du pare-feu (${PORTS})..."
 for port in $PORTS; do
     if command -v ufw &>/dev/null && ufw status 2>/dev/null | grep -q "active"; then
-        ufw allow "${port}/tcp" comment "AMANE-PME" >/dev/null 2>&1 || true
+        ufw allow "${port}" comment "AMANE-PME" >/dev/null 2>&1 || true
     elif command -v firewall-cmd &>/dev/null; then
-        firewall-cmd --permanent --add-port="${port}/tcp" >/dev/null 2>&1 || true
+        firewall-cmd --permanent --add-port="${port}" >/dev/null 2>&1 || true
     fi
 done
 # Fermer le 5050 qu'ouvraient les versions précédentes de l'installeur.
@@ -242,8 +247,34 @@ fi
 # pgAdmin n'est plus démarré par défaut (F1) : `up -d` ignore un service hors
 # profil sans arrêter l'ancien conteneur, publié sur 0.0.0.0 et sans connexion.
 docker rm -f pgadmin >/dev/null 2>&1 || true
-docker compose up -d
-
+{% if maillage %}# Code de cluster (F2b) : créé par la première machine, il prouve aux autres que
+# celle-ci est légitime. Le portail ne le connaît pas et ne peut donc faire
+# entrer personne. Il passe par l'entrée standard : ni argument, ni fichier.
+amane_maillage() { docker compose run --rm -T --no-deps amane-maillage maillage "$@"; }
+if ! amane_maillage -enrolee </dev/null 2>/dev/null; then
+    echo ""
+    echo "  Code de cluster : affiché à la fin de l'installation de la première"
+    echo "  machine de la PME. Pour la PREMIÈRE machine, laissez vide."
+    while true; do
+        CODE_CLUSTER="${AMANE_CODE_CLUSTER:-}"
+        if [ -z "$CODE_CLUSTER" ] && [ -t 0 ]; then
+            read -r -p "  Code de cluster : " CODE_CLUSTER || true
+        fi
+        [ -z "$CODE_CLUSTER" ] && break
+        printf '%s' "$CODE_CLUSTER" | amane_maillage -enregistrer-code && break
+        # Donné par l'environnement : inutile de redemander la même valeur.
+        [ -n "${AMANE_CODE_CLUSTER:-}" ] || [ ! -t 0 ] && exit 1
+    done
+    unset CODE_CLUSTER
+fi
+if ! docker compose up -d; then
+    echo "ERREUR : la pile n'a pas démarré. Dernières lignes du maillage :"
+    docker compose logs --no-log-prefix --tail 5 amane-maillage 2>&1 || true
+    echo "Si un code de cluster manque ou est faux, relancez cet installeur."
+    exit 1
+fi
+{% else %}docker compose up -d
+{% endif %}
 cat > /etc/systemd/system/amane-pme.service << 'SERVICE_EOF'
 [Unit]
 Description=AMANE PME
@@ -294,7 +325,16 @@ else
     echo "  Témoin etcd actif : il donne au cluster sa majorité quand l'un"
     echo "  des deux serveurs est indisponible. Laissez cette machine allumée."
 fi
-if [ "$CHIFFREMENT_DISQUE" != "oui" ]; then
+{% if maillage %}CODE_CLUSTER=$(docker exec amane-maillage orchestrator maillage -afficher-code 2>/dev/null || true)
+if [ -n "$CODE_CLUSTER" ]; then
+    echo ""
+    echo "  CODE DE CLUSTER : ${CODE_CLUSTER}"
+    echo "    À saisir sur chaque autre machine de la PME. Conservez-le comme un"
+    echo "    mot de passe : il permet d'entrer dans le cluster, et l'éditeur ne"
+    echo "    le connaît pas. Pour le relire sur cette machine :"
+    echo "     sudo docker exec amane-maillage orchestrator maillage -afficher-code"
+fi
+{% endif %}if [ "$CHIFFREMENT_DISQUE" != "oui" ]; then
     echo ""
     echo "  ATTENTION : le disque de cette machine n'est pas chiffré (ou n'a pas pu"
     echo "  être vérifié). Les données de la PME y sont stockées en clair au repos :"

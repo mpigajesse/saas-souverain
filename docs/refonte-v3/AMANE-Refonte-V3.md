@@ -161,7 +161,7 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | 3 | Version PostgreSQL | **17** (image Spilo), une seule version à maintenir |
 | 4 | Clusters déjà installés | **Réinstallation des bancs** (Pilote AMANE, AMANE Test) ; pas de migration de données |
 | 5 | Accès au primaire | **HAProxy local** sur chaque machine, qui interroge Patroni (`GET /primary`) : adresse fixe pour le nœud et pour l'application externe |
-| 6 | Chiffrement du trafic entre machines | **Reporté à l'étape 4** (mesh WireGuard, `orchestrator-go/mesh`) ; ce trafic reste dans le périmètre PME. *Reporté de nouveau au-delà de l'étape 7 : voir ADR-008, décision 5* |
+| 6 | Chiffrement du trafic entre machines | **Reporté à l'étape 4** (mesh WireGuard, `orchestrator-go/mesh`) ; ce trafic reste dans le périmètre PME. *Reporté de nouveau au-delà de l'étape 7 : voir ADR-008, décision 5. Réalisé : ADR-012* |
 | 7 | Source de l'époque | **Timeline PostgreSQL** : incrémentée à chaque promotion, persistée, identique sur tous les nœuds, ne recule jamais |
 
 **Le quorum reste une garantie du socle.** Ce qui sort du nœud Rust, c'est la **décision** de promouvoir (désormais prise par Raft via etcd, et appliquée par Patroni). Ce qui reste dans le socle et dans l'image du nœud, c'est la **vérification** et l'**application** :
@@ -283,6 +283,29 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | 6 | Anciens blobs | Les blobs sans en-tête (antérieurs à l'étape 9) sont **refusés** à la restauration : aucune PME n'est en production, et la rotation sur 7 jours les remplace d'elle-même | Lecture de compatibilité : elle rouvrirait précisément le défaut corrigé |
 
 **Conséquences.** Le portail, donc l'éditeur AMANE, connaît les jetons : il peut lire et supprimer les blobs d'un tenant, ce que l'exploitant du relais pouvait déjà faire sur son disque. Le zero-knowledge n'en dépend pas : les blobs restent chiffrés par la DEK, que ni le portail ni le relais ne détiennent. L'en-tête révèle au relais le nom de la base et la date de la sauvegarde ; le nom du blob et l'heure du dépôt les lui donnaient déjà. Un détenteur du jeton peut encore remettre sous son nom une sauvegarde plus ancienne du même jour de la semaine (d'une semaine précédente) : elle est acceptée, mais sa date est affichée à la restauration. Renouveler le jeton d'un seul tenant exige aujourd'hui de changer le secret commun, donc de retélécharger la pile de tous les tenants (§ 7).
+
+## ADR-012 — Maillage WireGuard entre les machines d'une PME
+
+**Contexte.** ADR-004 (décision 6) et ADR-008 (décision 5) reportaient le chiffrement entre machines. Le banc a montré que ce report coûtait plus que de la confidentialité : etcd n'a pas d'authentification, et toute machine du réseau local y lisait les mots de passe PostgreSQL du cluster. Sous Linux, ufw et firewalld ne filtrent pas les ports publiés par Docker.
+
+**Décisions (2026-12-01 et 2026-12-02).**
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Transport | **WireGuard**, implémentation officielle en **espace utilisateur**, dans un conteneur `amane-maillage` sans capacité : même comportement sous Linux et Docker Desktop, aucune interface sur l'hôte. Seul 51820/udp est publié |
+| 2 | Adresses | Chaque machine a un numéro N fixé à l'installation. Tous les conteneurs joignent la machine N par `amane-maillage:2100N` (etcd), `2200N` (pairs), `2300N` (PostgreSQL), `2400N` (Patroni) : la même adresse partout, quelle que soit l'IP de la machine |
+| 3 | Échange des clés | Par le **portail**, seul lieu commun avant etcd, mais **sans lui faire confiance** : chaque annonce est scellée (HMAC) par une clé dérivée du code de cluster, que l'éditeur ignore |
+| 4 | Entrée dans le cluster | **Code de cluster** de 120 bits, créé par la première machine et saisi par l'administrateur sur les suivantes. Il dérive aussi une clé prépartagée par paire de machines |
+| 5 | Dépendance au portail | Nécessaire au seul enrôlement. Une machine enrôlée redémarre sans lui, et il ne peut pas retirer un membre |
+| 6 | Machine perdue | Le tunnel interroge ses pairs chaque seconde ; après 3 s de silence, il coupe et refuse leurs connexions. La décision de bascule reste à etcd et Patroni |
+| 7 | Activation | Par tenant, à la création (`MAILLAGE_WIREGUARD`, désactivé par défaut). Un cluster installé sans maillage se réinstalle pour en changer |
+
+**Conséquences.**
+
+- Le code de cluster est un secret de la PME : qui le possède, avec le jeton d'enregistrement et un accès au réseau local, peut entrer dans le cluster. Il se relit sur toute machine enrôlée.
+- Une machine volée ne peut pas être exclue seule : il faut réinstaller le cluster avec un code neuf.
+- Remplace `orchestrator-go/mesh`, dont la découverte passait par etcd, qui doit lui-même emprunter le tunnel.
+- Preuves et mesures : `BUGS_ET_CORRECTIFS_SECURITE.md`, entrée F2b.
 
 # 4. Tri du dépôt
 
@@ -1078,7 +1101,7 @@ Après la remise à zéro, jose a été réinstallé en premier serveur, puis en
 | Console React non parcourue | Les pages des étapes 5 et 6 ont été vérifiées par compilation, lint et build, pas dans un navigateur contre un portail réel | Étape 6, banc |
 | WebSockets | Le relais du nœud ne relaie pas encore les connexions WebSocket | ADR-007 |
 | Enrôlement sur un réseau hostile | L'échange d'enrôlement passe en HTTP sur le réseau local : la DEK y est scellée, mais un attaquant placé au milieu pourrait capter le code et substituer sa clé publique, ou remettre une fausse DEK. Piste : afficher l'empreinte de la clé du nouveau serveur dans la console pour confirmation humaine, ou TLS du mesh | ADR-008 |
-| Mesh WireGuard | Reporté au-delà de l'étape 7 ; à valider sur le banc (`NET_ADMIN`, Docker Desktop) | ADR-008 |
+| Mesh WireGuard | Réalisé, désactivé par défaut ; à activer après publication des images, puis à valider sur le banc réel | ADR-012 |
 | Taille des sauvegardes | L'export est chiffré en mémoire en un seul bloc (limite pratique : quelques centaines de Mo). Au-delà : chiffrement par morceaux en flux | ADR-008 |
 | Renouvellement du jeton d'un tenant | Le jeton dérive du seul secret commun : en cas de fuite du jeton d'un tenant, le renouveler oblige à changer le secret et à retélécharger la pile de tous les tenants. Piste : un compteur de génération par tenant inclus dans le HMAC, incrémenté par le portail | ADR-011 |
 | Relais à secret unique | Le secret commun est la clé de tous les jetons : sa fuite côté portail ou relais rouvre l'accès aux blobs (toujours chiffrés) de tous les tenants. Le garder hors du dépôt, dans les `.env` du portail et du relais | ADR-011 |

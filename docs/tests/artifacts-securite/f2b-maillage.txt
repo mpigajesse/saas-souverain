@@ -1,0 +1,59 @@
+F2b — maillage WireGuard : sortie brute du banc (3 machines simulées, docker-in-docker, installeurs Linux générés)
+Relevé le 2026-12-02T22:09:33Z
+
+== Ports TCP du cluster vus d'une autre machine du réseau (172.31.98.0/24)
+172.31.98.11:2379 fermé
+172.31.98.11:2380 fermé
+172.31.98.11:5432 fermé
+172.31.98.11:8008 fermé
+172.31.98.11:9001 OUVERT
+172.31.98.12:2379 fermé
+172.31.98.12:2380 fermé
+172.31.98.12:5432 fermé
+172.31.98.12:8008 fermé
+172.31.98.12:9001 OUVERT
+172.31.98.13:2379 fermé
+172.31.98.13:2380 fermé
+172.31.98.13:5432 fermé
+172.31.98.13:8008 fermé
+172.31.98.13:9001 fermé
+
+== Ports publiés par la pile
+-- machine 1
+ss-node 0.0.0.0:9001->9001/tcp, :::9001->9001/tcp
+amane-maillage 50051/tcp, 172.31.98.11:51820->51820/udp
+-- machine 2
+ss-node 0.0.0.0:9001->9001/tcp, :::9001->9001/tcp
+amane-maillage 50051/tcp, 172.31.98.12:51820->51820/udp
+-- machine 3
+amane-maillage 50051/tcp, 172.31.98.13:51820->51820/udp
+
+== Cluster
++ Cluster: amane (7714827715827109949) --------+-----------+----+-----------+
+| Member | Host                 | Role         | State     | TL | Lag in MB |
++--------+----------------------+--------------+-----------+----+-----------+
+| pme-1  | amane-maillage:23001 | Sync Standby | streaming |  9 |         0 |
+| pme-2  | amane-maillage:23002 | Leader       | running   |  9 |           |
++--------+----------------------+--------------+-----------+----+-----------+
+http://amane-maillage:21003 is healthy: successfully committed proposal: took = 9.020834ms
+http://amane-maillage:21002 is healthy: successfully committed proposal: took = 10.734137ms
+http://amane-maillage:21001 is healthy: successfully committed proposal: took = 11.902025ms
+
+== Perte brutale de la machine du primaire (docker kill), deux fois
+   (« lignes X / N » : X exclut les lignes « apres », N les compte ; voir le décompte final)
+primaire pme-2, 33 lignes, coupure de la machine
+écriture reprise en 6618 ms ; lignes 27 / 33
+machine revenue, synchrone après 19083 ms
+primaire pme-1, 35 lignes, coupure de la machine
+écriture reprise en 4548 ms ; lignes 28 / 35
+machine revenue, synchrone après 21395 ms
+
+== Décompte final par type de ligne, lu par le HAProxy de chaque serveur
+-- machine 1
+apres|8
+avant|8
+SECRETPME|20
+-- machine 2
+apres|8
+avant|8
+SECRETPME|20
