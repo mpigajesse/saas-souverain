@@ -4,7 +4,7 @@
 #    powershell -ExecutionPolicy Bypass -File spike\build-node.ps1
 #    powershell -ExecutionPolicy Bypass -File spike\build-node.ps1 -NoCache
 #    powershell -ExecutionPolicy Bypass -File spike\build-node.ps1 -SkipPush
-#    powershell -ExecutionPolicy Bypass -File spike\build-node.ps1 -Version v3 -Registry localhost:5000
+#    powershell -ExecutionPolicy Bypass -File spike\build-node.ps1 -Version v3 -Registry localhost:5001
 #
 #  Etapes : verifier Docker -> build depuis spike/ -> tagger (v, latest,
 #  registre) -> verifier le binaire -> push -> docker save + gzip + sha256
@@ -15,7 +15,7 @@ param(
     [switch]$NoCache,
     [switch]$SkipPush,
     [string]$Version  = "v2",
-    [string]$Registry = "localhost:5000"
+    [string]$Registry = "localhost:5001"
 )
 
 $ErrorActionPreference = "Stop"

@@ -9,7 +9,9 @@
 # jamais ce volume.
 #
 #   https://<hôte>/        console et API (nginx du frontend, qui relaie à Django)
+#   https://<hôte>/v2/     registre d'images, lecture seule, identifiants du tenant
 #   https://<hôte>:8443/   relais zero-knowledge (ss-relay, port 8080 de l'hôte)
+#   http://<hôte>:5000/v2/ registre en lecture seule, par digest (transition)
 #
 # <hôte> : AMANE_HOTE_TLS (.env de l'éditeur, l'IP par laquelle les PME le
 # joignent), en plus de localhost. Le certificat porte ces noms : une autre
@@ -27,7 +29,47 @@
 
 https://localhost, https://{$AMANE_HOTE_TLS:127.0.0.1} {
 	tls internal
-	reverse_proxy frontend:80
+
+	# Registre d'images (REG-01, S4). Le registre n'a pas d'authentification :
+	# chaque requête est d'abord soumise au portail, qui vérifie les
+	# identifiants du tenant et n'ouvre que les images de sa pile et de son
+	# application (tenants/api_registre.py). Lecture seule : l'éditeur publie
+	# depuis sa machine (127.0.0.1:5001).
+	@registre path /v2 /v2/*
+	handle @registre {
+		forward_auth backend:8000 {
+			uri /api/registre/acces/
+		}
+		# Même origine que la console : un blob n'y est jamais interprété.
+		header X-Content-Type-Options nosniff
+		reverse_proxy registry:5000 {
+			header_up -Authorization
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:80
+	}
+}
+
+# Registre en HTTP pour les PME installées avant REGISTRE_TLS (REG-01). Sans
+# identifiants, donc réduit au strict nécessaire : lecture d'un manifeste ou
+# d'un blob dont on connaît déjà le digest, que seul le compose du tenant
+# donne (`referrers` et le tag `sha256-<digest>` : signatures et attestations
+# que Docker 29 cherche pour chaque image). Ni envoi, ni suppression, ni liste des dépôts ou des tags. L'image du
+# nœud AMANE (ss-node), qui n'est pas celle d'un éditeur tiers, reste lisible
+# par tag.
+http://:5000 {
+	@lecture {
+		method GET HEAD
+		path_regexp `^/v2/($|[a-z0-9._/-]+/((manifests|blobs|referrers)/sha256:|manifests/sha256-)[0-9a-f]+$|ss-node/manifests/[A-Za-z0-9._-]+$)`
+	}
+	handle @lecture {
+		reverse_proxy registry:5000
+	}
+	handle {
+		respond "Registre en lecture seule, par digest. Publier depuis la machine de l'editeur : localhost:5001." 403
+	}
 }
 
 https://localhost:8443, https://{$AMANE_HOTE_TLS:127.0.0.1}:8443 {

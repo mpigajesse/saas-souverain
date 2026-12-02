@@ -105,7 +105,16 @@ else
     echo "       Docker déjà présent."
 fi
 
-# ── 3. Autoriser le registre local de l'éditeur (LAN — sans TLS) ─────────────
+{% if registre_tls %}# ── 3. Registre de l'éditeur en HTTPS (REG-01, S4) ───────────────────────────
+# Son certificat vient de l'autorité interne de l'éditeur. Docker la lit dans
+# certs.d, pour ce seul registre et sans redémarrage ; elle n'est jamais
+# ajoutée aux autorités de confiance de la machine.
+echo "[3/8] Autorité du registre éditeur ${REGISTRY_HOST}..."
+if [ -f "${INSTALL_DIR}/amane-ca.pem" ]; then
+    mkdir -p "/etc/docker/certs.d/${REGISTRY_HOST}"
+    cp "${INSTALL_DIR}/amane-ca.pem" "/etc/docker/certs.d/${REGISTRY_HOST}/ca.crt"
+fi
+{% else %}# ── 3. Autoriser le registre local de l'éditeur (LAN — sans TLS) ─────────────
 # Sans cela, « docker pull {{ registry_host }}/... » échoue avec « server gave
 # HTTP response to HTTPS client » : Docker exige du TLS sur tout registre qui
 # n'est pas explicitement déclaré comme non sécurisé.
@@ -126,7 +135,7 @@ else
     printf '{"insecure-registries":["%s"]}\n' "$REGISTRY_HOST" > "$DAEMON_JSON"
 fi
 systemctl restart docker 2>/dev/null || true
-
+{% endif %}
 # ── 4. Ancienne pile V2 ──────────────────────────────────────────────────────
 # Arrêtée pour libérer ports et noms de conteneurs ; ses volumes sont CONSERVÉS
 # (données V2 récupérables à la main), la nouvelle pile a les siens.
@@ -216,8 +225,18 @@ command -v firewall-cmd &>/dev/null && firewall-cmd --reload >/dev/null 2>&1 || 
 # ── 8. Démarrage + démarrage automatique au boot ─────────────────────────────
 echo "[8/8] Téléchargement des images et démarrage..."
 cd "${INSTALL_DIR}"
-if ! docker compose pull; then
-    echo "ERREUR : images indisponibles dans le registre ${REGISTRY_HOST}."
+{% if registre_tls %}# Identifiants du tenant, le temps du téléchargement seulement : ils ne
+# restent pas dans la configuration de Docker. Le démarrage de la machine ne
+# télécharge rien ; pgAdmin (profil « outils ») est donc pris dès maintenant.
+trap 'docker logout "${REGISTRY_HOST}" >/dev/null 2>&1 || true' EXIT
+if ! printf '%s' "${REGISTRATION_TOKEN}" | docker login "${REGISTRY_HOST}" -u "{{ tenant.id }}" --password-stdin >/dev/null; then
+    echo "ERREUR : le registre ${REGISTRY_HOST} a refusé la connexion (voir ci-dessus)."
+    echo "Si le jeton a été renouvelé, téléchargez à nouveau cet installeur."
+    exit 1
+fi
+if ! docker compose --profile outils pull; then
+{% else %}if ! docker compose pull; then
+{% endif %}    echo "ERREUR : images indisponibles dans le registre ${REGISTRY_HOST}."
     exit 1
 fi
 # pgAdmin n'est plus démarré par défaut (F1) : `up -d` ignore un service hors

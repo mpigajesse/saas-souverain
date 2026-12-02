@@ -5,7 +5,7 @@ param([switch]$NoCache)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot   # E:\SaaS souverain
 $SpikeDir = Join-Path $Root "spike"
-$Tag = "localhost:5000/ss-relay:dev"
+$Tag = "localhost:5001/ss-relay:dev"
 
 Write-Host ""
 Write-Host "========================================================"

@@ -43,10 +43,13 @@ Les serveurs après le premier démarrent **sans DEK** : un administrateur les e
 | **8443** | Relais en HTTPS (`proxy-tls` devant `ss-relay`) | Nœuds PME |
 | **5173** | **Console React — le frontend de l'éditeur** | Éditeur et PME |
 | **8000** | Django (gunicorn) — API REST + `/admin/`, **127.0.0.1 seulement** (S5) : on passe par 443 ou 5173 | Diagnostic local |
-| **5000** | Registre d'images de l'éditeur | Machines PME (téléchargement de la pile et des applications) |
+| **443** `/v2/` | Registre d'images en HTTPS, identifiants du tenant, lecture seule (`REGISTRE_TLS`, REG-01) | Machines PME |
+| **5000** | Registre d'images en HTTP, **lecture seule et par digest** (transition) | Machines PME installées avant `REGISTRE_TLS` |
+| **5001** | Registre d'images, **publication** — `127.0.0.1` seulement | Éditeur (`scripts/publier-pile.sh`, `spike/build-node.ps1`) |
 | **8080** | Relais zero-knowledge (`ss-relay`) — API seule | Nœuds PME, console éditeur |
-| **3000** | Grafana | Éditeur |
-| **9090** | Prometheus | Éditeur |
+| **3000** | Grafana — `127.0.0.1` seulement (ED-01) | Éditeur |
+| **9090** | Prometheus — `127.0.0.1` seulement | Éditeur |
+| **2379, 5432-5434, 8008-8009** | etcd, PostgreSQL et Patroni du portail — `127.0.0.1` seulement | Diagnostic local |
 
 HTTPS (S3b) : `proxy-tls` (Caddy) crée une autorité de certification interne
 au premier démarrage ; `AMANE_HOTE_TLS` (`.env` de l'éditeur) est l'IP par
@@ -237,7 +240,7 @@ Le jeton d'un tenant (en-tête `x-relay-token`) est `HMAC-SHA256(RELAY_SECRET, "
 
 | Interface | URL | Identifiants |
 | :--- | :--- | :--- |
-| Grafana | http://localhost:3000 | `admin` / `admin` (défaut du compose de développement) |
+| Grafana | http://localhost:3000 | `admin` / `GRAFANA_ADMIN_PASSWORD` du `.env` (défaut `admin`) |
 | Prometheus | http://localhost:9090 | aucun |
 | Patroni (développement) | http://localhost:8008/patroni · http://localhost:8009/patroni | aucun |
 | Patroni (machine PME) | `http://<IP_PME>:8008/cluster` | aucun |
@@ -251,6 +254,7 @@ Le jeton d'un tenant (en-tête `x-relay-token`) est `HMAC-SHA256(RELAY_SECRET, "
 - **Console React : erreur CORS ou déconnexion immédiate** : l'origine du navigateur n'est pas dans `FRONTEND_ORIGINS`. `CORS_ALLOW_ALL_ORIGINS` est incompatible avec les cookies de session.
 - **Écriture rejetée en 403 depuis React** : cookie CSRF absent. `GET /api/auth/csrf/` doit précéder la première écriture.
 - **Pile non téléchargeable (503)** : les images de la pile ne sont pas publiées — `bash scripts/publier-pile.sh`.
+- **`server gave HTTP response to HTTPS client` en publiant** : Docker refuse un registre HTTP, même local (Docker Desktop 29). Ajouter `"insecure-registries": ["localhost:5001"]` à sa configuration (*Settings → Docker Engine*) et le redémarrer.
 - **Validation d'une application refusée (409)** : son image n'est pas dans le registre, sous ce digest.
 - **Machines Windows injoignables entre elles** : pare-feu — `scripts/ouvrir-pare-feu-lan.ps1`.
 - **« Sauvegardes : DEK absente »** dans les journaux du nœud : le serveur n'est pas enrôlé (section 5.3).

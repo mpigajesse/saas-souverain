@@ -1,3 +1,7 @@
+# Ports publiés (ED-01, BUGS_ET_CORRECTIFS_SECURITE.md) : seuls les services
+# que les PME joignent écoutent sur le réseau (console, proxy TLS, registre en
+# lecture). Tout le reste — etcd et Patroni sans authentification, PostgreSQL
+# des comptes et licences, Grafana, Prometheus — est lié à 127.0.0.1.
 services:
 
   # ── CLUSTER SOUVERAIN (Mission C) ─────────────────────────
@@ -18,8 +22,8 @@ services:
       # etcd : 5 s) ; voir orchestrator-go/consensus/client.go.
       ETCD_GRPC_KEEPALIVE_MIN_TIME: 1s
     ports:
-      - "2379:2379"
-      - "2380:2380"
+      - "127.0.0.1:2379:2379"
+      - "127.0.0.1:2380:2380"
     volumes:
       - etcd-data:/etcd-data
     healthcheck:
@@ -58,12 +62,12 @@ services:
     volumes:
       - pgdata-primary:/home/postgres/pgdata
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
       # Port de secours : sur un poste Windows où un PostgreSQL natif occupe
       # déjà 5432, c'est lui qui répond sur localhost et le mapping ci-dessus
       # est masqué. 5434 donne une route sûre vers le primaire du cluster.
-      - "5434:5432"
-      - "8008:8008"
+      - "127.0.0.1:5434:5432"
+      - "127.0.0.1:8008:8008"
     depends_on:
       etcd:
         condition: service_healthy
@@ -98,8 +102,8 @@ services:
     volumes:
       - pgdata-replica:/home/postgres/pgdata
     ports:
-      - "5433:5432"
-      - "8009:8008"
+      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:8009:8008"
     depends_on:
       etcd:
         condition: service_healthy
@@ -166,6 +170,10 @@ services:
     ports:
       - "443:443"
       - "8443:8443"
+      # Registre en HTTP, lecture seule et par digest (REG-01). À fermer au
+      # réseau une fois REGISTRE_TLS actif et les PME réinstallées (S3c) :
+      # REGISTRE_HTTP=127.0.0.1:5000 dans le .env.
+      - "${REGISTRE_HTTP:-5000}:5000"
     environment:
       AMANE_HOTE_TLS: "${AMANE_HOTE_TLS:-127.0.0.1}"
     # Le relais (relay-deploy/) publie 8080 sur l'hôte.
@@ -176,6 +184,8 @@ services:
       - caddy_data:/data
     depends_on:
       - frontend
+      - backend
+      - registry
 
   # ── MONITORING (Mission B) ─────────────────────────────────
 
@@ -184,23 +194,24 @@ services:
     container_name: saas_editor_prometheus
     restart: always
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
 
   # ── DISTRIBUTION DE L'IMAGE DU NŒUD PME ────────────────────
 
-  # Registre Docker de l'éditeur. Les machines PME du réseau local y tirent
-  # l'image du nœud : `docker pull <IP_DU_PC_EDITEUR>:5000/ss-node:v2`.
-  # Publié sur 0.0.0.0 comme le reste de la stack, donc joignable depuis le LAN.
-  # Registre en clair (HTTP) : réservé au banc de test, les postes clients
-  # doivent le déclarer en `insecure-registries` (les installeurs le font).
+  # Registre Docker de l'éditeur : images de la pile PME et des applications
+  # hébergées. Il n'a pas d'authentification propre : il n'est donc publié que
+  # sur 127.0.0.1:5001, d'où l'éditeur PUBLIE (scripts/publier-pile.sh). Les
+  # PME le LISENT à travers `proxy-tls` (REG-01, proxy-tls/Caddyfile) : en
+  # HTTPS avec les identifiants de leur tenant (REGISTRE_TLS), ou par le port
+  # 5000 en HTTP, lecture seule, pendant la transition.
   registry:
     image: registry:2
     container_name: saas_editor_registry
     restart: always
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5001:5000"
     environment:
       # Autorise la suppression d'une révision d'image (republication d'un tag).
       REGISTRY_STORAGE_DELETE_ENABLED: "true"
@@ -212,10 +223,10 @@ services:
     container_name: saas_editor_grafana
     restart: always
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
     depends_on:
       - prometheus
     volumes:

@@ -1273,3 +1273,145 @@ class CaEditeurTests(BasePile):
         temoin = yaml.safe_load(corps(self.compose('temoin')))['services']
         for nom in ('amane-init', 'amane-temoin'):
             self.assertEqual(temoin[nom]['environment']['AMANE_CA_PEM_B64'], attendu, nom)
+
+
+# ── REG-01 / S4 : registre d'images en lecture seule, par tenant ────────────
+
+RACINE = Path(__file__).resolve().parent.parent
+
+
+class AccesRegistreTests(BasePile):
+    """Le proxy TLS interroge `/api/registre/acces/` avant chaque requête au
+    registre : un tenant ne lit que sa pile et son application."""
+
+    def setUp(self):
+        super().setUp()
+        from applications.models import Application
+        self.client.logout()
+        self.app = Application.objects.create(
+            nom='Facturation', editeur='Lumière', version='1.0',
+            manifeste=valider(MANIFESTE_APP), statut=Application.VALIDEE)
+        License.objects.filter(tenant=self.tenant).update(application=self.app)
+        self.autre = Tenant.objects.create(name='Garage Ali', email='ali@garage.ma', employee_count=3)
+        License.objects.create(tenant=self.autre, plan='starter', seats=2, starts_at=date.today())
+
+    def demander(self, uri, tenant=None, jeton=None, methode='GET', entete=None):
+        import base64
+        if entete is None and tenant is not None:
+            paire = f'{tenant.pk}:{jeton or tenant.registration_token}'
+            entete = 'Basic ' + base64.b64encode(paire.encode()).decode()
+        plus = {'HTTP_AUTHORIZATION': entete} if entete else {}
+        return self.client.get('/api/registre/acces/', HTTP_HOST=HOTE,
+                               HTTP_X_FORWARDED_METHOD=methode, HTTP_X_FORWARDED_URI=uri, **plus)
+
+    def test_sans_identifiants_valides_defi_basic(self):
+        import base64
+        jeton_d_un_autre = 'Basic ' + base64.b64encode(
+            f'{self.tenant.pk}:{self.autre.registration_token}'.encode()).decode()
+        for entete in ('', 'Basic', 'Basic %%%', 'Basic ' + base64.b64encode(b'a:b').decode(),
+                       'Basic ' + base64.b64encode(b'\xff\xfe').decode(),
+                       f'Bearer {self.tenant.registration_token}', jeton_d_un_autre):
+            with self.subTest(entete=entete):
+                r = self.demander('/v2/', entete=entete)
+                self.assertEqual(r.status_code, 401)
+                self.assertTrue(r['WWW-Authenticate'].startswith('Basic '))
+
+    def test_pile_et_application_du_tenant(self):
+        for uri in ('/v2/', f'/v2/amane/noeud/manifests/{DIGEST}', f'/v2/amane/etcd/blobs/{DIGEST}',
+                    f'/v2/editeurs/facturation/manifests/{DIGEST}', '/v2/ss-node/manifests/v3',
+                    # Docker 29 : un refus ici fait échouer le téléchargement.
+                    f'/v2/amane/noeud/referrers/{DIGEST}',
+                    f'/v2/amane/noeud/referrers/{DIGEST}?artifactType=application%2Fvnd.in-toto%2Bjson'):
+            for methode in ('GET', 'HEAD'):
+                self.assertEqual(self.demander(uri, self.tenant, methode=methode).status_code, 200, uri)
+
+    def test_application_d_un_autre_tenant_refusee(self):
+        uri = f'/v2/editeurs/facturation/manifests/{DIGEST}'
+        self.assertEqual(self.demander(uri, self.autre).status_code, 403)
+        self.assertEqual(self.demander(uri.replace('manifests', 'referrers'), self.autre).status_code, 403)
+        self.assertEqual(self.demander(f'/v2/amane/noeud/manifests/{DIGEST}', self.autre).status_code, 200)
+        # Application retirée du catalogue : plus lisible par son tenant.
+        type(self.app).objects.filter(pk=self.app.pk).update(statut=self.app.RETIREE)
+        self.assertEqual(self.demander(uri, self.tenant).status_code, 403)
+
+    def test_jamais_d_ecriture(self):
+        for methode in ('PUT', 'POST', 'PATCH', 'DELETE', ''):
+            r = self.demander(f'/v2/amane/noeud/manifests/{DIGEST}', self.tenant, methode=methode)
+            self.assertEqual(r.status_code, 403, methode)
+
+    def test_chemins_detournes_refuses(self):
+        for uri in ('', '/v2/_catalog', '/v2/amane/noeud/tags/list', '/v2/amane/noeud/blobs/uploads/',
+                    f'/v2/amane/noeud/../../editeurs/autre/manifests/{DIGEST}',
+                    f'/v2/amane/noeud/%2e%2e/%2e%2e/editeurs/autre/manifests/{DIGEST}',
+                    f'/v2//amane/noeud/manifests/{DIGEST}', f'/v2/amane/noeud/manifests/{DIGEST}?x=1',
+                    f'/v2/amane/noeud/manifests/{DIGEST}\n', '/v2/amane/noeud-prive/manifests/v1'):
+            with self.subTest(uri=uri):
+                self.assertEqual(self.demander(uri, self.tenant).status_code, 403)
+
+    def test_rotation_et_tenant_desactive(self):
+        ancien = self.tenant.registration_token
+        tenant = Tenant.objects.get(pk=self.tenant.pk)
+        tenant.regenerer_jeton()
+        self.assertEqual(self.demander('/v2/', tenant).status_code, 200)
+        self.assertEqual(self.demander('/v2/', tenant, jeton=ancien).status_code, 200)  # recouvrement
+        tenant.regenerer_jeton()
+        self.assertEqual(self.demander('/v2/', tenant, jeton=ancien).status_code, 401)
+        Tenant.objects.filter(pk=tenant.pk).update(is_active=False)
+        self.assertEqual(self.demander('/v2/', tenant).status_code, 401)
+
+    def test_pile_non_publiee_n_ouvre_rien_de_plus(self):
+        (Path(self.media.name) / 'node-images' / 'pile.json').unlink()
+        self.assertEqual(self.demander(f'/v2/amane/noeud/manifests/{DIGEST}', self.tenant).status_code, 403)
+        self.assertEqual(self.demander(f'/v2/editeurs/facturation/manifests/{DIGEST}', self.tenant).status_code, 200)
+
+
+class RegistreTlsTests(BasePile):
+    """REGISTRE_TLS : piles et installeurs passent par le registre en HTTPS."""
+
+    def test_desactive_par_defaut(self):
+        for os_type, (texte, _) in InstalleursTests.textes(self).items():
+            self.assertIn('insecure-registries', texte, os_type)
+            self.assertNotIn('docker login', texte, os_type)
+
+    @override_settings(REGISTRE_TLS=True)
+    def test_images_sans_port(self):
+        for type_machine in ('serveur', 'temoin'):
+            for nom, service in yaml.safe_load(corps(self.compose(type_machine)))['services'].items():
+                self.assertTrue(service['image'].startswith(f'{HOTE}/amane/'), nom)
+
+    @override_settings(REGISTRE_TLS=True)
+    def test_installeurs(self):
+        for type_machine in ('serveur', 'temoin'):
+            for os_type, (texte, _) in InstalleursTests.textes(self, type_machine).items():
+                with self.subTest(os_type=os_type, machine=type_machine):
+                    self.assertNotIn('insecure-registries', texte)
+                    self.assertIn('certs.d', texte)
+                    self.assertIn(f'-u {self.tenant.pk}', texte.replace('"', ''))
+                    # Le jeton passe par l'entrée standard, jamais en argument.
+                    for ligne in texte.splitlines():
+                        if 'docker login' in ligne:
+                            self.assertIn('--password-stdin', ligne)
+                    self.assertLess(texte.index('docker login'), texte.index('docker compose --profile outils pull'))
+                    self.assertIn('docker logout', texte)
+                    # L'autorité de l'éditeur ne devient jamais une autorité
+                    # de confiance de toute la machine.
+                    for interdit in ('certutil', 'Import-Certificate', 'update-ca', '/usr/local/share/ca-certificates'):
+                        self.assertNotIn(interdit, texte)
+                    if os_type == 'windows':
+                        self.assertTrue(texte.isascii())
+
+
+class PortsDeLEditeurTests(TestCase):
+    """ED-01, REG-01 : la pile de l'éditeur n'expose au réseau que ce que les
+    PME joignent."""
+
+    # 5173 se ferme avec la bascule HTTPS (S3c).
+    OUVERTS = {'frontend': {'80'}, 'proxy-tls': {'443', '8443', '5000'}}
+
+    def test_seuls_la_console_et_le_proxy_sont_sur_le_reseau(self):
+        services = yaml.safe_load((RACINE / 'docker-compose.yml').read_text(encoding='utf-8'))['services']
+        for nom, service in services.items():
+            for port in service.get('ports', []):
+                if str(port).startswith('127.0.0.1:'):
+                    continue
+                self.assertIn(str(port).rsplit(':', 1)[1], self.OUVERTS.get(nom, set()), f'{nom} : {port}')

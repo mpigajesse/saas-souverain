@@ -257,12 +257,21 @@ RELAY_SECRET = config('RELAY_SECRET', default='')
 # joint l'éditeur.
 REGISTRY_PORT = config('REGISTRY_PORT', default='5000')
 
+# Registre servi aux PME en HTTPS par le proxy TLS (REG-01, S4), avec les
+# identifiants de leur tenant : les piles et installeurs générés référencent
+# alors `<hôte>/…` (port 443) au lieu de `<hôte>:REGISTRY_PORT/…`. À activer
+# avec la bascule HTTPS (S3c) : les PME doivent relancer leur installeur.
+REGISTRE_TLS = config('REGISTRE_TLS', default=False, cast=bool)
+
 # URL par laquelle le BACKEND joint le registre pour l'interroger. À ne pas
 # confondre avec l'hôte public ci-dessus : Django tourne dans un conteneur, d'où
 # l'IP LAN de la machine hôte n'est pas routable. Sonder « 10.x.x.x:5000 » depuis
 # le conteneur échoue donc toujours, et la console afficherait « registre
 # injoignable » alors qu'il fonctionne. On passe par le nom de service compose.
 REGISTRY_INTERNAL_URL = config('REGISTRY_INTERNAL_URL', default='http://registry:5000')
+# Même registre vu de la machine de l'éditeur (`runserver` hors conteneur) : le
+# port de publication, lié à 127.0.0.1 (docker-compose.yml).
+REGISTRY_LOCAL_URL = config('REGISTRY_LOCAL_URL', default='http://localhost:5001')
 
 # Image Docker du nœud PME. `{registry}` est remplacé à la volée par
 # « <hôte de la requête>:<REGISTRY_PORT> » au moment de générer le

@@ -45,10 +45,9 @@ _OUVREUR = urllib.request.build_opener(_SansRedirection)
 def _candidats() -> list[str]:
     # Mêmes adresses que `dashboard.api_images` : nom de service compose dans
     # un conteneur, `localhost` en `runserver` sur l'hôte.
-    port = getattr(settings, 'REGISTRY_PORT', '5000')
     return [
         getattr(settings, 'REGISTRY_INTERNAL_URL', 'http://registry:5000'),
-        f'http://localhost:{port}',
+        getattr(settings, 'REGISTRY_LOCAL_URL', 'http://localhost:5001'),
     ]
 
 

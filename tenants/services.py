@@ -164,9 +164,12 @@ def _registry_host(request) -> str:
     Jamais codé en dur : l'IP de l'éditeur dépend de l'interface réseau et du
     réseau sur lequel tourne le banc de test. On reprend l'hôte par lequel la
     PME vient de joindre l'éditeur — s'il a servi à télécharger l'installeur,
-    il servira aussi à tirer l'image.
+    il servira aussi à tirer l'image. En HTTPS (REGISTRE_TLS, REG-01), le
+    registre est sur le port 443 du proxy TLS : pas de port dans la référence.
     """
     saas_host, _ = _saas_host_port(request)
+    if getattr(settings, 'REGISTRE_TLS', False):
+        return saas_host
     return f'{saas_host}:{getattr(settings, "REGISTRY_PORT", "5000")}'
 
 
@@ -256,6 +259,8 @@ def build_installeur_response(request, tenant: Tenant, os_type: str, type_machin
         # Hôte du registre seul (sans le chemin d'image) : l'installeur doit le
         # déclarer en `insecure-registries` avant de pouvoir tirer l'image.
         'registry_host': registry_host,
+        # Registre en HTTPS avec les identifiants du tenant (REG-01).
+        'registre_tls': getattr(settings, 'REGISTRE_TLS', False),
         'saas_host': saas_host,
         'saas_port': saas_port,
         # Schéma vu par le navigateur (HTTPS derrière le proxy TLS, S3b) :

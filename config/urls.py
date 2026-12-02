@@ -11,6 +11,7 @@ from dashboard.api_images import (
     node_image_telecharger_pme,
 )
 from devices.api_clusters import clusters_view
+from tenants.api_registre import acces_registre
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -27,6 +28,8 @@ urlpatterns = [
     # Voie PME : authentifiée par jeton d'enregistrement, pas par session —
     # l'installeur tourne sur une machine sans compte éditeur.
     path('api/node-image/telecharger/', node_image_telecharger_pme, name='api-node-image-pme'),
+    # Interrogée par le proxy TLS avant chaque requête au registre (REG-01).
+    path('api/registre/acces/', acces_registre, name='api-registre-acces'),
     path('api/tenants/', include('tenants.urls_api')),
     path('api/licenses/', include('licenses.urls_api')),
     path('api/devices/', include('devices.urls_api')),

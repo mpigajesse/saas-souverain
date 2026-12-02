@@ -147,7 +147,22 @@ exit /b 1
 :DOCKER_READY
 echo        Docker operationnel.
 
+{% if registre_tls %}:: ---------------------------------------------------------------------------
+:: [3/8] Registre de l'editeur en HTTPS (REG-01, S4). Son certificat vient de
+:: l'autorite interne de l'editeur. Docker Desktop copie certs.d dans sa
+:: machine virtuelle A SON DEMARRAGE, d'ou le redemarrage quand le certificat
+:: est nouveau. L'autorite n'est valable que pour ce registre : elle n'est
+:: jamais ajoutee aux autorites de confiance de Windows.
 :: ---------------------------------------------------------------------------
+echo [3/8] Autorite du registre editeur {{ registry_host }}...
+if not exist "%INSTALL_DIR%\amane-ca.pem" goto REGISTRY_READY
+set "CERTS_DIR=%USERPROFILE%\.docker\certs.d\{{ registry_host }}"
+fc /b "%INSTALL_DIR%\amane-ca.pem" "%CERTS_DIR%\ca.crt" >nul 2>&1
+if !ERRORLEVEL! EQU 0 goto REGISTRY_READY
+mkdir "%CERTS_DIR%" >nul 2>&1
+copy /y "%INSTALL_DIR%\amane-ca.pem" "%CERTS_DIR%\ca.crt" >nul
+goto REGISTRY_RESTART
+{% else %}:: ---------------------------------------------------------------------------
 :: [3/8] Autoriser le registre de l'editeur (LAN, sans TLS)
 :: Sans cela, " docker pull {{ registry_host }}/... " echoue avec
 :: " server gave HTTP response to HTTPS client " : Docker exige du TLS sur tout
@@ -160,9 +175,9 @@ for /f "usebackq delims=" %%S in (`powershell -NoProfile -ExecutionPolicy Bypass
 if /I "!REG_STATE!"=="MODIFIE" goto REGISTRY_RESTART
 echo        Registre deja autorise.
 goto REGISTRY_READY
-
+{% endif %}
 :REGISTRY_RESTART
-echo        daemon.json mis a jour, redemarrage de Docker...
+echo        Configuration de Docker mise a jour, redemarrage...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Restart-Service com.docker.service -Force -ErrorAction SilentlyContinue" >nul 2>&1
 echo        Attente du redemarrage de Docker...
 set /a REG_WAIT=0
@@ -284,9 +299,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -Dis
 :: ---------------------------------------------------------------------------
 echo [8/8] Telechargement des images et demarrage...
 cd /d "%INSTALL_DIR%"
-docker compose pull
+{% if registre_tls %}:: Identifiants du tenant, le temps du telechargement seulement : ils ne
+:: restent pas dans la configuration de Docker. Le demarrage de la machine ne
+:: telecharge rien ; pgAdmin (profil outils) est donc pris des maintenant.
+:: %REGISTRATION_TOKEN% et non !..! : un tuyau lance un cmd sans expansion
+:: retardee. docker retire la fin de ligne ajoutee par echo.
+echo %REGISTRATION_TOKEN%| docker login {{ registry_host }} -u {{ tenant.id }} --password-stdin >nul
+if !ERRORLEVEL! NEQ 0 goto LOGIN_ERROR
+docker compose --profile outils pull
+set "PULL_CODE=!ERRORLEVEL!"
+docker logout {{ registry_host }} >nul 2>&1
+if !PULL_CODE! NEQ 0 goto PULL_ERROR
+{% else %}docker compose pull
 if !ERRORLEVEL! NEQ 0 goto PULL_ERROR
-:: pgAdmin n'est plus demarre par defaut (F1) : up -d ignore un service hors
+{% endif %}:: pgAdmin n'est plus demarre par defaut (F1) : up -d ignore un service hors
 :: profil sans arreter l'ancien conteneur, publie sur 0.0.0.0 et sans connexion.
 docker rm -f pgadmin >nul 2>&1
 docker compose up -d
@@ -294,7 +320,13 @@ if !ERRORLEVEL! NEQ 0 goto START_ERROR
 echo        Logiciel demarre.
 goto START_OK
 
-:PULL_ERROR
+{% if registre_tls %}:LOGIN_ERROR
+echo ERREUR : le registre !REGISTRY_HOST! a refuse la connexion (voir ci-dessus).
+echo Si le jeton a ete renouvele, telechargez a nouveau cet installeur.
+pause
+exit /b 1
+
+{% endif %}:PULL_ERROR
 echo ERREUR : images indisponibles dans le registre !REGISTRY_HOST!.
 pause
 exit /b 1

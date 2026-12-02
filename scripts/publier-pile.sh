@@ -2,7 +2,7 @@
 # Publie les images de la pile PME dans le registre de l'éditeur et les épingle
 # par digest (refonte V3, ADR-005 décision 3).
 #
-# Usage : bash scripts/publier-pile.sh [registre]   (défaut : localhost:5000)
+# Usage : bash scripts/publier-pile.sh [registre]   (défaut : localhost:5001)
 #
 # Pour chaque image : récupération (upstream) ou construction (orchestrateur),
 # étiquetage sous <registre>/amane/<nom>, envoi au registre, puis lecture du
@@ -20,7 +20,7 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
 
-REGISTRE="${1:-localhost:5000}"
+REGISTRE="${1:-localhost:5001}"
 SORTIE="media/node-images/pile.json"
 
 if [ -z "${IMAGE_ORCHESTRATEUR:-}" ]; then
@@ -51,7 +51,14 @@ while IFS='|' read -r nom source tirer; do
     fi
     cible="${REGISTRE}/amane/${nom}:publiee"
     docker tag "$source" "$cible"
-    docker push -q "$cible" >/dev/null
+    if ! docker push -q "$cible" >/dev/null; then
+        echo "ERREUR : envoi de ${cible} refusé." >&2
+        echo "  « server gave HTTP response to HTTPS client » : ce Docker n'accepte pas un" >&2
+        echo "  registre HTTP, même local (constaté avec Docker Desktop 29). Ajouter" >&2
+        echo "  \"insecure-registries\": [\"${REGISTRE}\"] à sa configuration, puis le redémarrer." >&2
+        echo "  « 403 » : le port 5000 est en lecture seule, publier sur localhost:5001." >&2
+        exit 1
+    fi
     # Le digest fait foi tel que le REGISTRE l'a enregistré. Celui que donne
     # `docker image inspect` peut désigner l'index multi-architecture d'origine
     # alors que seule la plateforme locale a été poussée : la PME obtiendrait

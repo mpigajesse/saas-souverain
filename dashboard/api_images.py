@@ -26,7 +26,7 @@ from api.limites import LimiteTelechargementPme
 from api.permissions import IsStaffUser
 from tenants.jeton import jeton_enregistrement
 from tenants.models import Tenant
-from tenants.services import _saas_host_port
+from tenants.services import _registry_host
 
 NODE_IMAGES_DIR = 'node-images'
 MANIFEST_FILENAME = 'manifeste.json'
@@ -75,10 +75,9 @@ def _query_registry_tags(image: str | None) -> tuple[bool, list]:
     # service compose ; en `runserver` sur la machine hôte, c'est `localhost`
     # qui répond et le nom de service ne résout pas. On essaie l'un puis
     # l'autre plutôt que d'imposer un réglage différent selon le mode.
-    port = getattr(settings, 'REGISTRY_PORT', '5000')
     candidats = [
         getattr(settings, 'REGISTRY_INTERNAL_URL', 'http://registry:5000'),
-        f'http://localhost:{port}',
+        getattr(settings, 'REGISTRY_LOCAL_URL', 'http://localhost:5001'),
     ]
 
     for base in candidats:
@@ -98,9 +97,7 @@ def _query_registry_tags(image: str | None) -> tuple[bool, list]:
 def node_image_status(request):
     manifest = _load_manifest()
 
-    saas_host, _ = _saas_host_port(request)
-    registry_port = getattr(settings, 'REGISTRY_PORT', '5000')
-    registry_host = f"{saas_host}:{registry_port}"
+    registry_host = _registry_host(request)
 
     image = manifest.get('image') if manifest else None
     disponible = bool(manifest) and _archive_exists(manifest)

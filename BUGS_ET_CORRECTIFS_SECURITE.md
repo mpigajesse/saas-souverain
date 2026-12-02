@@ -34,19 +34,19 @@ avant/après, commit.
 
 | État | Nombre | Points |
 |---|---:|---|
-| 🟢 Corrigé | 21 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé) |
-| 🟡 Corrigé en partie | 5 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), S3 (HTTPS disponible, bascule S3c au banc) |
-| 🔴 Ouvert | 4 | Lot 4 : S4 (registre HTTP), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
+| 🟢 Corrigé | 23 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé), ED-01, REP-01 |
+| 🟡 Corrigé en partie | 7 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), S3 (HTTPS disponible, bascule S3c au banc), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
+| 🔴 Ouvert | 3 | Lot 4 : F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
-en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **196 tests** (SQLite et
-PostgreSQL), `orchestrator-go` **14 paquets**, Rust `spike` (5 paquets) et
+en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **218 tests** (SQLite ; 196
+rejoués aussi sur PostgreSQL), `orchestrator-go` **14 paquets**, Rust `spike` (5 paquets) et
 `core-rust` verts.
 
 **Ce qui reste demande une décision ou le banc, pas seulement du code** :
-1. **Lot 4** (S3, S4, S5, F2b) : choix d'architecture S3 (proxy TLS, TLS natif
-   ou maillage WireGuard) ; F2b est déjà décidé (WireGuard) ;
+1. **Lot 4** : F2b (maillage WireGuard, décidé) ; bascule HTTPS S3c au banc,
+   avec `REGISTRE_TLS` (REG-01, S4) ; certificat de la console `ss-node` ;
 2. **Bascule des images** (F3b, F1b) : republier l'image de l'orchestrateur,
    puis appliquer au gabarit les modifications listées dans « Bascule à la
    prochaine publication des images » ;
@@ -90,7 +90,10 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | F4b | Confinement | `ss-node`, etcd, Spilo, orchestrateur : root, sans `no-new-privileges` ni retrait de capacités | Moyenne | 2 | 🔴 Ouvert — exige de reconstruire les images et un essai sur le banc |
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (`78d4749`) ; commande non filtrée (décision D-05c) |
 | D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (`280aa0f`) |
-| S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🔴 Ouvert |
+| S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🟡 HTTPS prêt (`REGISTRE_TLS`), prouvé sous Linux ; bascule avec S3c, Windows à valider au banc |
+| REG-01 | Contrôle d'accès | Registre sans authentification, publié sur `0.0.0.0:5000` avec suppression activée : toute machine du réseau lit les images de **tous** les éditeurs tiers, en envoie et en supprime | Élevée | 4 | 🟡 Envoi, suppression et liste fermés au réseau ; accès par tenant prêt en HTTPS ; lecture HTTP par digest jusqu'à S3c |
+| ED-01 | Exposition réseau | Pile de l'éditeur : etcd et Patroni sans authentification, PostgreSQL du portail (`postgres`/`postgres`), Grafana (`admin`/`admin`) et Prometheus publiés sur toutes les interfaces | Critique | 4 | 🟢 Corrigé : liés à `127.0.0.1` |
+| REP-01 | Fiabilité | Réplication multi-site : une opération locale survenue pendant un envoi sort de la file sans avoir été transmise (accusé comparé à une position au lieu d'une séquence) | Moyenne | 3 | 🟢 Corrigé |
 | S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🟢 Corrigé : gunicorn, cache partagé des limites, 8000 sur 127.0.0.1 |
 | F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ Risque accepté (décision du 2026-12-01 : avertissement conservé) |
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | 🟢 Conforme : 401 conservé, plan amendé (décision du 2026-12-01) |
@@ -208,6 +211,18 @@ toutes les interfaces : les nœuds PME l'utilisent directement
 **S4 — Registre HTTP (hors campagne).** `install-linux.sh.tmpl:101-111`
 déclare le registre en `insecure-registries`. Atténuation existante : les
 images sont épinglées par digest.
+
+**REG-01 — Registre sans authentification (hors campagne, 2026-12-02).**
+`docker-compose.yml` : `registry:2` sans authentification, `"5000:5000"`,
+`REGISTRY_STORAGE_DELETE_ENABLED: "true"`. L'épinglage par digest empêche de
+substituer une image à une PME, pas de lire celles des éditeurs tiers, de les
+supprimer (plus aucune installation possible) ni de remplir le disque.
+
+**ED-01 — Services internes de l'éditeur sur le réseau (hors campagne,
+2026-12-02).** `docker-compose.yml` publiait etcd (2379, 2380), PostgreSQL
+(5432, 5433, 5434), Patroni (8008, 8009), Grafana (3000) et Prometheus (9090)
+sur toutes les interfaces. F2 avait traité la pile des PME, pas celle de
+l'éditeur, qui contient les comptes, les licences et les jetons.
 
 ### 2.4 Confinement de l'application hébergée
 
@@ -1825,6 +1840,91 @@ script exact** de l'étape du workflow.
 - **Correctif** : `security-scan` prend la dernière 1.26 (`1.26.x`,
   `check-latest: true`), ce qui règle aussi le cache ancien qui aveuglait
   `gosec`.
+
+### 2026-12-02 — CI-02 (fin) — `gosec` : la vraie cause, dans le YAML
+
+- **Constat** : sur `55b6b70`, `security-scan` échoue encore à l'étape
+  `gosec`, alors que la même analyse rejouée sous Linux ne relève rien.
+- **Cause** : la commande était sur deux lignes avec `\` mais sans `run: |`.
+  YAML replie un scalaire simple : `\` suivi d'une espace devenait un argument
+  ` -severity`, pris pour un chemin. `gosec` ignorait donc **tous** ses filtres
+  et sortait en erreur sur 39 remarques de tout niveau. Les essais précédents
+  retapaient la commande au lieu d'exécuter celle que YAML produit.
+- **Correctif** : `run: |` ; et `-tests` pour le module `tests/`, dont `gosec`
+  n'analysait aucun fichier (il saute les `_test.go` par défaut).
+- **Preuve** : commande extraite du workflow par un analyseur YAML et exécutée
+  dans `golang:1.26` — avant : code 1, 39 remarques ; après : code 0.
+- Les 5 remarques de gravité haute écartées par le filtre de confiance ont été
+  relues : deux noms de clés pris pour des secrets, trois conversions bornées.
+  La lecture de l'une d'elles a révélé REP-01.
+
+### 2026-12-02 — ED-01 — Services internes de l'éditeur liés à `127.0.0.1`
+
+- **Correctif** : etcd, PostgreSQL, Patroni, Grafana et Prometheus publiés sur
+  `127.0.0.1` ; mot de passe initial de Grafana par `GRAFANA_ADMIN_PASSWORD`.
+  Les scripts, la CI et les tests passent tous par `localhost`.
+- **Preuve** : `PortsDeLEditeurTests` — seuls la console (5173) et le proxy TLS
+  (443, 8443, 5000) écoutent sur le réseau ; tout port ajouté sans `127.0.0.1`
+  fait échouer le test.
+- **Reste** : prend effet quand l'éditeur relance sa pile (`docker compose up
+  -d`). Un volume Grafana existant garde son ancien mot de passe.
+
+### 2026-12-02 — REG-01 / S4 — Registre : lecture seule, par tenant, en HTTPS
+
+- **Correctif, effectif dès le redémarrage de la pile de l'éditeur** :
+  - le registre n'est plus publié que sur `127.0.0.1:5001`, d'où l'éditeur
+    publie (`publier-pile.sh`, `build-node.ps1`, `build-relay.ps1`) ;
+  - le port 5000 du réseau est tenu par le proxy TLS : lecture d'un manifeste
+    ou d'un blob **par digest** seulement. Ni envoi, ni suppression, ni liste
+    des dépôts ou des tags. Les PME installées continuent de fonctionner.
+- **Correctif, activé par `REGISTRE_TLS=True` (bascule S3c)** :
+  - `https://<hôte>/v2/`, même port que la console. Pour chaque requête, le
+    proxy demande l'accord du portail (`tenants/api_registre.py`) :
+    identifiants = tenant + jeton d'enregistrement (donc révocables, S2b) ;
+    seules sont lisibles les images de la pile et celle de l'application
+    rattachée à la licence active ;
+  - installeurs : autorité de l'éditeur déposée dans `certs.d`, pour ce seul
+    registre — **jamais** parmi les autorités de confiance de la machine, ce
+    qui donnerait à l'éditeur le pouvoir d'imiter n'importe quel site ; plus
+    d'`insecure-registries` ; `docker login` par l'entrée standard, puis
+    `docker logout` : le jeton ne reste pas dans la configuration de Docker.
+- **Preuves** :
+  - Django 218 OK, dont `AccesRegistreTests` (identifiants, isolation entre
+    tenants, chemins détournés, rotation) et `RegistreTlsTests` ;
+  - **bout en bout**, vrai `Caddyfile`, `registry:2`, portail sous gunicorn et
+    machine de PME neuve, avec **Docker 29.10 et 27.5** : l'installeur Linux
+    rendu par Django installe l'autorité, se connecte et tire les 7 images ;
+    une autre PME obtient sa pile mais **403** sur l'application de la
+    première, et **403** à l'envoi ; sans identifiants ou avec le jeton d'un
+    autre : refus ; sans l'autorité : certificat refusé ; aucun identifiant
+    restant après l'installation ;
+  - ce banc a révélé que Docker 29 demande `referrers/<digest>` pour chaque
+    image et abandonne sur un 403 : chemin ajouté, en lecture ;
+  - Windows : fragments rendus exécutés par `cmd.exe` avec un faux `docker`
+    (première installation, relance, connexion refusée, téléchargement raté).
+- **Reste** :
+  - activer `REGISTRE_TLS` au banc avec S3c, relancer les installeurs, puis
+    fermer 5000 au réseau (`REGISTRE_HTTP=127.0.0.1:5000`). D'ici là, une
+    image reste lisible en HTTP par qui connaît son digest ;
+  - Windows : vérifier que Docker Desktop prend en compte
+    `%USERPROFILE%\.docker\certs.d` après redémarrage (non testé ici, pour ne
+    pas redémarrer le Docker du poste) ;
+  - Docker Desktop 29 refuse d'envoyer vers un registre HTTP, même `localhost`
+    (constaté aussi sur l'ancien port 5000) : déclarer `localhost:5001` en
+    `insecure-registries` sur le poste de l'éditeur avant de publier.
+
+### 2026-12-02 — REP-01 — Réplication : opération perdue pendant un envoi
+
+- **Cause** : `Relay.Confirm` comparait la séquence accusée, absolue, à la
+  longueur de la file, qui repart de zéro à chaque accusé complet. Dès le
+  deuxième envoi, une opération ajoutée entre `Outgoing` et `Confirm` était
+  retirée sans avoir été transmise ; le pair restait en retard jusqu'à
+  l'opération locale suivante (les deltas portent des totaux cumulés).
+- **Correctif** : la file ne retire que les deltas dont la séquence est
+  couverte par l'accusé (`orchestrator-go/replication/relay.go`).
+- **Preuve** : `TestRelayOperationPendantLEnvoiJamaisPerdue` — avant : échec au
+  tour 2 (« à envoyer = [] ») ; après : OK, accusés ancien et maximal compris.
+
 ---
 
 ## 5. Points à arbitrer
