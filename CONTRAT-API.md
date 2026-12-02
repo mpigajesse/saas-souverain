@@ -432,6 +432,24 @@ Deux effets de bord importants côté serveur :
 - **Failover détecté** : un nœud qui était `standby` et s'annonce `primary` incrémente `failover_count` et met à jour `last_failover_at`.
 - **Un seul primaire par tenant** : quand un nœud s'annonce `primary`, les autres nœuds actifs du tenant sont rétrogradés en `standby`. C'est le garde-fou contre le split-brain après un redémarrage du SaaS.
 
+### `POST /api/devices/amorcage/`
+
+`devices/api_amorcage.py`. Appelé par `orchestrator init` avant le premier démarrage d'etcd, jeton d'enregistrement dans `Authorization: Bearer`. Le portail désigne **un seul** premier serveur par tenant, même si plusieurs machines s'installent en même temps (ADR-012).
+
+Corps : `adresse` (IP LAN), `hostname`, `node_kind` (`serveur` par défaut, ou `temoin`).
+
+```jsonc
+{"action": "rejoindre", "pairs": ["192.168.1.10"], "premier_serveur": false}
+```
+
+| `action` | Sens |
+| --- | --- |
+| `fonder` | Créer le cluster etcd |
+| `rejoindre` | Rejoindre le cluster par l'une des IP de `pairs` |
+| `attendre` | Aucun serveur joignable connu : redemander plus tard |
+
+`premier_serveur` : cette machine génère la DEK. Demande mal formée → `400`. Refus → `403` avec les motifs `invalid_token`, `no_license`, `license_expired` ou `licence_exceeded` de `register/`. Un siège accordé reste réservé une heure en attendant la première annonce.
+
 ### `GET /api/devices/cluster-status/?token=<registration_token>`
 
 `devices/api_cluster_status.py`. Fournit les IP des machines déjà installées : l'amorçage (`orchestrator init`) s'en sert pour rejoindre le cluster etcd sur le réseau local, et les installeurs pour savoir si la machine est le premier serveur (refonte V3, ADR-005).

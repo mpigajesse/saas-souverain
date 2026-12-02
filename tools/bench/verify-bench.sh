@@ -94,6 +94,15 @@ printf '%s\n' "$sante" | sed 's/^/       /'
 [ "$(printf '%s\n' "$sante" | grep -c 'is healthy: successfully')" -eq 3 ] \
     && ok "etcd : 3 points de terminaison sains" || ko "etcd : santé incomplète"
 
+titre "3 bis. un seul premier serveur (ADR-012)"
+premiers=0
+for m in "${VM_LIST[@]}"; do
+    role=$(vmssh "$m" "docker exec ss-node cat /amane/secrets/noeud.env" 2>/dev/null | grep -o "'[a-z]*'" | tr -d "'")
+    printf '       %s : %s\n' "$m" "${role:-aucune désignation}"
+    [ "$role" = active ] && premiers=$((premiers + 1))
+done
+[ "$premiers" -eq 1 ] && ok "une seule machine désignée pour la DEK" || ko "$premiers machine(s) désignée(s) pour la DEK"
+
 # ------------------------------------------------------------ 4. Patroni ------
 titre "4. Patroni : un primaire, deux réplicas"
 primaires=0; roles=""
@@ -125,9 +134,10 @@ sante=$(curl -sf http://127.0.0.1:9011/health 2>/dev/null || true)
 # --------------------------------------------------- 6. images sans registre ---
 titre "6. images chargées depuis l'hôte (docker save | ssh … docker load)"
 for m in "${VM_LIST[@]}"; do
-    n_img=$(vmssh "$m" "docker images --format '{{.Repository}}@{{.Digest}}' | grep -c '^100.64.0.6:5000/'" 2>/dev/null)
-    [ "${n_img:-0}" -ge 6 ] && ok "[$m] $n_img références épinglées présentes" \
-        || ko "[$m] $n_img références (6 attendues)"
+    n_img=$(vmssh "$m" "docker ps --format '{{.Image}}' | grep '^amane-banc/' | sort -u | wc -l" 2>/dev/null)
+    version=$(vmssh "$m" "docker inspect -f '{{.Config.Image}}' amane-orchestrateur | cut -d: -f2" 2>/dev/null)
+    [ "${n_img:-0}" -ge 6 ] && ok "[$m] $n_img images du banc en service (version $version)" \
+        || ko "[$m] $n_img image(s) du banc en service (6 attendues)"
 done
 printf '       ids hôte : %s\n' "$(docker images --no-trunc --format '{{.ID}}' 2>/dev/null | wc -l) images au total sur l'hôte"
 

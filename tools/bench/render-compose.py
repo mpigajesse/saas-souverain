@@ -11,7 +11,12 @@ l'horodatage d'en-tête doivent différer.
 Option --sans-pgadmin : retire le service pgadmin et son volume (le banc ne
 charge pas cette image, cf. docs/tests/BANC-VM.md) ; c'est le compose du banc.
 
-Usage : render-compose.py [--sans-pgadmin] [--verifier] [-o sortie.yml]
+Option --images-locales VERSION : remplace les images épinglées de
+pile-bench.json (campagne de novembre 2026) par `amane-banc/<nom>:VERSION`,
+construites par deploy-pile.sh depuis le code du dépôt.
+
+Usage : render-compose.py [--sans-pgadmin] [--images-locales VERSION]
+                          [--verifier] [-o sortie.yml]
 """
 import argparse
 import datetime
@@ -63,6 +68,7 @@ def main() -> int:
     p.add_argument("--sans-pgadmin", action="store_true")
     p.add_argument("--verifier", action="store_true",
                    help="vérifie le rendu (avec pgadmin) identique à la pile en service")
+    p.add_argument("--images-locales", metavar="VERSION")
     p.add_argument("-o", "--sortie", type=pathlib.Path)
     args = p.parse_args()
 
@@ -71,6 +77,9 @@ def main() -> int:
     # plutot que code en dur dans pile-bench.json (cf. .env.example).
     if os.environ.get("AMANE_RELAY_AUTH_TOKEN"):
         contexte["jeton_relais"] = os.environ["AMANE_RELAY_AUTH_TOKEN"]
+    if args.images_locales:
+        contexte["images"] = {nom: f"amane-banc/{nom}:{args.images_locales}" for nom in contexte["images"]}
+        contexte["application"]["image"] = f"amane-banc/application:{args.images_locales}"
     rendu = Template(GABARIT.read_text(encoding="utf-8")).render(Context({
         **contexte,
         "generated_at": datetime.datetime.now().strftime("%d/%m/%Y à %H:%M"),

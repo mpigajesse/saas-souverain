@@ -1,6 +1,17 @@
+import ipaddress
 import uuid
 from django.db import models
 from tenants.models import Tenant
+
+
+def ip_annoncee(node_addr: str) -> str:
+    """IP d'une adresse annoncée (`ip:port`), ou chaîne vide si inexploitable."""
+    for candidat in (node_addr, node_addr.rpartition(':')[0].strip('[]')):
+        try:
+            return str(ipaddress.ip_address(candidat))
+        except ValueError:
+            continue
+    return ''
 
 
 class Device(models.Model):
@@ -88,3 +99,33 @@ class Device(models.Model):
             .count()
         )
         return active_device_count <= active_license.seats
+
+
+class ReservationAmorcage(models.Model):
+    """Machine autorisée à s'installer et pas encore annoncée (ADR-012).
+
+    Elle est identifiée par son IP LAN, comme dans etcd. La ligne disparaît à
+    la première annonce de la machine (`device_register`). Supprimer à la main
+    celle du premier serveur permet d'en désigner un autre : seulement après
+    s'être assuré que cette machine n'a pas créé de cluster.
+    """
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name='reservations_amorcage')
+    adresse = models.GenericIPAddressField()
+    hostname = models.CharField(max_length=200, blank=True)
+    node_kind = models.CharField(max_length=10, default='serveur')
+    premier_serveur = models.BooleanField(default=False, help_text='Génère la DEK du cluster')
+    creee_le = models.DateTimeField(auto_now_add=True)
+    vue_le = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "réservation d'amorçage"
+        verbose_name_plural = "réservations d'amorçage"
+        constraints = [
+            models.UniqueConstraint(fields=['tenant', 'adresse'], name='amorcage_une_par_machine'),
+            # Garde-fou en base, en plus du verrou sur le tenant.
+            models.UniqueConstraint(fields=['tenant'], condition=models.Q(premier_serveur=True),
+                                    name='amorcage_un_seul_premier'),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.hostname or self.adresse} ({self.tenant.name})"

@@ -87,7 +87,7 @@ func TestCmdInitJetonParVariable(t *testing.T) {
 	var recu atomic.Value
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		recu.Store(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
-		w.Write([]byte(`{"active_nodes": []}`))
+		w.Write([]byte(`{"action": "fonder", "pairs": [], "premier_serveur": true}`))
 	}))
 	defer srv.Close()
 	t.Setenv("AMANE_JETON", "jeton-variable")
@@ -139,7 +139,7 @@ func TestCmdInitPairsDuPortailInjoignables(t *testing.T) {
 	// poste de développement, 127.0.0.1:2379 est l'etcd de la stack compose,
 	// que l'amorçage rejoindrait (member add) en lui faisant perdre son quorum.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"active_nodes": [{"node_addr": "192.0.2.1:9001"}]}`))
+		w.Write([]byte(`{"action": "rejoindre", "pairs": ["192.0.2.1"], "premier_serveur": false}`))
 	}))
 	defer srv.Close()
 	args, config := argsInit(t, "-portail", srv.URL, "-delai", "1ms")
@@ -148,6 +148,125 @@ func TestCmdInitPairsDuPortailInjoignables(t *testing.T) {
 	}
 	if _, err := os.Stat(config); err == nil {
 		t.Fatal("aucune configuration etcd ne doit être écrite")
+	}
+}
+
+// valeurArg renvoie la valeur d'un drapeau de argsInit.
+func valeurArg(args []string, drapeau string) string {
+	for i, a := range args {
+		if a == drapeau {
+			return args[i+1]
+		}
+	}
+	return ""
+}
+
+func TestCmdInitPremierServeurDesigneParLePortail(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"action": "fonder", "pairs": [], "premier_serveur": true}`))
+	}))
+	defer srv.Close()
+	args, config := argsInit(t, "-portail", srv.URL)
+	if code := cmdInit(args); code != 0 {
+		t.Fatalf("code de sortie %d", code)
+	}
+	if b, err := os.ReadFile(config); err != nil || !strings.Contains(string(b), "ETCD_INITIAL_CLUSTER_STATE='new'") {
+		t.Fatalf("cluster à créer : %s, %v", b, err)
+	}
+	role, err := os.ReadFile(filepath.Join(valeurArg(args, "-dossier-secrets"), bootstrap.FichierRole))
+	if err != nil || !strings.Contains(string(role), "export NODE_MODE='active'") {
+		t.Fatalf("le premier serveur génère la DEK : %s, %v", role, err)
+	}
+}
+
+func TestCmdInitRefusDeLicenceArreteTout(t *testing.T) {
+	// Une machine hors licence n'entre pas dans etcd, et n'attend pas 10 min.
+	var appels atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		appels.Add(1)
+		w.WriteHeader(http.StatusForbidden)
+		w.Write([]byte(`{"status": "refused", "reason": "licence_exceeded", "message": "Nombre maximum de postes atteint (2/2)."}`))
+	}))
+	defer srv.Close()
+	args, config := argsInit(t, "-portail", srv.URL)
+	if code := cmdInit(args); code == 0 {
+		t.Fatal("une machine refusée ne doit pas s'amorcer")
+	}
+	if appels.Load() != 1 {
+		t.Fatalf("un refus n'est pas réessayé : %d appels", appels.Load())
+	}
+	if _, err := os.Stat(config); err == nil {
+		t.Fatal("aucune configuration etcd ne doit être écrite")
+	}
+}
+
+func TestCmdInitMachineInstalleeSansPortail(t *testing.T) {
+	// Relance de la pile, portail injoignable : la machine appartient déjà au
+	// cluster, elle doit démarrer sans l'interroger.
+	var appels atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		appels.Add(1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer srv.Close()
+	args, config := argsInit(t, "-portail", srv.URL, "-delai", "1ms")
+	if err := os.MkdirAll(filepath.Join(valeurArg(args, "-donnees-etcd"), "member"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(config), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config, []byte("export ETCD_NAME='poste-a'\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := cmdInit(args); code != 0 {
+		t.Fatalf("code de sortie %d", code)
+	}
+	if appels.Load() != 0 {
+		t.Fatalf("portail interrogé %d fois par une machine déjà installée", appels.Load())
+	}
+}
+
+func TestCmdInitTemoinAttendUnServeur(t *testing.T) {
+	var genre atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		genre.Store(string(b))
+		w.Write([]byte(`{"action": "attendre", "pairs": [], "premier_serveur": false}`))
+	}))
+	defer srv.Close()
+	args, config := argsInit(t, "-portail", srv.URL, "-delai", "1ms", "-dossier-temoin", filepath.Join(t.TempDir(), "temoin"))
+	if code := cmdInit(args); code == 0 {
+		t.Fatal("un témoin seul ne doit pas fonder de cluster")
+	}
+	if g, _ := genre.Load().(string); !strings.Contains(g, `"node_kind":"temoin"`) {
+		t.Fatalf("type de machine transmis : %s", g)
+	}
+	if _, err := os.Stat(config); err == nil {
+		t.Fatal("aucune configuration etcd ne doit être écrite")
+	}
+}
+
+func TestCmdInitAncienPortailGardeLAncienComportement(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/devices/amorcage/" {
+			w.WriteHeader(http.StatusForbidden)
+			w.Write([]byte(`{"detail":"Authentication credentials were not provided."}`))
+			return
+		}
+		w.Write([]byte(`{"active_nodes": []}`))
+	}))
+	defer srv.Close()
+	args, config := argsInit(t, "-portail", srv.URL)
+	if code := cmdInit(args); code != 0 {
+		t.Fatalf("code de sortie %d", code)
+	}
+	if b, err := os.ReadFile(config); err != nil || !strings.Contains(string(b), "ETCD_INITIAL_CLUSTER_STATE='new'") {
+		t.Fatalf("configuration inattendue : %s, %v", b, err)
+	}
+	// Sans désignation, le NODE_MODE de l'installeur reste en vigueur.
+	if _, err := os.Stat(filepath.Join(valeurArg(args, "-dossier-secrets"), bootstrap.FichierRole)); err == nil {
+		t.Fatal("aucun rôle ne doit être écrit sans désignation du portail")
 	}
 }
 

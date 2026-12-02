@@ -217,6 +217,8 @@ echo        Aucune.
 :: NODE_MODE ne decide plus du role PostgreSQL (Patroni le fait) : le premier
 :: serveur genere la DEK au premier demarrage du noeud. Les temoins ne
 :: comptent pas.
+:: Valeur indicative : la designation du portail, obtenue par amane-init,
+:: l'emporte (ADR-012).
 :: ---------------------------------------------------------------------------
 set "NODE_MODE=passive"
 if /I not "!TYPE_MACHINE!"=="serveur" goto MODE_TEMOIN

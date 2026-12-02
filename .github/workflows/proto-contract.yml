@@ -3,7 +3,7 @@ name: proto-contract
 on:
   push:
     # main3 : refonte V3 ; correctifs-securite : correctifs de sécurité (CI-02).
-    branches: [main, main3, correctifs-securite]
+    branches: [main, main3, correctifs-securite, integration-v3]
   pull_request:
 
 jobs:
@@ -24,6 +24,8 @@ jobs:
         with:
           version: 1.50.0
           input: proto
+          # Le jeton du workflow est en lecture seule : commenter la PR échouerait.
+          pr_comment: false
           lint: true
           breaking: true
           breaking_against: ${{ github.event_name == 'pull_request' && format('.git#ref=origin/{0},subdir=proto', github.base_ref) || format('.git#ref={0},subdir=proto', (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD~1') }}

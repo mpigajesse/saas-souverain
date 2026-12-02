@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
@@ -124,6 +125,22 @@ func EcrireEnvApplication(chemin, utilisateur, motDePasse, hote, port, base stri
 		{"AMANE_APP_DB_PORT", port},
 		{"AMANE_APP_DB_BASE", base},
 	}, 0o644)
+}
+
+// FichierRole, dans le dossier des secrets, dit au nœud s'il est le premier
+// serveur du cluster.
+const FichierRole = "noeud.env"
+
+// EcrireRole consigne la désignation du portail (ADR-012). Le premier serveur
+// génère la DEK ; les autres attendent leur enrôlement. Ce fichier l'emporte
+// sur le NODE_MODE du `.env`, que l'installeur déduit d'une simple lecture :
+// deux installations simultanées s'y croient toutes deux premières.
+func EcrireRole(dossier string, premier bool) error {
+	mode := "passive"
+	if premier {
+		mode = "active"
+	}
+	return ecrireEnv(filepath.Join(dossier, FichierRole), [][2]string{{"NODE_MODE", mode}}, 0o644)
 }
 
 // EcrireEnvSecrets écrit les secrets sous forme de variables chargées par les

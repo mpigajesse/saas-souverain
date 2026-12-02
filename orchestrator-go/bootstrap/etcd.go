@@ -23,6 +23,7 @@ import (
 
 	"go.etcd.io/etcd/api/v3/etcdserverpb"
 	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/client/v3/concurrency"
 
 	"github.com/amane/orchestrator-go/consensus"
 )
@@ -86,13 +87,20 @@ func (o Options) valider() error {
 	return nil
 }
 
+// DejaInitialise indique qu'etcd a déjà ses données sur cette machine : son
+// appartenance au cluster est acquise, l'amorçage n'a plus rien à décider.
+func DejaInitialise(dossierDonnees string) bool {
+	_, err := os.Stat(filepath.Join(dossierDonnees, "member"))
+	return err == nil
+}
+
 // PreparerEtcd décide comment etcd doit démarrer sur cette machine, ajoute la
 // machine au cluster existant si besoin, et écrit la configuration.
 func PreparerEtcd(ctx context.Context, o Options, api APIMembres, logger *slog.Logger) (Plan, error) {
 	if err := o.valider(); err != nil {
 		return Plan{}, err
 	}
-	if _, err := os.Stat(filepath.Join(o.DossierDonnees, "member")); err == nil {
+	if DejaInitialise(o.DossierDonnees) {
 		// Redémarrage : etcd ignore toute configuration initiale une fois ses
 		// données créées. La configuration de la première fois fait foi.
 		if _, err := os.Stat(o.FichierConfig); err != nil {
@@ -143,6 +151,9 @@ func rejoindre(ctx context.Context, o Options, pairs []string, api APIMembres, l
 		}
 		if !contientPeer(membres, peer) {
 			membres, err = api.Ajouter(ctx, ip, peer)
+			if errors.Is(err, ErrAjoutEnCours) {
+				return Plan{}, err
+			}
 			if err != nil {
 				logger.Warn("ajout au cluster etcd refusé", "ip", ip, "err", err)
 				continue
@@ -285,9 +296,49 @@ func (a APIClient) Lister(ctx context.Context, ip string) ([]MembreEtcd, error) 
 	})
 }
 
-// Ajouter déclare cette machine comme nouveau membre et renvoie la liste à jour.
+// cleVerrouAjout : verrou etcd des ajouts de membres, et sa durée si la
+// machine qui le tient disparaît.
+const (
+	cleVerrouAjout = "/amane/amorcage/ajout"
+	ttlVerrouAjout = 10 // secondes
+)
+
+// Ajouter déclare cette machine comme nouveau membre et renvoie la liste à
+// jour. Un seul membre à la fois : un membre ajouté pendant qu'un autre n'a
+// pas démarré rendrait fausse la configuration déjà écrite par ce dernier
+// (etcd refuserait de démarrer). Liste et ajout se font donc sous un verrou
+// etcd, et un membre encore sans nom fait attendre (ErrAjoutEnCours).
 func (a APIClient) Ajouter(ctx context.Context, ip, peerURL string) ([]MembreEtcd, error) {
 	return a.appeler(ctx, ip, func(ctx context.Context, cli *clientv3.Client) ([]*etcdserverpb.Member, error) {
+		session, err := concurrency.NewSession(cli, concurrency.WithTTL(ttlVerrouAjout), concurrency.WithContext(ctx))
+		if err != nil {
+			return nil, err
+		}
+		verrou := concurrency.NewMutex(session, cleVerrouAjout)
+		defer func() {
+			// Au mieux : en passant de un à deux membres, etcd perd sa
+			// majorité jusqu'au démarrage du second, et ne peut plus rien
+			// écrire. Le verrou tombe alors avec sa lease.
+			session.Orphan()
+			liberation, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			_, _ = cli.Revoke(liberation, session.Lease())
+		}()
+		if err := verrou.Lock(ctx); err != nil {
+			return nil, err
+		}
+		liste, err := cli.MemberList(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range liste.Members {
+			if contient(m.PeerURLs, peerURL) {
+				return liste.Members, nil
+			}
+			if m.Name == "" {
+				return nil, ErrAjoutEnCours
+			}
+		}
 		r, err := cli.MemberAdd(ctx, []string{peerURL})
 		if err != nil {
 			return nil, err

@@ -12,6 +12,16 @@ conditions proches d'une PME réelle.
 
 ---
 
+> **Mise à jour du 2026-12-02 (ADR-012).** `deploy-pile.sh` ne déploie plus
+> les images épinglées de la campagne de novembre : il construit le nœud et
+> l'orchestrateur **depuis le code récupéré** et les étiquette
+> `amane-banc/<nom>:<commit>`. Le portail factice connaît
+> `POST /api/devices/amorcage/` et désigne le premier serveur ; tous les
+> `.env` portent `NODE_MODE=passive`. Les § 3 à 6 décrivent l'état mesuré le
+> 2026-11-25 avec les anciens scripts. **Les nouveaux scripts n'ont pas encore
+> été exécutés sur des VM** : seuls leur syntaxe, le rendu du compose et le
+> portail factice (avec l'orchestrateur et etcd réels) ont été vérifiés.
+
 ## 1. Topologie
 
 ```
@@ -59,8 +69,13 @@ Le netplan de chaque machine (produit par cloud-init depuis
 # netplan, ping croisé m1→m2, m2→m3, m3→m1
 tools/bench/create-bench.sh
 
-# déployer Docker + les 6 images + la pile PME (idempotent)
+# construire les images du commit courant, déployer Docker + la pile PME
+# (idempotent), une machine après l'autre
 tools/bench/deploy-pile.sh
+
+# variante : les trois machines en même temps (ADR-012), sur un banc neuf
+tools/bench/destroy-bench.sh && tools/bench/create-bench.sh
+tools/bench/deploy-pile.sh --simultane
 
 # vérifier de bout en bout (lecture seule : 3 VM, réseau, etcd, Patroni,
 # ss-node, application, images) — sort 1 au premier échec

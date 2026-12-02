@@ -84,6 +84,18 @@ class BasePile(TestCase):
         )
 
 
+class DesignationPremierServeurTests(BasePile):
+    """ADR-012 : la désignation du portail l'emporte sur le NODE_MODE du `.env`."""
+
+    def test_le_noeud_charge_la_designation_avant_de_choisir_son_mode(self):
+        service = yaml.safe_load(corps(self.compose()))['services']['ss-node']
+        commande = ' '.join(service['entrypoint'])
+        self.assertIn('. /amane/secrets/noeud.env', commande)
+        self.assertLess(commande.index('noeud.env'), commande.index('--mode'))
+        # Fichier absent (ancien portail, machine déjà installée) : sans effet.
+        self.assertIn('if [ -f /amane/secrets/noeud.env ]', commande)
+
+
 class ImagesEpingleesTests(BasePile):
     """ADR-005, décision 3 : la PME exécute exactement ce qui a été validé."""
 

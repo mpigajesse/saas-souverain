@@ -2,9 +2,10 @@
 from datetime import date, timedelta
 
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework import status
 
-from devices.models import Device
+from devices.models import Device, ReservationAmorcage
 from licenses.models import License
 from tenants.models import Tenant
 
@@ -151,3 +152,119 @@ class SiegesTests(TestCase):
         r = self._annoncer('e0000000-0000-4000-8000-000000000001')
         self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN, r.content)
         self.assertEqual((r.json()['seats_used'], r.json()['seats_total']), (2, 1))
+
+
+class AmorcageTests(TestCase):
+    """ADR-012 : un seul premier serveur par tenant, licence contrôlée avant
+    l'entrée dans le cluster."""
+
+    def setUp(self):
+        self.tenant = Tenant.objects.create(name='PME', email='pme@pme.fr', employee_count=5)
+        self.licence = License.objects.create(tenant=self.tenant, plan='pro', seats=5, starts_at=date.today())
+
+    def _amorcer(self, adresse, genre='serveur', tenant=None):
+        return self.client.post(
+            '/api/devices/amorcage/', {'adresse': adresse, 'hostname': 'poste', 'node_kind': genre},
+            content_type='application/json',
+            HTTP_AUTHORIZATION=f'Bearer {(tenant or self.tenant).registration_token}',
+        )
+
+    def _annoncer(self, n, adresse, genre='serveur'):
+        r = self.client.post(URL_REGISTER, {
+            'tenant_token': str(self.tenant.registration_token),
+            'installation_id': f'f0000000-0000-4000-8000-{n:012d}',
+            'node_addr': f'{adresse}:{"2379" if genre == "temoin" else "9001"}', 'node_kind': genre,
+        }, content_type='application/json')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.content)
+
+    def test_cinq_installations_simultanees_un_seul_fondateur(self):
+        # Aucune machine ne s'est encore annoncée : c'est le cas qui créait
+        # cinq clusters et cinq DEK.
+        reponses = [self._amorcer(f'192.168.1.{n}').json() for n in range(10, 15)]
+        self.assertEqual([r['action'] for r in reponses], ['fonder'] + ['rejoindre'] * 4)
+        self.assertEqual([r['premier_serveur'] for r in reponses], [True] + [False] * 4)
+        for r in reponses[1:]:
+            self.assertEqual(r['pairs'], ['192.168.1.10'])
+
+    def test_la_decision_est_stable(self):
+        self._amorcer('192.168.1.10')
+        self._amorcer('192.168.1.11')
+        # Relance de chacune (réponse perdue, installeur relancé).
+        self.assertEqual(self._amorcer('192.168.1.10').json()['action'], 'fonder')
+        self.assertEqual(self._amorcer('192.168.1.11').json()['action'], 'rejoindre')
+        self.assertEqual(ReservationAmorcage.objects.count(), 2)
+
+    def test_la_designation_n_expire_pas(self):
+        self._amorcer('192.168.1.10')
+        ReservationAmorcage.objects.update(vue_le=timezone.now() - timedelta(days=30))
+        self.assertEqual(self._amorcer('192.168.1.11').json()['pairs'], ['192.168.1.10'])
+
+    def test_suppression_humaine_designe_un_autre_serveur(self):
+        self._amorcer('192.168.1.10')
+        ReservationAmorcage.objects.filter(premier_serveur=True).delete()
+        self.assertEqual(self._amorcer('192.168.1.11').json()['action'], 'fonder')
+
+    def test_l_annonce_remplace_la_reservation(self):
+        self._amorcer('192.168.1.10')
+        self._annoncer(1, '192.168.1.10')
+        self.assertFalse(ReservationAmorcage.objects.exists())
+        r = self._amorcer('192.168.1.11').json()
+        self.assertEqual((r['action'], r['pairs'], r['premier_serveur']), ('rejoindre', ['192.168.1.10'], False))
+
+    def test_un_temoin_ne_fonde_jamais(self):
+        self.assertEqual(self._amorcer('192.168.1.30', 'temoin').json()['action'], 'attendre')
+        self.assertEqual(self._amorcer('192.168.1.10').json()['action'], 'fonder')
+        r = self._amorcer('192.168.1.30', 'temoin').json()
+        self.assertEqual((r['action'], r['pairs']), ('rejoindre', ['192.168.1.10']))
+
+    def test_seul_le_temoin_survit_le_serveur_rejoint_et_genere_la_dek(self):
+        self._annoncer(1, '192.168.1.30', 'temoin')
+        r = self._amorcer('192.168.1.10').json()
+        self.assertEqual((r['action'], r['pairs'], r['premier_serveur']), ('rejoindre', ['192.168.1.30'], True))
+        r = self._amorcer('192.168.1.11').json()
+        self.assertEqual((r['pairs'], r['premier_serveur']), (['192.168.1.10', '192.168.1.30'], False))
+
+    def test_licence_complete_refusee_avant_l_entree_dans_le_cluster(self):
+        self.licence.seats = 2
+        self.licence.save()
+        self._amorcer('192.168.1.10')
+        self._annoncer(1, '192.168.1.10')
+        self.assertEqual(self._amorcer('192.168.1.11').status_code, 200)
+        # La deuxième ne s'est pas encore annoncée, son siège est déjà pris.
+        r = self._amorcer('192.168.1.12')
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(r.json()['reason'], 'licence_exceeded')
+        self.assertFalse(ReservationAmorcage.objects.filter(adresse='192.168.1.12').exists())
+        # Un témoin ne consomme pas de siège ; une machine connue garde le sien.
+        self.assertEqual(self._amorcer('192.168.1.30', 'temoin').status_code, 200)
+        self.assertEqual(self._amorcer('192.168.1.10').status_code, 200)
+
+    def test_un_siege_reserve_et_abandonne_se_libere(self):
+        self.licence.seats = 2
+        self.licence.save()
+        self._annoncer(1, '192.168.1.10')
+        self._amorcer('192.168.1.11')
+        ReservationAmorcage.objects.update(vue_le=timezone.now() - timedelta(hours=2))
+        self.assertEqual(self._amorcer('192.168.1.12').status_code, 200)
+
+    def test_licence_expiree_ou_absente_refusee(self):
+        self.licence.expires_at = date.today() - timedelta(days=1)
+        self.licence.save()
+        self.assertEqual(self._amorcer('192.168.1.10').json()['reason'], 'license_expired')
+        self.licence.delete()
+        self.assertEqual(self._amorcer('192.168.1.10').json()['reason'], 'no_license')
+        self.assertFalse(ReservationAmorcage.objects.exists())
+
+    def test_tenants_independants(self):
+        autre = _tenant_avec_licence('Autre', 'autre@pme.fr')
+        self._amorcer('192.168.1.10')
+        self.assertEqual(self._amorcer('192.168.1.10', tenant=autre).json()['action'], 'fonder')
+
+    def test_demandes_invalides(self):
+        self.assertEqual(self._amorcer('pas-une-ip').status_code, 400)
+        self.assertEqual(self._amorcer('192.168.1.10', 'autre').status_code, 400)
+        r = self.client.post('/api/devices/amorcage/', {'adresse': '192.168.1.10'}, content_type='application/json')
+        self.assertEqual(r.status_code, 400)
+        r = self.client.post('/api/devices/amorcage/', {'adresse': '192.168.1.10'}, content_type='application/json',
+                             HTTP_AUTHORIZATION='Bearer 00000000-0000-4000-8000-000000000000')
+        self.assertEqual((r.status_code, r.json()['reason']), (403, 'invalid_token'))

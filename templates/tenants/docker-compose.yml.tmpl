@@ -204,7 +204,7 @@ services:
     entrypoint:
       - /bin/sh
       - -c
-      - until [ -f /amane/secrets/postgresql.env ]; do sleep 1; done; . /amane/secrets/postgresql.env; export PG_URL="postgres://amane:$${AMANE_PG_PASSWORD}@amane-haproxy:5000/amane"; exec /entrypoint.sh run --mode "$${NODE_MODE:-passive}"
+      - until [ -f /amane/secrets/postgresql.env ]; do sleep 1; done; . /amane/secrets/postgresql.env; if [ -f /amane/secrets/noeud.env ]; then . /amane/secrets/noeud.env; fi; export PG_URL="postgres://amane:$${AMANE_PG_PASSWORD}@amane-haproxy:5000/amane"; exec /entrypoint.sh run --mode "$${NODE_MODE:-passive}"
     environment:
       SS_NODE_DIR: /data
       WEB_PORT: "${WEB_PORT:-9001}"
@@ -219,7 +219,9 @@ services:
       # Autorité de l'éditeur : portail et relais en HTTPS (S3b).
       AMANE_CA_PEM_B64: "${AMANE_CA_PEM_B64:-}"
       NODE_ADDR: "${NODE_IP}:${WEB_PORT:-9001}"
-      # active = premier serveur : génère la DEK au premier démarrage.
+      # active = premier serveur : génère la DEK au premier démarrage. La
+      # désignation du portail (noeud.env, écrit par amane-init) l'emporte :
+      # un seul premier serveur, même en installation simultanée (ADR-012).
       NODE_MODE: "${NODE_MODE:-passive}"
       PATRONI_URL: http://amane-postgresql:8008
 {% if application %}      # Application hébergée : servie à la racine du port web, telle que son
