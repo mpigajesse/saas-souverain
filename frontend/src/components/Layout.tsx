@@ -226,7 +226,7 @@ export default function Layout({ children }: LayoutProps) {
               <a href="http://localhost:3000" target="_blank" rel="noopener noreferrer" style={quickLinkStyle}>
                 <BarChart3 size={14} /> Grafana
               </a>
-              <a href="http://localhost:8000/admin/" target="_blank" rel="noopener noreferrer" style={quickLinkStyle}>
+              <a href="/admin/" target="_blank" rel="noopener noreferrer" style={quickLinkStyle}>
                 <Settings size={14} /> Admin Django
               </a>
             </div>

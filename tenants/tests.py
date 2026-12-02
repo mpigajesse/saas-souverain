@@ -1678,3 +1678,49 @@ class MoindrePrivilegeTests(BasePile):
                 texte = textes[0]
                 self.assertIn('u={{.Config.User}}', texte, systeme)
                 self.assertLess(texte.index('docker compose stop'), texte.index('docker compose up -d'), systeme)
+
+
+class BasculeHttpsTests(BasePile):
+    """S3c — HTTPS seul : redirection, cookies, et refus d'une bascule à moitié
+    faite."""
+
+    COMPLET = dict(HTTPS_SEUL=True, RELAY_URL='https://192.168.7.7:8443', SECURE_SSL_HOST='192.168.7.7',
+                   REGISTRE_TLS=True, SESSION_COOKIE_SECURE=True, CSRF_COOKIE_SECURE=True, PROXYS_AMONT=1)
+
+    def erreurs(self, **reglages):
+        from config.verifications import https_complet
+        with override_settings(**{**self.COMPLET, **reglages}):
+            return [e.msg for e in https_complet(None)]
+
+    def test_configuration_complete_ou_refusee(self):
+        self.assertEqual(self.erreurs(), [])
+        for reglage, valeur in (('RELAY_URL', 'http://192.168.7.7:8080'), ('SECURE_SSL_HOST', None),
+                                ('REGISTRE_TLS', False), ('SESSION_COOKIE_SECURE', False),
+                                ('CSRF_COOKIE_SECURE', False), ('PROXYS_AMONT', 0)):
+            with self.subTest(reglage=reglage):
+                self.assertEqual(len(self.erreurs(**{reglage: valeur})), 1)
+        self.assertEqual(self.erreurs(HTTPS_SEUL=False, RELAY_URL='http://x'), [])
+
+    def test_verification_enregistree_au_demarrage(self):
+        from django.core.checks import run_checks
+        with override_settings(**{**self.COMPLET, 'RELAY_URL': 'http://x'}):
+            self.assertIn('amane.E001', [e.id for e in run_checks()])
+
+    def test_http_renvoye_vers_le_proxy_tls(self):
+        url = '/api/tenants/me/download/installer/linux/?type=serveur'
+        with override_settings(SECURE_SSL_REDIRECT=True, SECURE_SSL_HOST='192.168.7.7'):
+            r = self.client.get(url, HTTP_HOST=HOTE + ':5173')
+            self.assertEqual((r.status_code, r['Location']), (301, f'https://192.168.7.7{url}'))
+            r = self.client.get(url, HTTP_HOST=HOTE, HTTP_X_FORWARDED_PROTO='https')
+            self.assertEqual(r.status_code, 200)
+
+    def test_images_qui_ignorent_l_autorite_refusees_en_https(self):
+        """Leurs conteneurs ne joindraient ni le portail ni le relais."""
+        ca = CaEditeurTests.CA_TEST
+        with override_settings(AMANE_CA_RACINE=str(ca)):
+            def compose(**entetes):
+                return self.client.get('/api/tenants/me/download/compose/', HTTP_HOST=HOTE, **entetes).status_code
+            self.assertEqual(compose(), 200)
+            self.assertEqual(compose(HTTP_X_FORWARDED_PROTO='https'), 503)
+            ecrire_manifeste(self.media.name, MANIFESTE_2)
+            self.assertEqual(compose(HTTP_X_FORWARDED_PROTO='https'), 200)

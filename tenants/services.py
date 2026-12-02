@@ -207,6 +207,9 @@ def build_compose_response(request, tenant: Tenant, type_machine: str = 'serveur
     if tenant.maillage and not durci:
         raise PileNonPubliee("maillage WireGuard : l'orchestrateur publié ne le connaît pas "
                              '(relancer scripts/publier-pile.sh)')
+    if request.is_secure() and ca_editeur_b64() and not durci:
+        raise PileNonPubliee("pile en HTTPS : les images publiées ignorent l'autorité de l'éditeur "
+                             '(reconstruire le nœud, puis scripts/publier-pile.sh)')
     manifeste = application_du_tenant(tenant) if type_machine == 'serveur' else None
     content = render(request, gabarit, {
         'tenant': tenant,

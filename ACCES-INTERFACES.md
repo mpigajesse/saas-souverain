@@ -55,8 +55,10 @@ HTTPS (S3b) : `proxy-tls` (Caddy) crée une autorité de certification interne
 au premier démarrage ; `AMANE_HOTE_TLS` (`.env` de l'éditeur) est l'IP par
 laquelle les PME joignent l'éditeur, que porte le certificat. Les installeurs
 téléchargés en `https://` embarquent le certificat racine (public) et
-joignent le portail en HTTPS. Les ports HTTP (5173, 8000, 8080) restent
-ouverts jusqu'à la bascule (S3c, S5). Le navigateur de l'éditeur signale une
+joignent le portail en HTTPS. `HTTPS_SEUL=True` (S3c) renvoie tout le HTTP vers
+le HTTPS ; fermer alors au réseau 5173 (`CONSOLE_HTTP=127.0.0.1:5173`), 5000
+(`REGISTRE_HTTP=127.0.0.1:5000`) et 8080 (relais, pare-feu de son hôte). Ordre
+des opérations : `.env.example`, « Bascule HTTPS ». Le navigateur de l'éditeur signale une
 autorité inconnue tant que ce certificat racine n'est pas importé :
 `docker compose exec proxy-tls cat /data/caddy/pki/authorities/local/root.crt`.
 

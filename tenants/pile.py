@@ -10,9 +10,10 @@ les images dans le registre de l'éditeur et écrit `media/node-images/pile.json
 Sans manifeste complet, aucune pile n'est générée : on refuse plutôt que de
 retomber sur des tags non vérifiés.
 
-Le niveau dit ce que l'orchestrateur publié sait faire. Une option qu'il ne
-connaît pas arrête l'amorçage, donc toute la pile : le gabarit suit l'image
-publiée, sans ordre de déploiement à respecter entre elle et le portail.
+Le niveau dit ce que savent faire l'orchestrateur et le nœud publiés (le plus
+ancien des deux). Une option inconnue de l'orchestrateur arrête l'amorçage, donc
+toute la pile : le gabarit suit les images publiées, sans ordre de déploiement à
+respecter entre elles et le portail.
 """
 import json
 import re

@@ -35,19 +35,19 @@ avant/après, commit.
 | État | Nombre | Points |
 |---|---:|---|
 | 🟢 Corrigé | 24 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé), ED-01, REP-01, REST-01 |
-| 🟡 Corrigé en partie | 10 | F2 (liaison `NODE_IP`, pare-feu Windows), F2b (maillage WireGuard prêt et prouvé, désactivé par défaut), F3 (fichiers, jeton du relais), F4 (application), F1b, F3b et F4b (faits, actifs à la publication des images), S3 (HTTPS disponible, bascule S3c au banc), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
+| 🟡 Corrigé en partie | 10 | F2 (liaison `NODE_IP`, pare-feu Windows), F2b (maillage WireGuard prêt et prouvé, désactivé par défaut), F3 (fichiers, jeton du relais), F4 (application), F1b, F3b et F4b (faits, actifs à la publication des images), S3 (bascule prête : `HTTPS_SEUL`, console `ss-node` exceptée), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
 | 🔴 Ouvert | 0 | — |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
-en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **238 tests** (SQLite ; 196
+en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **242 tests** (SQLite ; 196
 rejoués aussi sur PostgreSQL), `orchestrator-go` **15 paquets**, Rust `spike` (5 paquets) et
 `core-rust` verts.
 
 **Ce qui reste demande une décision ou le banc, pas seulement du code** :
 1. **Lot 4** : F2b, activer le maillage (`MAILLAGE_WIREGUARD`) après
-   publication des images et réinstaller les clusters du banc ; bascule HTTPS S3c au banc,
-   avec `REGISTRE_TLS` (REG-01, S4) ; certificat de la console `ss-node` ;
+   publication des images et réinstaller les clusters du banc ; bascule HTTPS au
+   banc, dans l'ordre donné par `.env.example` (S3c, REG-01, S4) ; certificat de la console `ss-node` ;
 2. **Publication des images** (`scripts/publier-pile.sh`) : elle active seule
    F1b, F3b et F4b, et corrige REST-01 (image du nœud à reconstruire avant) ;
    relancer ensuite les installeurs des PME ;
@@ -73,7 +73,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🟡 Maillage WireGuard prêt, désactivé par défaut ; prouvé sur trois machines simulées. Reste : publier, activer, réinstaller les clusters |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
-| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 S3a et S3b faits : HTTPS disponible (Caddy, CA interne), CA distribuée par les installeurs ; bascule (S3c) à suivre |
+| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 Portail, registre et relais : S3a, S3b et S3c faits, un seul réglage à activer (`HTTPS_SEUL`) après réinstallation des PME. Console `ss-node` : encore en HTTP |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🟢 Corrigé (`4563934`) |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (`d134c53`) ; le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
@@ -2045,6 +2045,37 @@ script exact** de l'étape du workflow.
   - l'interruption vue par les utilisateurs pendant la mise à jour n'a pas été
     mesurée : mettre à jour un serveur à la fois, le secondaire d'abord.
 
+### 2026-12-02 — S3c — HTTPS seul, en un réglage
+
+- **Constat** : la bascule touchait sept réglages indépendants. En oublier un
+  laissait un jeton, une session ou une sauvegarde passer en clair, sans signe.
+- **Correctif** :
+  - `HTTPS_SEUL=True` : le HTTP est renvoyé vers le proxy TLS, les cookies sont
+    réservés au HTTPS, le registre passe en TLS et les limites de tentatives
+    tiennent compte du proxy ;
+  - `config/verifications.py` : avec `HTTPS_SEUL`, le portail **refuse de
+    démarrer** (étape `migrate`) tant qu'un réglage du `.env` contredit la bascule,
+    en disant lequel ;
+  - `CONSOLE_HTTP` ferme le port 5173 au réseau, comme `REGISTRE_HTTP` pour 5000 ;
+  - le niveau de `pile.json` est celui de la plus ancienne des deux images AMANE
+    (orchestrateur et nœud) ; une pile demandée en HTTPS est refusée (503) si ces
+    images ignorent l'autorité de l'éditeur : leurs conteneurs n'auraient joint ni le
+    portail ni le relais ;
+  - l'ordre des opérations est dans `.env.example` ; le lien « Admin Django » de la
+    console ne pointe plus sur `localhost:8000`.
+- **Preuve** (`docs/tests/artifacts-securite/s3c-https-seul.txt`) : vrai
+  `Caddyfile`, vrai `nginx.conf`, gunicorn. HTTP direct sur la console et le
+  portail : 301 vers l'adresse HTTPS ; API, administration, pile par jeton, registre
+  (401 sans identifiants, 200 avec, 403 hors de la pile) et relais : servis en
+  HTTPS ; connexion acceptée depuis la bonne origine, 403 depuis l'ancienne adresse
+  HTTP et depuis un site tiers ; cookies `Secure`.
+- **Reste** :
+  - à activer sur le poste de l'éditeur, **après** avoir réinstallé les PME : une PME
+    restée en HTTP garde son cluster mais ne joint plus le portail ;
+  - la console du nœud et l'application hébergée (`http://<poste>:9001`) restent en
+    HTTP sur le réseau de la PME : le choix du certificat est à trancher (section 5) ;
+  - Docker Desktop sous Windows avec `certs.d` : toujours à vérifier au banc (S4).
+
 ---
 
 ## 5. Points à arbitrer
@@ -2064,6 +2095,7 @@ script exact** de l'étape du workflow.
 | CI-02 | Quelle référence pour `buf breaking` sur `main3` ? | Son propre historique (`.git#branch=main3`) ou un tag de version V3 ; puis étendre `build-go`, `proto-contract`, `security-scan` et `integration-tests` à `main3` | **Tranché (formulaire du 2026-12-01)** : comparer à l'historique de `main3` (`.git#branch=main3`), puis étendre les quatre workflows |
 | F3b | Quand basculer le gabarit de `-jeton=` vers `AMANE_JETON` ? | À la prochaine publication des images de la pile (`scripts/publier-pile.sh`), dans le même mouvement que la mise à jour du portail : image d'abord, portail ensuite | **Tranché (formulaire du 2026-12-01)** : à la prochaine publication de la pile (image d'abord, puis gabarit et portail) |
 | F2b | Filtrage par source sous Linux (ports publiés par Docker) | Règles dans la chaîne `DOCKER-USER` (seule chaîne que Docker laisse à l'administrateur), posées par l'installeur et rejouées au démarrage par le service `amane-pme` : ports 2379, 2380, 5432, 8008 acceptés depuis le sous-réseau de `NODE_IP` (et `100.64.0.0/10`), refusés sinon. À valider sur une machine Linux du banc avant diffusion. Alternative : attendre le maillage WireGuard du lot 4 et ne publier ces ports que sur l'interface WireGuard | **Option 2 validée le 2026-12-01** : pas de règles iptables ; le lot 4 commence par le maillage WireGuard, et les ports du cluster ne seront publiés que sur l'interface WireGuard |
+| S3-nœud | Quel certificat pour la console du nœud et l'application hébergée, jointes par les employés en `http://<poste>:9001` ? | Autorité propre à la PME, créée par son premier serveur et transmise aux autres, à importer une fois sur chaque poste. Un certificat auto-signé afficherait une alerte à chaque employé et l'habituerait à l'ignorer ; l'autorité de l'éditeur lui donnerait le pouvoir de se faire passer pour le serveur de la PME | **À trancher** |
 
 ### Note A-09 — Protection du code de l'éditeur tiers
 

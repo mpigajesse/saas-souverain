@@ -9,6 +9,11 @@ DEBUG = config('DEBUG', default=False, cast=bool)
 # ALLOWED_HOSTS est défini plus bas, dans la section « Ouverture au réseau
 # local » : il dépend des adresses IPv4 détectées sur la machine.
 
+# Bascule HTTPS (S3c) : le portail n'accepte plus que le HTTPS. Les réglages qui
+# en dépendent (cookies, registre, proxys) suivent, et `config/verifications.py`
+# refuse le démarrage si l'un d'eux est resté en arrière dans le .env.
+HTTPS_SEUL = config('HTTPS_SEUL', default=False, cast=bool)
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -139,7 +144,7 @@ PROXYS_DE_CONFIANCE = config(
 # console est servie en HTTPS par `proxy-tls`, 0 sinon. Tant que le port HTTP
 # de nginx (5173) reste ouvert (jusqu'à S5), un client qui le joint en direct
 # peut fausser son adresse aux yeux des limites : S5 le ferme.
-PROXYS_AMONT = config('PROXYS_AMONT', default=0, cast=int)
+PROXYS_AMONT = config('PROXYS_AMONT', default=1 if HTTPS_SEUL else 0, cast=int)
 
 # ---------------------------------------------------------------------------
 # Ouverture au réseau local (banc de test)
@@ -231,10 +236,13 @@ CORS_ALLOWED_ORIGINS = FRONTEND_ORIGINS + ORIGINES_LAN
 CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = FRONTEND_ORIGINS + ORIGINES_LAN
 
-# Cookies de session/CSRF en clair : le banc de test est en HTTP sur le réseau
-# local. Repasser ces deux réglages à True dès qu'un HTTPS est en place.
-SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=False, cast=bool)
-CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=False, cast=bool)
+# Cookies réservés au HTTPS dès la bascule (S3c).
+SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=HTTPS_SEUL, cast=bool)
+CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=HTTPS_SEUL, cast=bool)
+# Une requête en HTTP est renvoyée vers le proxy TLS, seul à porter le
+# certificat. L'hôte est fixé : celui de la requête porterait le port HTTP.
+SECURE_SSL_REDIRECT = HTTPS_SEUL
+SECURE_SSL_HOST = config('AMANE_HOTE_TLS', default='') or None
 
 # nginx termine la connexion et relaie vers Django : sans cela, `request.is_secure()`
 # et les URL construites côté Django ignoreraient le schéma vu par le navigateur.
@@ -261,7 +269,7 @@ REGISTRY_PORT = config('REGISTRY_PORT', default='5000')
 # identifiants de leur tenant : les piles et installeurs générés référencent
 # alors `<hôte>/…` (port 443) au lieu de `<hôte>:REGISTRY_PORT/…`. À activer
 # avec la bascule HTTPS (S3c) : les PME doivent relancer leur installeur.
-REGISTRE_TLS = config('REGISTRE_TLS', default=False, cast=bool)
+REGISTRE_TLS = config('REGISTRE_TLS', default=HTTPS_SEUL, cast=bool)
 
 # Maillage WireGuard des clusters PME (F2b) : mode des NOUVEAUX tenants. Les
 # tenants existants gardent le leur (champ `maillage`). À n'activer qu'après
