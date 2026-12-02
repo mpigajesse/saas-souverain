@@ -42,9 +42,6 @@ func etcdEndpoint(t *testing.T) string {
 	t.Helper()
 	ep := os.Getenv("HA_ETCD")
 	if ep == "" {
-		ep = "10.77.0.11:2379"
-	}
-	if ep == "" {
 		t.Skip("HA_ETCD non défini — etcd réel ignoré")
 	}
 	return ep
