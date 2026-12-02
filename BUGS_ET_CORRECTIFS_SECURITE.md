@@ -1727,6 +1727,12 @@ script exact** de l'étape du workflow.
     refusé sans (« certificate »), CA illisible ou vide refusée sans repli.
     Avant branchement : 2 échecs sur 3 ; après : `portail` 11 tests OK,
     14 paquets OK ; nœud 47 tests OK ; `gosec` 0 problème.
+  - **essai de bout en bout contre un vrai Caddy** (`caddy:2.8.4`,
+    `tls internal`, reverse proxy vers un petit serveur, réseau Docker
+    dédié) : le test `https_avec_et_sans_la_ca_de_l_editeur` du nœud passe —
+    connexion **acceptée** avec la racine de Caddy
+    (`/data/caddy/pki/authorities/local/root.crt`), **refusée** sans elle.
+    Banc démonté après l'essai.
 - **Commits** : voir ci-dessous.
 ---
 
