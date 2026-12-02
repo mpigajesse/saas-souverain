@@ -127,11 +127,16 @@ services:
       # écrit directement dans ./media, que Django sert ensuite en
       # téléchargement à la console.
       - ./media:/app/media
+      # Certificat racine de l'autorité du proxy TLS (S3b), lu pour être
+      # embarqué dans les installeurs. Lecture seule : la clé de l'autorité
+      # est dans le même volume, Django n'en lit que le certificat public.
+      - caddy_data:/caddy-data:ro
     environment:
       # Depuis le réseau compose, on joint le primaire par son nom de service et
       # son port interne — surtout pas le port publié côté hôte.
       - DB_HOST=postgres-primary
       - DB_PORT=5432
+      - AMANE_CA_RACINE=/caddy-data/caddy/pki/authorities/local/root.crt
     depends_on:
       - postgres-primary
 
@@ -145,6 +150,27 @@ services:
       - "5173:80"
     depends_on:
       - backend
+
+  # Proxy TLS (S3b) : console, API et relais en HTTPS, autorité interne
+  # (proxy-tls/Caddyfile). AMANE_HOTE_TLS = IP par laquelle les PME joignent
+  # l'éditeur (.env). Les ports HTTP restent ouverts jusqu'à la bascule (S3c).
+  proxy-tls:
+    image: caddy:2.8.4
+    container_name: saas_editor_proxy_tls
+    restart: always
+    ports:
+      - "443:443"
+      - "8443:8443"
+    environment:
+      AMANE_HOTE_TLS: "${AMANE_HOTE_TLS:-127.0.0.1}"
+    # Le relais (relay-deploy/) publie 8080 sur l'hôte.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./proxy-tls/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - frontend
 
   # ── MONITORING (Mission B) ─────────────────────────────────
 
@@ -196,3 +222,4 @@ volumes:
   pgdata-replica:
   grafana_data:
   registry_data:
+  caddy_data:

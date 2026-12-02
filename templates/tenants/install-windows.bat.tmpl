@@ -56,7 +56,7 @@ exit /b 1
 set "TYPE_MACHINE={{ type_machine }}"
 set "INSTALL_DIR=%PROGRAMDATA%\Amane\PME"
 set "ANCIEN_DIR=%PROGRAMDATA%\ElBaraaConsult\PME"
-set "SAAS_URL=http://{{ saas_host }}:{{ saas_port }}"
+set "SAAS_URL={{ saas_scheme }}://{{ saas_host }}:{{ saas_port }}"
 set "RELAY_URL={{ relay_url }}"
 set "REGISTRATION_TOKEN={{ tenant.registration_token }}"
 set "REGISTRY_HOST={{ registry_host }}"
@@ -69,6 +69,18 @@ mkdir "%INSTALL_DIR%" >nul 2>&1
 :: et on ne garde que SYSTEM (S-1-5-18) et Administrateurs (S-1-5-32-544),
 :: par SID pour ne pas dependre de la langue de Windows (F3).
 icacls "%INSTALL_DIR%" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F >nul 2>&1
+
+:: Autorite de certification de l'editeur (S3b) : portail et relais en HTTPS
+:: avec une autorite interne. Son certificat (public) est remis a curl.exe
+:: (fourni avec Windows 10 1803 et suivants) et, par le .env, aux conteneurs.
+:: --ssl-no-revoke : l'autorite interne ne publie pas de liste de revocation,
+:: que Schannel chercherait en vain ; la chaine reste verifiee.
+set "AMANE_CA_PEM_B64={{ ca_pem_b64 }}"
+set "CURL_CA="
+if "!AMANE_CA_PEM_B64!"=="" goto CA_PRETE
+powershell -NoProfile -ExecutionPolicy Bypass -Command "[IO.File]::WriteAllBytes('%INSTALL_DIR%\amane-ca.pem', [Convert]::FromBase64String('!AMANE_CA_PEM_B64!'))"
+set "CURL_CA=--cacert %INSTALL_DIR%\amane-ca.pem --ssl-no-revoke"
+:CA_PRETE
 
 :: ---------------------------------------------------------------------------
 :: [1/8] Adresse reseau et nom de la machine
@@ -195,7 +207,13 @@ set "NODE_MODE=passive"
 if /I not "!TYPE_MACHINE!"=="serveur" goto MODE_TEMOIN
 echo [5/8] Recherche des serveurs deja installes...
 set "NB_SERVEURS=0"
-for /f "usebackq delims=" %%A in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='SilentlyContinue'; $r=$null; try { $r = Invoke-RestMethod -Uri '!SAAS_URL!/api/devices/cluster-status/' -Headers @{Authorization='Bearer !REGISTRATION_TOKEN!'} -UseBasicParsing -TimeoutSec 10 } catch { $r=$null }; $n=0; if ($r) { foreach ($x in @($r.active_nodes)) { if ((-not $x.node_kind) -or ($x.node_kind -eq 'serveur')) { $n=$n+1 } } }; $n"`) do set "NB_SERVEURS=%%A"
+:: curl.exe plutot qu'Invoke-RestMethod : PowerShell 5.1 ne sait pas verifier
+:: un certificat contre une autorite donnee (S3b). La reponse est lue ensuite.
+set "ETAT_CLUSTER=%TEMP%\amane-cluster-status.json"
+del "!ETAT_CLUSTER!" >nul 2>&1
+curl.exe -s -f -m 10 !CURL_CA! -H "Authorization: Bearer !REGISTRATION_TOKEN!" -o "!ETAT_CLUSTER!" "!SAAS_URL!/api/devices/cluster-status/" >nul 2>&1
+for /f "usebackq delims=" %%A in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='SilentlyContinue'; $r=$null; try { $r = Get-Content -Raw -Encoding UTF8 '!ETAT_CLUSTER!' | ConvertFrom-Json } catch { $r=$null }; $n=0; if ($r) { foreach ($x in @($r.active_nodes)) { if ((-not $x.node_kind) -or ($x.node_kind -eq 'serveur')) { $n=$n+1 } } }; $n"`) do set "NB_SERVEURS=%%A"
+del "!ETAT_CLUSTER!" >nul 2>&1
 if "!NB_SERVEURS!"=="" set "NB_SERVEURS=0"
 if not "!NB_SERVEURS!"=="0" goto MODE_SUIVANT
 set "NODE_MODE=active"
@@ -224,11 +242,12 @@ echo SAAS_URL=!SAAS_URL!
 echo RELAY_URL=!RELAY_URL!
 echo REGISTRATION_TOKEN=!REGISTRATION_TOKEN!
 echo RELAY_AUTH_TOKEN={{ jeton_relais }}
+echo AMANE_CA_PEM_B64=!AMANE_CA_PEM_B64!
 echo TENANT_ID={{ tenant.id }}
 echo PGADMIN_EMAIL=admin@pme{{ tenant.name|slugify }}.com
 echo CHIFFREMENT_DISQUE=!CHIFFREMENT_DISQUE!
 ) > "%INSTALL_DIR%\.env"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Invoke-WebRequest -Uri '!SAAS_URL!/api/tenants/pme/compose/?type=!TYPE_MACHINE!' -Headers @{Authorization='Bearer !REGISTRATION_TOKEN!'} -OutFile '%INSTALL_DIR%\docker-compose.yml' -UseBasicParsing"
+curl.exe -s -S -f -L !CURL_CA! -H "Authorization: Bearer !REGISTRATION_TOKEN!" -o "%INSTALL_DIR%\docker-compose.yml" "!SAAS_URL!/api/tenants/pme/compose/?type=!TYPE_MACHINE!"
 if !ERRORLEVEL! NEQ 0 goto COMPOSE_ERROR
 echo        Pile recuperee.
 goto COMPOSE_READY

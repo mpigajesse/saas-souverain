@@ -2,6 +2,7 @@ package portail
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
@@ -54,6 +55,27 @@ func TestPortailCAIllisibleRefuseSansRepli(t *testing.T) {
 	vide := filepath.Join(t.TempDir(), "vide.pem")
 	os.WriteFile(vide, []byte("pas un certificat"), 0o600)
 	t.Setenv(VariableCA, vide)
+	if _, err := Nouveau(srv.URL, "jeton-1").Pairs(context.Background(), ""); err == nil || !strings.Contains(err.Error(), "aucun certificat") {
+		t.Fatalf("PEM sans certificat : erreur attendue, obtenu : %v", err)
+	}
+}
+
+func TestPortailHTTPSAvecLaCAEnBase64(t *testing.T) {
+	srv, ca := portailTLS(t)
+	contenu, err := os.ReadFile(ca)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(VariableCA, "")
+	t.Setenv(VariableCAB64, base64.StdEncoding.EncodeToString(contenu))
+	if ips, err := Nouveau(srv.URL, "jeton-1").Pairs(context.Background(), ""); err != nil || len(ips) != 1 {
+		t.Fatalf("HTTPS avec la CA en base64 : %v, %v", ips, err)
+	}
+	t.Setenv(VariableCAB64, "pas du base64 !")
+	if _, err := Nouveau(srv.URL, "jeton-1").Pairs(context.Background(), ""); err == nil || !strings.Contains(err.Error(), VariableCAB64) {
+		t.Fatalf("base64 invalide : erreur nommant %s attendue, obtenu : %v", VariableCAB64, err)
+	}
+	t.Setenv(VariableCAB64, base64.StdEncoding.EncodeToString([]byte("pas un certificat")))
 	if _, err := Nouveau(srv.URL, "jeton-1").Pairs(context.Background(), ""); err == nil || !strings.Contains(err.Error(), "aucun certificat") {
 		t.Fatalf("PEM sans certificat : erreur attendue, obtenu : %v", err)
 	}

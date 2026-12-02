@@ -736,6 +736,21 @@ class LimitesDeTentativesTests(TestCase):
         r = self._connexion('editeur', 'bon-mot-de-passe', ip=nginx, HTTP_X_FORWARDED_FOR='192.168.1.11')
         self.assertEqual(r.status_code, 200)
 
+    def test_derriere_caddy_puis_nginx_chaque_client_a_son_compteur(self):
+        # S3b : Caddy termine le TLS (il ignore le X-Forwarded-For du client et
+        # pose le sien), nginx ajoute l'adresse de Caddy. Sans PROXYS_AMONT,
+        # tous les clients partageraient le compteur de Caddy.
+        nginx, caddy = '172.18.0.5', '172.18.0.9'
+        with self.settings(PROXYS_AMONT=1):
+            for i in range(10):
+                self._connexion(f'inconnu{i}', 'x', ip=nginx, HTTP_X_FORWARDED_FOR=f'192.168.1.10, {caddy}')
+            r = self._connexion('editeur', 'bon-mot-de-passe', ip=nginx,
+                                HTTP_X_FORWARDED_FOR=f'192.168.1.10, {caddy}')
+            self.assertEqual(r.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+            r = self._connexion('editeur', 'bon-mot-de-passe', ip=nginx,
+                                HTTP_X_FORWARDED_FOR=f'192.168.1.11, {caddy}')
+            self.assertEqual(r.status_code, 200)
+
     def test_inscription_limitee_par_ip(self):
         for _ in range(5):
             r = self.client.post('/api/auth/register/', {}, REMOTE_ADDR='10.0.10.1')

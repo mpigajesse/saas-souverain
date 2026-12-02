@@ -39,12 +39,23 @@ Les serveurs après le premier démarrent **sans DEK** : un administrateur les e
 
 | Port | Service | Qui l'utilise |
 | :--- | :--- | :--- |
+| **443** | **Console et API en HTTPS** (`proxy-tls`, Caddy, autorité interne, S3b) | Éditeur et PME |
+| **8443** | Relais en HTTPS (`proxy-tls` devant `ss-relay`) | Nœuds PME |
 | **5173** | **Console React — le frontend de l'éditeur** | Éditeur et PME |
 | **8000** | Django — API REST + `/admin/` | Console React, nœuds PME |
 | **5000** | Registre d'images de l'éditeur | Machines PME (téléchargement de la pile et des applications) |
 | **8080** | Relais zero-knowledge (`ss-relay`) — API seule | Nœuds PME, console éditeur |
 | **3000** | Grafana | Éditeur |
 | **9090** | Prometheus | Éditeur |
+
+HTTPS (S3b) : `proxy-tls` (Caddy) crée une autorité de certification interne
+au premier démarrage ; `AMANE_HOTE_TLS` (`.env` de l'éditeur) est l'IP par
+laquelle les PME joignent l'éditeur, que porte le certificat. Les installeurs
+téléchargés en `https://` embarquent le certificat racine (public) et
+joignent le portail en HTTPS. Les ports HTTP (5173, 8000, 8080) restent
+ouverts jusqu'à la bascule (S3c, S5). Le navigateur de l'éditeur signale une
+autorité inconnue tant que ce certificat racine n'est pas importé :
+`docker compose exec proxy-tls cat /data/caddy/pki/authorities/local/root.crt`.
 
 ### Machine PME (pile générée)
 

@@ -17,7 +17,7 @@ set -e
 TYPE_MACHINE="{{ type_machine }}"
 REGISTRATION_TOKEN="{{ tenant.registration_token }}"
 RELAY_URL="{{ relay_url }}"
-SAAS_URL="http://{{ saas_host }}:{{ saas_port }}"
+SAAS_URL="{{ saas_scheme }}://{{ saas_host }}:{{ saas_port }}"
 REGISTRY_HOST="{{ registry_host }}"
 INSTALL_DIR="/opt/amane-pme"
 ANCIEN_DIR="/opt/elbaraa-pme"
@@ -44,6 +44,18 @@ mkdir -p "${INSTALL_DIR}"
 # Le dossier reçoit le `.env` : jeton d'enregistrement et jeton du relais.
 # Réservé à root, fermé AVANT d'y écrire le moindre secret (F3).
 chmod 700 "${INSTALL_DIR}"
+
+# Autorité de certification de l'éditeur (S3b) : le portail et le relais sont
+# en HTTPS avec une autorité interne. Son certificat (public) est remis à curl
+# et, par le .env, aux conteneurs (AMANE_CA_PEM_B64). Chemin sans espace :
+# CURL_CA peut être développé sans guillemets.
+AMANE_CA_PEM_B64="{{ ca_pem_b64 }}"
+CURL_CA=""
+if [ -n "${AMANE_CA_PEM_B64}" ]; then
+    echo "${AMANE_CA_PEM_B64}" | base64 -d > "${INSTALL_DIR}/amane-ca.pem"
+    chmod 644 "${INSTALL_DIR}/amane-ca.pem"
+    CURL_CA="--cacert ${INSTALL_DIR}/amane-ca.pem"
+fi
 
 # ── 1. Adresse réseau et nom de la machine ───────────────────────────────────
 echo "[1/8] Détection de l'adresse réseau..."
@@ -134,7 +146,7 @@ NODE_MODE="passive"
 if [ "$TYPE_MACHINE" = "serveur" ]; then
     echo "[5/8] Recherche des serveurs déjà installés..."
     # Jeton dans l'en-tête, jamais dans l'URL (journaux d'accès, S2a).
-    NB_SERVEURS=$(curl -sf -H "Authorization: Bearer ${REGISTRATION_TOKEN}" "${SAAS_URL}/api/devices/cluster-status/" 2>/dev/null \
+    NB_SERVEURS=$(curl -sf ${CURL_CA} -H "Authorization: Bearer ${REGISTRATION_TOKEN}" "${SAAS_URL}/api/devices/cluster-status/" 2>/dev/null \
         | python3 -c "import json,sys; print(sum(1 for n in json.load(sys.stdin).get('active_nodes',[]) if n.get('node_kind','serveur')=='serveur'))" 2>/dev/null \
         || echo "0")
     if [ "$NB_SERVEURS" = "0" ]; then
@@ -158,11 +170,12 @@ SAAS_URL=${SAAS_URL}
 RELAY_URL=${RELAY_URL}
 REGISTRATION_TOKEN=${REGISTRATION_TOKEN}
 RELAY_AUTH_TOKEN={{ jeton_relais }}
+AMANE_CA_PEM_B64=${AMANE_CA_PEM_B64}
 TENANT_ID={{ tenant.id }}
 PGADMIN_EMAIL=admin@pme{{ tenant.name|slugify }}.com
 CHIFFREMENT_DISQUE=${CHIFFREMENT_DISQUE}
 ENV_EOF
-if ! curl -fsSL -o "${INSTALL_DIR}/docker-compose.yml" -H "Authorization: Bearer ${REGISTRATION_TOKEN}" \
+if ! curl -fsSL ${CURL_CA} -o "${INSTALL_DIR}/docker-compose.yml" -H "Authorization: Bearer ${REGISTRATION_TOKEN}" \
     "${SAAS_URL}/api/tenants/pme/compose/?type=${TYPE_MACHINE}"; then
     echo "ERREUR : impossible de télécharger la pile depuis ${SAAS_URL}."
     echo "Vérifiez que le portail est joignable et que l'éditeur a publié les images."

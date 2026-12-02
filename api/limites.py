@@ -7,7 +7,9 @@ Deux mécanismes :
   throttling DRF, taux dans `REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']`. L'IP
   est celle de la connexion, sauf si elle vient d'un proxy de confiance
   (`PROXYS_DE_CONFIANCE`) : on prend alors la dernière entrée de
-  `X-Forwarded-For`, celle que ce proxy a ajoutée ;
+  `X-Forwarded-For`, celle que ce proxy a ajoutée — ou, derrière
+  `PROXYS_AMONT` proxys de plus (Caddy en TLS devant nginx, S3b), l'entrée
+  ajoutée par le premier d'entre eux ;
 - **par compte**, sur la connexion : au-delà de `ECHECS_MAX_COMPTE` échecs en
   `FENETRE_COMPTE_S` secondes, le compte est refusé quelle que soit l'IP
   (attaque répartie sur plusieurs adresses). Seuls les échecs comptent : une
@@ -52,9 +54,15 @@ def ip_appelant(request) -> str:
     distante = request.META.get('REMOTE_ADDR', '') or ''
     transfere = request.META.get('HTTP_X_FORWARDED_FOR', '')
     if transfere and _depuis_proxy_de_confiance(distante):
-        derniere = transfere.split(',')[-1].strip()
-        if derniere:
-            return derniere
+        entrees = [e.strip() for e in transfere.split(',')]
+        # Chaque proxy en amont de nginx (Caddy, S3b) ajoute une entrée de
+        # plus : le client est autant de rangs avant la fin, jamais plus loin
+        # (ce qui précède vient du client et reste falsifiable).
+        rang = 1 + max(0, int(getattr(settings, 'PROXYS_AMONT', 0)))
+        if len(entrees) >= rang and entrees[-rang]:
+            return entrees[-rang]
+        if entrees[-1]:
+            return entrees[-1]
     return distante
 
 

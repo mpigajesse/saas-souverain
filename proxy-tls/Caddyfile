@@ -1,0 +1,36 @@
+# Proxy TLS de l'éditeur (S3b, BUGS_ET_CORRECTIFS_SECURITE.md).
+#
+# Décision du 2026-12-02 : HTTPS par une autorité de certification INTERNE —
+# le portail est joint par une IP (réseau local, Tailscale), sans nom de
+# domaine public. Caddy crée l'autorité au premier démarrage (volume
+# `caddy_data`) ; son certificat racine, public, est lu par le portail et
+# embarqué dans les installeurs : les PME le donnent à leurs conteneurs
+# (AMANE_CA_PEM_B64) et à curl (--cacert). La clé de l'autorité ne quitte
+# jamais ce volume.
+#
+#   https://<hôte>/        console et API (nginx du frontend, qui relaie à Django)
+#   https://<hôte>:8443/   relais zero-knowledge (ss-relay, port 8080 de l'hôte)
+#
+# <hôte> : AMANE_HOTE_TLS (.env de l'éditeur, l'IP par laquelle les PME le
+# joignent), en plus de localhost. Le certificat porte ces noms : une autre
+# adresse est refusée par les clients, ce qui est voulu.
+{
+	# Ne pas tenter d'installer la racine dans le magasin du système du
+	# conteneur : elle est distribuée par les installeurs.
+	skip_install_trust
+	pki {
+		ca local {
+			name "AMANE - autorite de l'editeur"
+		}
+	}
+}
+
+https://localhost, https://{$AMANE_HOTE_TLS:127.0.0.1} {
+	tls internal
+	reverse_proxy frontend:80
+}
+
+https://localhost:8443, https://{$AMANE_HOTE_TLS:127.0.0.1}:8443 {
+	tls internal
+	reverse_proxy {$AMANE_RELAIS_AMONT:host.docker.internal:8080}
+}

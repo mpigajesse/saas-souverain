@@ -5,7 +5,9 @@ V3, la console est désormais en React) et l'API : création de compte,
 contextes d'accueil et d'espace PME, génération du docker-compose et des
 installeurs.
 """
+import base64
 from datetime import date, datetime, timedelta
+import logging
 import unicodedata
 
 from django.conf import settings
@@ -129,6 +131,33 @@ def _saas_host_port(request) -> tuple[str, str]:
     return saas_host, saas_port
 
 
+logger = logging.getLogger(__name__)
+
+
+def ca_editeur_b64() -> str:
+    """Certificat racine de l'autorité interne de l'éditeur (S3b), en PEM
+    encodé base64, ou chaîne vide s'il n'est pas configuré ou pas lisible.
+
+    Il est embarqué dans les installeurs (curl `--cacert`) et passé aux
+    conteneurs de la PME (`AMANE_CA_PEM_B64`). Seuls des certificats publics
+    sont acceptés : un fichier qui contiendrait une clé privée (mauvais
+    chemin) est refusé, jamais distribué.
+    """
+    chemin = getattr(settings, 'AMANE_CA_RACINE', '') or ''
+    if not chemin:
+        return ''
+    try:
+        with open(chemin, 'rb') as f:
+            pem = f.read()
+    except OSError as e:
+        logger.warning("AMANE_CA_RACINE illisible (%s) : installeurs sans CA de l'éditeur", e)
+        return ''
+    if b'PRIVATE KEY' in pem or b'-----BEGIN CERTIFICATE-----' not in pem:
+        logger.error("AMANE_CA_RACINE (%s) n'est pas un certificat public : ignoré", chemin)
+        return ''
+    return base64.b64encode(pem).decode('ascii')
+
+
 def _registry_host(request) -> str:
     """Hôte du registre Docker de l'éditeur, vu depuis la machine de la PME.
 
@@ -229,6 +258,11 @@ def build_installeur_response(request, tenant: Tenant, os_type: str, type_machin
         'registry_host': registry_host,
         'saas_host': saas_host,
         'saas_port': saas_port,
+        # Schéma vu par le navigateur (HTTPS derrière le proxy TLS, S3b) :
+        # l'installeur rejoint le portail comme il en a été téléchargé.
+        'saas_scheme': 'https' if request.is_secure() else 'http',
+        # Autorité interne de l'éditeur (S3b), vide si non configurée.
+        'ca_pem_b64': ca_editeur_b64(),
         # Jeton du relais propre au tenant (ADR-011) : seul le serveur, qui
         # sauvegarde, en a l'usage ; le témoin ne joint pas le relais. Il est
         # déposé dans le `.env` protégé, jamais dans le compose, que le seul

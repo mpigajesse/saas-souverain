@@ -1209,3 +1209,67 @@ class PgAdminConfineTests(BasePile):
         self.assertEqual(donnees['url'], 'http://127.0.0.1:5050')
         self.assertIn('--profile outils up -d pgadmin', donnees['activation'])
         self.assertNotIn('password', donnees)
+
+
+class CaEditeurTests(BasePile):
+    """S3b : l'autorité interne de l'éditeur (proxy TLS) est embarquée dans
+    les installeurs, remise à curl et passée aux conteneurs qui joignent le
+    portail ou le relais."""
+
+    CA_TEST = Path(__file__).resolve().parent.parent / 'spike' / 'node' / 'tests-donnees' / 'ca-de-test.pem'
+
+    def _avec_ca(self, contenu: bytes):
+        dossier = tempfile.TemporaryDirectory()
+        self.addCleanup(dossier.cleanup)
+        chemin = Path(dossier.name) / 'root.crt'
+        chemin.write_bytes(contenu)
+        return override_settings(AMANE_CA_RACINE=str(chemin))
+
+    def test_sans_ca_installeurs_inchanges(self):
+        with override_settings(AMANE_CA_RACINE=''):
+            for os_type, (texte, _) in InstalleursTests.textes(self).items():
+                self.assertIn(f'http://{HOTE}:80', texte, os_type)
+                self.assertRegex(texte, r'AMANE_CA_PEM_B64=""?\n', os_type)
+
+    def test_ca_embarquee_et_remise_a_curl(self):
+        import base64
+        pem = self.CA_TEST.read_bytes()
+        attendu = base64.b64encode(pem).decode('ascii')
+        with self._avec_ca(pem):
+            for type_machine in ('serveur', 'temoin'):
+                for os_type, (texte, _) in InstalleursTests.textes(self, type_machine).items():
+                    with self.subTest(os_type=os_type, machine=type_machine):
+                        self.assertIn(attendu, texte)
+                        self.assertRegex(texte, r'(?m)^(echo )?AMANE_CA_PEM_B64=')
+                        # Chaque appel au portail passe par curl avec la CA.
+                        appels = [l for l in texte.splitlines() if 'curl' in l and 'Authorization' in l]
+                        self.assertTrue(appels)
+                        for l in appels:
+                            self.assertIn('CURL_CA', l)
+                        code = [l for l in texte.splitlines() if not l.lstrip().startswith(('::', '#'))]
+                        self.assertFalse([l for l in code if 'Invoke-RestMethod' in l])
+
+    def test_jamais_de_cle_privee_distribuee(self):
+        contenu = self.CA_TEST.read_bytes() + b'-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n'
+        with self._avec_ca(contenu):
+            for os_type, (texte, _) in InstalleursTests.textes(self).items():
+                self.assertNotIn('PRIVATE', texte, os_type)
+                self.assertRegex(texte, r'AMANE_CA_PEM_B64=""?\n', os_type)
+        with override_settings(AMANE_CA_RACINE='/n/existe/pas.crt'):
+            for os_type, (texte, _) in InstalleursTests.textes(self).items():
+                self.assertRegex(texte, r'AMANE_CA_PEM_B64=""?\n', os_type)
+
+    def test_installeur_telecharge_en_https_joint_le_portail_en_https(self):
+        for os_type in ('linux', 'windows'):
+            r = self.client.get(f'/api/tenants/me/download/installer/{os_type}/', {'type': 'serveur'},
+                                HTTP_HOST=HOTE, HTTP_X_FORWARDED_PROTO='https')
+            self.assertIn(f'https://{HOTE}:443', corps(r), os_type)
+
+    def test_conteneurs_qui_joignent_l_editeur_recoivent_la_ca(self):
+        attendu = '${AMANE_CA_PEM_B64:-}'
+        serveur = yaml.safe_load(corps(self.compose('serveur')))['services']
+        for nom in ('amane-init', 'ss-node'):
+            self.assertEqual(serveur[nom]['environment']['AMANE_CA_PEM_B64'], attendu, nom)
+        temoin = yaml.safe_load(corps(self.compose('temoin')))['services']
+        for nom in ('amane-init', 'amane-temoin'):
+            self.assertEqual(temoin[nom]['environment']['AMANE_CA_PEM_B64'], attendu, nom)

@@ -120,6 +120,11 @@ PROXYS_DE_CONFIANCE = config(
     'PROXYS_DE_CONFIANCE', default='172.16.0.0/12',
     cast=lambda v: [r.strip() for r in v.split(',') if r.strip()],
 )
+# Proxys placés DEVANT nginx (S3b : Caddy, qui termine le TLS) : 1 quand la
+# console est servie en HTTPS par `proxy-tls`, 0 sinon. Tant que le port HTTP
+# de nginx (5173) reste ouvert (jusqu'à S5), un client qui le joint en direct
+# peut fausser son adresse aux yeux des limites : S5 le ferme.
+PROXYS_AMONT = config('PROXYS_AMONT', default=0, cast=int)
 
 # ---------------------------------------------------------------------------
 # Ouverture au réseau local (banc de test)
@@ -223,6 +228,9 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Relais éditeur (ss-relay) — URL accessible depuis les conteneurs PME
 RELAY_URL = config('RELAY_URL', default='http://host.docker.internal:8080')
+# Certificat racine (public) de l'autorité interne du proxy TLS (S3b,
+# proxy-tls/Caddyfile), embarqué dans les installeurs. Vide : pas de CA.
+AMANE_CA_RACINE = config('AMANE_CA_RACINE', default='')
 # Secret partagé avec le relais (sa variable RELAY_SECRET), dont dérive le
 # jeton propre à chaque tenant remis à sa pile (ADR-011, tenants/relais.py).
 # Vide : piles sans jeton, pour un relais de laboratoire en mode ouvert.

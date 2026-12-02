@@ -36,7 +36,7 @@ avant/après, commit.
 |---|---:|---|
 | 🟢 Corrigé | 20 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé) |
 | 🟡 Corrigé en partie | 4 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt) |
-| 🔴 Ouvert | 6 | Lot 4 : S3 (TLS, S3a fait), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
+| 🔴 Ouvert | 6 | Lot 4 : S3 (TLS, S3a et S3b faits), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
@@ -72,7 +72,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🔴 Ouvert — traité par le maillage WireGuard (décision du 2026-12-01) |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
-| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 S3a fait : nœud et orchestrateur acceptent la CA de l'éditeur ; proxy TLS, installeurs et bascule HTTPS à suivre |
+| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 S3a et S3b faits : HTTPS disponible (Caddy, CA interne), CA distribuée par les installeurs ; bascule (S3c) à suivre |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🟢 Corrigé (`4563934`) |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (`d134c53`) ; le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
@@ -1734,6 +1734,58 @@ script exact** de l'étape du workflow.
     (`/data/caddy/pki/authorities/local/root.crt`), **refusée** sans elle.
     Banc démonté après l'essai.
 - **Commits** : voir ci-dessous.
+
+### 2026-12-02 — Lot 4 — S3b : HTTPS servi par l'éditeur, CA distribuée par les installeurs
+
+- **Côté éditeur** :
+  - service `proxy-tls` (Caddy 2.8.4, `proxy-tls/Caddyfile`) :
+    `https://<hôte>/` vers nginx (console et API), `https://<hôte>:8443/` vers
+    le relais ; autorité **interne** créée au premier démarrage, clé dans le
+    volume `caddy_data` ; `<hôte>` = `AMANE_HOTE_TLS` (+ `localhost`) ;
+  - nginx transmet le `X-Forwarded-Proto` de Caddy : Django sait que le
+    client est en HTTPS (`request.is_secure()`) ;
+  - le portail lit le **certificat racine** (volume monté en lecture seule,
+    `AMANE_CA_RACINE`) ; un fichier qui contiendrait une clé privée ou pas
+    de certificat est **refusé**, jamais distribué ;
+  - limites S1 : derrière Caddy, nginx voit Caddy comme client ;
+    `PROXYS_AMONT=1` fait remonter les limites à l'IP réelle (sinon tous les
+    clients auraient partagé un compteur). Tant que 5173 reste ouvert
+    (jusqu'à S5), un client qui le joint en direct peut fausser son adresse.
+- **Côté PME** :
+  - installeur téléchargé en `https://` → `SAAS_URL` en `https://`, avec la
+    racine embarquée (`AMANE_CA_PEM_B64`) : Linux `curl --cacert`, Windows
+    `curl.exe --cacert --ssl-no-revoke` (PowerShell 5.1 ne sait pas
+    vérifier contre une autorité donnée : `Invoke-RestMethod` et
+    `Invoke-WebRequest` vers le portail sont remplacés). Téléchargé en
+    `http://`, il reste en HTTP : **rien ne casse** avant la bascule ;
+  - `.env` → `AMANE_CA_PEM_B64` → conteneurs qui joignent l'éditeur
+    (`amane-init`, `ss-node`, `amane-temoin`). Variable en base64 plutôt
+    qu'un fichier monté : pas de droits de dossier à gérer sous Windows ;
+  - nœud Rust et orchestrateur Go lisent `AMANE_CA_PEM_B64` en plus de
+    `AMANE_CA_FILE` (même règle : invalide → erreur, jamais de repli).
+- **Preuves** :
+  - tests : Django 188 OK (dont `CaEditeurTests` : CA embarquée et remise à
+    chaque appel curl, jamais de clé privée, HTTPS → `SAAS_URL` en https,
+    variable passée aux bons conteneurs ; limites derrière Caddy) ; Go
+    `portail` OK (CA en base64, invalide refusée) ; nœud 48 OK ;
+    `nginx -t` OK ;
+  - **bout en bout contre le vrai `Caddyfile`** (réseau Docker jetable) :
+    installeurs **rendus par Django** avec la racine de Caddy, puis
+    - fragment Linux exécuté (curl) : portail **et** relais acceptés avec la
+      CA, portail **refusé** sans ;
+    - fragment Windows exécuté par `cmd.exe` avec le `curl.exe` du système
+      (Schannel) : mêmes trois résultats ;
+    - nœud Rust : `https_avec_et_sans_la_ca_de_l_editeur` passe ;
+    - orchestrateur Go avec `AMANE_CA_PEM_B64` : poignée TLS acceptée (404
+      de l'amont factice), refusée sans (« certificate signed by unknown
+      authority »).
+    Banc démonté après l'essai.
+- **Reste pour S3** : S3c — bascule (`RELAY_URL` en `https://…:8443`,
+  cookies `Secure`, installeurs servis en HTTPS seulement), à faire au banc
+  avec les images republiées (les images actuelles ignorent
+  `AMANE_CA_PEM_B64` : sans republication, les conteneurs ne joindraient pas
+  un portail en HTTPS). Le navigateur de l'éditeur doit importer la racine.
+- **Commit** : voir ci-dessous.
 ---
 
 ## 5. Points à arbitrer

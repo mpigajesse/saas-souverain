@@ -27,6 +27,7 @@
 #   NODE_MODE           active = premier serveur (génère la DEK), passive sinon
 #                       (ne décide plus du rôle PostgreSQL : Patroni le fait)
 #   SAAS_URL / REGISTRATION_TOKEN / RELAY_URL / RELAY_AUTH_TOKEN / TENANT_ID / WEB_PORT
+#   AMANE_CA_PEM_B64    certificat (public) de l'autorité de l'éditeur, S3b
 #   PGADMIN_EMAIL
 # -----------------------------------------------------------------------------
 
@@ -59,7 +60,10 @@ services:
 {% if application.base %}      # Lanceur statique de l'application (identifiants de sa base, étape 3).
       - -copier-binaire=/amane/bin
       - -dossier-secrets-application=/amane/secrets-application
-{% endif %}    volumes:
+{% endif %}    environment:
+      # Autorité de l'éditeur : le portail est en HTTPS (S3b).
+      AMANE_CA_PEM_B64: "${AMANE_CA_PEM_B64:-}"
+    volumes:
       - etcd-data:/etcd-data
       - etcd-conf:/amane/etcd
       - secrets:/amane/secrets
@@ -212,6 +216,8 @@ services:
       # par root seulement (F3) : il n'apparaît pas dans ce fichier.
       RELAY_AUTH_TOKEN: "${RELAY_AUTH_TOKEN:-}"
       SAAS_URL: "${SAAS_URL}"
+      # Autorité de l'éditeur : portail et relais en HTTPS (S3b).
+      AMANE_CA_PEM_B64: "${AMANE_CA_PEM_B64:-}"
       NODE_ADDR: "${NODE_IP}:${WEB_PORT:-9001}"
       # active = premier serveur : génère la DEK au premier démarrage.
       NODE_MODE: "${NODE_MODE:-passive}"
