@@ -318,6 +318,13 @@ if !ERRORLEVEL! NEQ 0 goto PULL_ERROR
 {% endif %}:: pgAdmin n'est plus demarre par defaut (F1) : up -d ignore un service hors
 :: profil sans arreter l'ancien conteneur, publie sur 0.0.0.0 et sans connexion.
 docker rm -f pgadmin >nul 2>&1
+:: Pile installee en root (avant F4b) : arretee d'abord, sinon elle ecrirait
+:: encore des fichiers de root pendant que l'amorcage remet les volumes a leurs
+:: comptes.
+set "ETCD_COMPTE="
+for /f "usebackq delims=" %%U in (`docker inspect -f "{% verbatim %}u={{.Config.User}}{% endverbatim %}" amane-etcd 2^>nul`) do set "ETCD_COMPTE=%%U"
+findstr /c:"10003:10003" docker-compose.yml >nul 2>&1
+if !ERRORLEVEL! EQU 0 if "!ETCD_COMPTE!"=="u=" docker compose stop
 {% if maillage %}:: Code de cluster (F2b) : cree par la premiere machine, il prouve aux autres
 :: que celle-ci est legitime. Le portail ne le connait pas et ne peut donc faire
 :: entrer personne. Il passe par l'entree standard, jamais par un argument.

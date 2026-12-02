@@ -19,7 +19,7 @@ from django.utils.text import slugify
 from licenses.models import License
 from .models import Tenant
 from .manifeste import pour_compose
-from .pile import images_pile
+from .pile import PileNonPubliee, images_pile, moindre_privilege
 from .relais import jeton_relais
 
 # Types de machine d'un cluster PME (ADR-005).
@@ -203,6 +203,10 @@ def build_compose_response(request, tenant: Tenant, type_machine: str = 'serveur
         'temoin': 'tenants/docker-compose-temoin.yml.tmpl',
     }[type_machine]
     registre = _registry_host(request)
+    durci = moindre_privilege()
+    if tenant.maillage and not durci:
+        raise PileNonPubliee("maillage WireGuard : l'orchestrateur publié ne le connaît pas "
+                             '(relancer scripts/publier-pile.sh)')
     manifeste = application_du_tenant(tenant) if type_machine == 'serveur' else None
     content = render(request, gabarit, {
         'tenant': tenant,
@@ -212,6 +216,9 @@ def build_compose_response(request, tenant: Tenant, type_machine: str = 'serveur
         'relay_url': getattr(settings, 'RELAY_URL', 'http://localhost:8080'),
         # Machines reliées par WireGuard (F2b) : mode de tout le cluster.
         'maillage': tenant.maillage,
+        # Pile sans root (F4b), secrets séparés (F1b), jeton hors des arguments
+        # (F3b) : dès que l'image publiée de l'orchestrateur le permet.
+        'durci': durci,
         'generated_at': datetime.now().strftime('%d/%m/%Y à %H:%M'),
     }).content.decode('utf-8')
 

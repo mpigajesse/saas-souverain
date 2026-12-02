@@ -21,6 +21,10 @@ RUN adduser -D -H -u 10001 amane \
     && install -d -o amane -g amane -m 700 /amane/maillage-prive \
     && install -d -o amane -g amane -m 755 /amane/maillage
 COPY --from=build /out/orchestrator /usr/local/bin/orchestrator
+# Ce que cette image sait faire, recopié dans pile.json par publier-pile.sh : le
+# portail n'emploie que les options qu'elle connaît (tenants/pile.py). 2 = jeton
+# par AMANE_JETON, secrets de pgAdmin à part, maillage, `init -proprietaire`.
+LABEL fr.amane.niveau="2"
 USER amane
 EXPOSE 50051
 ENTRYPOINT ["/usr/local/bin/orchestrator"]

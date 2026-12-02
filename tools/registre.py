@@ -28,7 +28,7 @@ GROUPES = [
     ("E — chaos", "E", 5, "exhaustif §Groupe E + E-05 (2026-12-01)"),
     ("M — acceptation E2E", "M", 3, "exhaustif §Groupe M"),
     ("L — charge", "L", 12, "charge §L-01→12"),
-    ("A — campagne", "A", 12, "pilot.yaml + A-10, A-11 (2026-12-02)"),
+    ("A — campagne", "A", 13, "pilot.yaml + A-10 à A-12 (2026-12-02)"),
 ]
 
 # Résultats admis, dans l'ordre de la synthèse.

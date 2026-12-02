@@ -247,6 +247,12 @@ fi
 # pgAdmin n'est plus démarré par défaut (F1) : `up -d` ignore un service hors
 # profil sans arrêter l'ancien conteneur, publié sur 0.0.0.0 et sans connexion.
 docker rm -f pgadmin >/dev/null 2>&1 || true
+# Pile installée en root (avant F4b) : arrêtée d'abord, sinon elle écrirait encore
+# des fichiers de root pendant que l'amorçage remet les volumes à leurs comptes.
+if grep -q '10003:10003' docker-compose.yml \
+    && [ "$(docker inspect -f '{% verbatim %}u={{.Config.User}}{% endverbatim %}' amane-etcd 2>/dev/null)" = "u=" ]; then
+    docker compose stop
+fi
 {% if maillage %}# Code de cluster (F2b) : créé par la première machine, il prouve aux autres que
 # celle-ci est légitime. Le portail ne le connaît pas et ne peut donc faire
 # entrer personne. Il passe par l'entrée standard : ni argument, ni fichier.

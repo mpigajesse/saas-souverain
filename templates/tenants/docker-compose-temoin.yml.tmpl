@@ -61,7 +61,12 @@ services:
     image: {{ images.orchestrateur }}
     container_name: amane-init
     user: "0"
-    restart: "no"
+{% if durci %}    # Seules capacités gardées : remettre les volumes à leurs comptes (F4b).
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    read_only: true
+{% endif %}    restart: "no"
     networks: [amane]
     command:
       - init
@@ -69,10 +74,13 @@ services:
       - -ip=${NODE_IP}
 {% if maillage %}      - -maillage=/amane/maillage
 {% endif %}      - -portail=${SAAS_URL}
-      - -jeton=${REGISTRATION_TOKEN}
-      - -dossier-temoin=/amane/temoin
-    environment:
-      # Autorité de l'éditeur : le portail est en HTTPS (S3b).
+{% if not durci %}      - -jeton=${REGISTRATION_TOKEN}
+{% endif %}      - -dossier-temoin=/amane/temoin
+{% if durci %}      - -proprietaire=/etcd-data=10003:10003
+{% endif %}    environment:
+{% if durci %}      # Hors de la ligne de commande, que `ps` montre à tous sur la machine (F3b).
+      AMANE_JETON: "${REGISTRATION_TOKEN}"
+{% endif %}      # Autorité de l'éditeur : le portail est en HTTPS (S3b).
       AMANE_CA_PEM_B64: "${AMANE_CA_PEM_B64:-}"
     volumes:
       - etcd-data:/etcd-data
@@ -87,7 +95,11 @@ services:
     container_name: amane-etcd
     restart: unless-stopped
     networks: [amane]
-    command: ["sh", "-c", ". /amane/etcd/etcd.env && exec etcd"]
+{% if durci %}    user: "10003:10003"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+{% endif %}    command: ["sh", "-c", ". /amane/etcd/etcd.env && exec etcd"]
 {% if maillage %}    # Aucun port publié (F2b) : etcd, sans authentification, n'est joint par
     # les autres machines que dans le tunnel (amane-maillage).
 {% else %}    # Publiés sur l'IP de la machine seulement, pas sur toutes ses interfaces
@@ -98,7 +110,7 @@ services:
       - "${NODE_IP:?NODE_IP absent du .env}:2380:2380"
 {% endif %}    volumes:
       - etcd-data:/etcd-data
-      - etcd-conf:/amane/etcd
+      - etcd-conf:/amane/etcd{% if durci %}:ro{% endif %}
     healthcheck:
       test: ["CMD", "etcdctl", "endpoint", "health"]
       interval: 5s
@@ -112,16 +124,20 @@ services:
     container_name: amane-temoin
     restart: unless-stopped
     networks: [amane]
-    command:
+{% if durci %}    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+{% endif %}    command:
       - temoin
       - -portail=${SAAS_URL}
-      - -jeton=${REGISTRATION_TOKEN}
-      - -ip=${NODE_IP}
+{% if not durci %}      - -jeton=${REGISTRATION_TOKEN}
+{% endif %}      - -ip=${NODE_IP}
       - -nom=${NODE_HOSTNAME}
 {% if maillage %}      - -port=51820
 {% endif %}      - -identifiant=/amane/temoin/installation-id
     environment:
-      AMANE_CA_PEM_B64: "${AMANE_CA_PEM_B64:-}"
+{% if durci %}      AMANE_JETON: "${REGISTRATION_TOKEN}"
+{% endif %}      AMANE_CA_PEM_B64: "${AMANE_CA_PEM_B64:-}"
     volumes:
       - temoin:/amane/temoin
     depends_on:

@@ -35,12 +35,12 @@ avant/après, commit.
 | État | Nombre | Points |
 |---|---:|---|
 | 🟢 Corrigé | 24 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé), ED-01, REP-01, REST-01 |
-| 🟡 Corrigé en partie | 8 | F2 (liaison `NODE_IP`, pare-feu Windows), F2b (maillage WireGuard prêt et prouvé, désactivé par défaut), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), S3 (HTTPS disponible, bascule S3c au banc), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
-| 🔴 Ouvert | 2 | Bascule des images : F3b ; F4b (cluster en non-root) |
+| 🟡 Corrigé en partie | 10 | F2 (liaison `NODE_IP`, pare-feu Windows), F2b (maillage WireGuard prêt et prouvé, désactivé par défaut), F3 (fichiers, jeton du relais), F4 (application), F1b, F3b et F4b (faits, actifs à la publication des images), S3 (HTTPS disponible, bascule S3c au banc), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
+| 🔴 Ouvert | 0 | — |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
-en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **231 tests** (SQLite ; 196
+en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **238 tests** (SQLite ; 196
 rejoués aussi sur PostgreSQL), `orchestrator-go` **15 paquets**, Rust `spike` (5 paquets) et
 `core-rust` verts.
 
@@ -48,10 +48,10 @@ rejoués aussi sur PostgreSQL), `orchestrator-go` **15 paquets**, Rust `spike` (
 1. **Lot 4** : F2b, activer le maillage (`MAILLAGE_WIREGUARD`) après
    publication des images et réinstaller les clusters du banc ; bascule HTTPS S3c au banc,
    avec `REGISTRE_TLS` (REG-01, S4) ; certificat de la console `ss-node` ;
-2. **Bascule des images** (F3b, F1b) : republier l'image de l'orchestrateur,
-   puis appliquer au gabarit les modifications listées dans « Bascule à la
-   prochaine publication des images » ;
-3. **Banc** : F4b (services du cluster en non-root), L-12 (LUKS), mesure RSS
+2. **Publication des images** (`scripts/publier-pile.sh`) : elle active seule
+   F1b, F3b et F4b, et corrige REST-01 (image du nœud à reconstruire avant) ;
+   relancer ensuite les installeurs des PME ;
+3. **Banc** : L-12 (LUKS), mesure RSS
    de N-04, rejeu de l'audit A-05 ;
 4. **Arbitrages** : **tous tranchés le 2026-12-01** par formulaire (section 5).
 
@@ -68,7 +68,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | ID | Domaine | Problème (résumé) | Gravité | Lot | Statut |
 |---|---|---|---|---|---|
 | F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans connexion (mode bureau), avec tous les mots de passe PostgreSQL dans son environnement | Critique | 2 | 🟢 Corrigé (`bd0ba02`) |
-| F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🟡 Orchestrateur prêt (`a10d11e`) ; gabarit à basculer avec F3b |
+| F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🟡 Fait et prouvé ; actif dès la publication des images (`pile.json` au niveau 2) |
 | F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés (`de18341`) ; filtrage Linux : F2b ; authentification et TLS : lot 4 |
 | F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🟡 Maillage WireGuard prêt, désactivé par défaut ; prouvé sur trois machines simulées. Reste : publier, activer, réinstaller les clusters |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
@@ -86,9 +86,9 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | VULN-01 | Dépendances | `golang.org/x/net` 0.55.0 : six vulnérabilités HTTP/2 atteignables par le serveur gRPC de l'orchestrateur (GO-2026-6617, 6612, 6611, 6610, 6603, 5026) | Élevée | 3 | 🟢 Corrigé : 0.60.0 |
 | VULN-02 | Dépendances | `google.golang.org/grpc` 1.82.1 : GO-2026-6348 et GO-2026-6443 (crash du serveur gRPC sur en-tête `authority`/`Host` manquant), atteignables depuis `grpc.Server.Serve` | Élevée | 3 | 🟢 Corrigé : 1.83.2 |
 | F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
-| F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
-| F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (`14035c8`) ; services du cluster : F4b |
-| F4b | Confinement | `ss-node`, etcd, Spilo, orchestrateur : root, sans `no-new-privileges` ni retrait de capacités | Moyenne | 2 | 🔴 Ouvert — exige de reconstruire les images et un essai sur le banc |
+| F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🟡 Fait et prouvé ; actif dès la publication des images (`pile.json` au niveau 2) |
+| F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (`14035c8`) ; services du cluster faits (F4b) |
+| F4b | Confinement | `ss-node`, etcd, Spilo, orchestrateur : root, sans `no-new-privileges` ni retrait de capacités | Moyenne | 2 | 🟡 Fait et prouvé sur trois machines simulées ; actif dès la publication des images. L'application tierce garde le compte de son image (décision) |
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (`78d4749`) ; commande non filtrée (décision D-05c) |
 | D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (`280aa0f`) |
 | S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🟡 HTTPS prêt (`REGISTRE_TLS`), prouvé sous Linux ; bascule avec S3c, Windows à valider au banc |
@@ -1402,6 +1402,9 @@ laboratoires doivent tourner depuis la même configuration.
 
 ### Bascule à la prochaine publication des images (F3b, F1b)
 
+> **Remplacé le 2026-12-02** (voir F4b) : le gabarit suit le niveau de l'image
+> publiée, il n'y a plus rien à modifier à la main. Conservé pour mémoire.
+
 À faire **dans cet ordre** : 1) reconstruire et publier l'image de
 l'orchestrateur (`scripts/publier-pile.sh`), qui contient `AMANE_JETON` (F3),
 `-secrets-pgadmin` et `-dossier-secrets-pgadmin` (F1b) ; 2) seulement ensuite,
@@ -2000,6 +2003,47 @@ script exact** de l'étape du workflow.
 - **Reste** : reconstruire et publier l'image du nœud. D'ici là, après une
   restauration : `docker exec amane-postgresql psql -U postgres -d <base>` puis
   rendre chaque table à son compte (`ALTER TABLE … OWNER TO …`).
+
+### 2026-12-02 — F4b, F3b, F1b — Pile PME sans root, jeton et secrets séparés
+
+- **Constat avant** (image publiée en novembre, installée par les vrais
+  installeurs) : etcd, PostgreSQL et `ss-node` en root avec les 14 capacités par
+  défaut ; jeton d'enregistrement lisible par `ps` sur le témoin ; pgAdmin lit les
+  quatre mots de passe du cluster, dont celui du superutilisateur.
+- **Correctif** (ADR-013) :
+  - comptes dédiés : etcd 10003, nœud 10002, PostgreSQL 101 (compte `postgres` de
+    Spilo, qui sait fonctionner sans root) ; `cap_drop: ALL` et
+    `no-new-privileges` partout ; système de fichiers en lecture seule pour etcd,
+    l'orchestrateur, HAProxy et le témoin. Une seule exception durable : pgAdmin
+    garde `NET_BIND_SERVICE`, sans quoi son binaire Python ne s'exécute pas ;
+  - `amane-init` reste root **le temps de l'amorçage**, avec trois capacités, pour
+    remettre à ces comptes les volumes écrits en root (`init -proprietaire`). Il ne
+    suit aucun lien hors du volume (`os.Root`) ;
+  - F3b : jeton par `AMANE_JETON`. F1b : pgAdmin ne voit que son mot de passe ;
+  - **bascule automatique** : l'image de l'orchestrateur porte son niveau, recopié
+    dans `pile.json` à la publication. Au-dessous de 2, la pile générée est
+    identique à la précédente (comparée octet par octet), car une option inconnue
+    arrêterait l'amorçage. Le maillage (F2b) est refusé (503) sans ce niveau ;
+  - les installeurs arrêtent d'abord une pile encore en root : elle aurait pu écrire
+    des fichiers de root pendant le changement de propriétaire.
+- **Preuve après** (`docs/tests/artifacts-securite/f4b-moindre-privilege.txt`) :
+  - trois machines **mises à jour sur place** : 1000 lignes, compteur de
+    l'application et identité des nœuds intacts ; plus un conteneur durable du
+    cluster en root, capacités à zéro, aucun redémarrage en boucle ;
+  - bascule par perte de machine, même image : 6,9 à 10,0 s en root (12 mesures,
+    médiane 7,2 s), 4,7 à 7,9 s sans root (6 mesures, médiane 6,8 s) : **pas de
+    ralentissement**. La série a été interrompue, le poste manquant de mémoire ;
+  - connexion à pgAdmin avec son mot de passe ; sauvegarde chiffrée puis
+    restauration par le nœud sans root (REST-01 trouvé à cette occasion) ;
+  - installeur Windows : le fragment ajouté, exécuté par `cmd.exe` avec un faux
+    `docker` (pile en root, déjà sans root, première installation, image
+    antérieure).
+- **Reste** :
+  - publier les images, puis relancer les installeurs des PME ;
+  - pile sans root **et** maillage ensemble : vérifiés séparément, et par la
+    syntaxe Compose ; pas encore démarrés ensemble sur trois machines ;
+  - l'interruption vue par les utilisateurs pendant la mise à jour n'a pas été
+    mesurée : mettre à jour un serveur à la fois, le secondaire d'abord.
 
 ---
 

@@ -189,6 +189,7 @@ La licence est liée à un **UUID d'installation authentifié** (`installation_i
 
 ## Pièges connus
 
+- **Niveau de la pile** (ADR-013) : un gabarit de `templates/tenants/` qui emploie une option nouvelle de l'orchestrateur doit la conditionner au niveau de l'image (`LABEL fr.amane.niveau` du Dockerfile, `tenants/pile.py`) : une option inconnue arrête l'amorçage, donc toute la pile.
 - **`pme-deploy/` n'existe plus** (pile V2) : la pile PME est générée par le portail depuis `templates/tenants/`. Les pages HTML Django aussi ont été retirées : seule la console React sert d'interface.
 - **Relais en axum 0.7** : les paramètres de route s'écrivent `:nom`, pas `{nom}` (syntaxe 0.8, prise au pied de la lettre en 0.7 — les routes de blobs n'ont jamais répondu jusqu'à l'étape 4).
 - **Un seul fichier proto** : `proto/amane/framework/v1/framework.proto` fait autorité (généré, testé, utilisé par Go et Rust). Le vestige V1 `proto/framework.proto` a été supprimé en V3 ; vérifier `buf lint` avant d'ajouter des fichiers sous `proto/`.

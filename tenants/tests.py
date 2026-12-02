@@ -34,6 +34,9 @@ MANIFESTE = {
     'publie_le': '2026-10-29T00:00:00',
     'images': {nom: f'amane/{nom}@{DIGEST}' for nom in IMAGES_PILE},
 }
+# Orchestrateur publié avec les options du moindre privilège (F1b, F3b, F4b) et
+# du maillage (F2b) ; MANIFESTE décrit une publication antérieure.
+MANIFESTE_2 = {**MANIFESTE, 'niveau': 2}
 REGLAGES = dict(ALLOWED_HOSTS=[HOTE], REGISTRY_PORT='5000')
 
 
@@ -1429,8 +1432,14 @@ class MaillageTests(BasePile):
 
     def setUp(self):
         super().setUp()
+        ecrire_manifeste(self.media.name, MANIFESTE_2)
         Tenant.objects.filter(pk=self.tenant.pk).update(maillage=True)
         self.tenant.refresh_from_db()
+
+    def test_refuse_tant_que_l_image_ne_le_connait_pas(self):
+        ecrire_manifeste(self.media.name, MANIFESTE)
+        for type_machine in ('serveur', 'temoin'):
+            self.assertEqual(self.compose(type_machine).status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
 
     def pile(self, type_machine):
         return yaml.safe_load(corps(self.compose(type_machine)))
@@ -1582,3 +1591,90 @@ class BoiteMaillageTests(TestCase):
             # Une machine déjà annoncée peut toujours se mettre à jour.
             self.assertEqual(self.publier(self.a, self.cle(1), self.annonce('y')).status_code, 200)
             self.assertEqual(self.publier(self.b, self.cle(3), self.annonce('x')).status_code, 200)
+
+
+@override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.dummy.DummyCache'}})
+class MoindrePrivilegeTests(BasePile):
+    """F4b, F3b, F1b — aucun conteneur durable en root, aucune capacité, jeton
+    hors des arguments, pgAdmin sans les secrets du cluster."""
+
+    textes = InstalleursTests.textes
+
+    def setUp(self):
+        super().setUp()
+        ecrire_manifeste(self.media.name, MANIFESTE_2)
+
+    def piles(self):
+        for maillage in (False, True):
+            Tenant.objects.filter(pk=self.tenant.pk).update(maillage=maillage)
+            for type_machine in ('serveur', 'temoin'):
+                with self.subTest(maillage=maillage, machine=type_machine):
+                    yield type_machine, yaml.safe_load(corps(self.compose(type_machine)))
+
+    def test_sans_root_ni_capacite(self):
+        # Images qui déclarent elles-mêmes un compte non root.
+        par_image = {'amane-orchestrateur', 'amane-temoin', 'amane-maillage', 'amane-haproxy', 'pgadmin'}
+        ajouts = {'pgadmin': ['NET_BIND_SERVICE'], 'amane-init': ['CHOWN', 'DAC_OVERRIDE', 'FOWNER']}
+        for _, pile in self.piles():
+            for nom, service in pile['services'].items():
+                self.assertEqual(service['security_opt'], ['no-new-privileges:true'], nom)
+                self.assertEqual(service['cap_drop'], ['ALL'], nom)
+                self.assertEqual(service.get('cap_add', []), ajouts.get(nom, []), nom)
+                if nom == 'amane-init':
+                    self.assertEqual((service['user'], service['restart']), ('0', 'no'))
+                elif nom in par_image:
+                    self.assertNotIn('user', service, nom)
+                else:
+                    self.assertRegex(service['user'], r'^[1-9][0-9]*:[1-9][0-9]*$', nom)
+
+    def test_volumes_remis_au_compte_qui_s_en_sert(self):
+        for type_machine, pile in self.piles():
+            services = pile['services']
+            init = services['amane-init']
+            chemins = dict(v.split(':')[:2] for v in init['volumes'])
+            remis = dict(a.removeprefix('-proprietaire=').split('=') for a in init['command']
+                         if a.startswith('-proprietaire='))
+            attendus = {'etcd-data': 'amane-etcd'}
+            if type_machine == 'serveur':
+                attendus.update({'node-data': 'ss-node', 'pg-data': 'amane-postgresql'})
+            self.assertEqual({v: remis[chemins[v]] for v in attendus},
+                             {v: services[s]['user'] for v, s in attendus.items()})
+            self.assertEqual(len(remis), len(attendus))
+
+    def test_jeton_hors_des_arguments(self):
+        for type_machine, pile in self.piles():
+            for nom, service in pile['services'].items():
+                self.assertNotIn('REGISTRATION_TOKEN', str(service.get('command')), nom)
+            for nom in ('amane-init',) + (('amane-temoin',) if type_machine == 'temoin' else ()):
+                self.assertEqual(pile['services'][nom]['environment']['AMANE_JETON'], '${REGISTRATION_TOKEN}')
+
+    def test_pgadmin_sans_les_secrets_du_cluster(self):
+        for type_machine, pile in self.piles():
+            if type_machine == 'temoin':
+                continue
+            services = pile['services']
+            self.assertEqual(services['pgadmin']['volumes'],
+                             ['pgadmin-data:/var/lib/pgadmin', 'secrets-pgadmin:/amane/secrets-pgadmin:ro'])
+            self.assertNotIn('/amane/secrets/', ' '.join(services['pgadmin']['entrypoint']))
+            self.assertIn('-secrets-pgadmin=/amane/secrets-pgadmin/pgadmin.env', services['amane-orchestrateur']['command'])
+            self.assertIn('-dossier-secrets-pgadmin=/amane/secrets-pgadmin', services['amane-init']['command'])
+            for nom in ('amane-init', 'amane-orchestrateur'):
+                self.assertIn('secrets-pgadmin:/amane/secrets-pgadmin', services[nom]['volumes'])
+            self.assertIn('secrets-pgadmin', pile['volumes'])
+
+    def test_image_anterieure_options_inconnues_absentes(self):
+        """Un drapeau inconnu arrête l'amorçage, donc toute la pile."""
+        for niveau in (None, 1, '2', True):
+            ecrire_manifeste(self.media.name, MANIFESTE if niveau is None else {**MANIFESTE, 'niveau': niveau})
+            for type_machine in ('serveur', 'temoin'):
+                texte = corps(self.compose(type_machine))
+                for option in ('-proprietaire', 'secrets-pgadmin', 'AMANE_JETON', 'cap_add', '10003'):
+                    self.assertNotIn(option, texte, (niveau, type_machine))
+                self.assertIn('-jeton=${REGISTRATION_TOKEN}', texte)
+
+    def test_installeurs_arretent_une_pile_encore_en_root(self):
+        for type_machine in ('serveur', 'temoin'):
+            for systeme, textes in self.textes(type_machine).items():
+                texte = textes[0]
+                self.assertIn('u={{.Config.User}}', texte, systeme)
+                self.assertLess(texte.index('docker compose stop'), texte.index('docker compose up -d'), systeme)

@@ -55,6 +55,12 @@ func cmdInit(args []string) int {
 	dossierHAProxy := fs.String("dossier-haproxy", "", "dossier HAProxy à préparer (serveur uniquement)")
 	uid := fs.Int("uid-orchestrateur", 10001, "uid de l'orchestrateur, propriétaire des dossiers qu'il écrit")
 	dossierMaillage := fs.String("maillage", "", "dossier public du maillage WireGuard (F2b) : etcd passe par le tunnel, les machines connues en viennent")
+	var proprietaires []bootstrap.Proprietaire
+	fs.Func("proprietaire", "volume à remettre au compte de son conteneur, /dossier=uid:gid (répétable, F4b)", func(s string) error {
+		p, err := bootstrap.LireProprietaire(s)
+		proprietaires = append(proprietaires, p)
+		return err
+	})
 	delai := fs.Duration("delai", 10*time.Minute, "attente maximale d'une machine joignable")
 	fs.Parse(args)
 	*jeton = jetonEnregistrement(*jeton)
@@ -119,6 +125,17 @@ func cmdInit(args []string) int {
 	if err != nil {
 		logger.Error("amorçage etcd impossible", "err", err)
 		return 1
+	}
+	// En dernier : l'amorçage vient d'écrire dans le volume d'etcd.
+	for _, p := range proprietaires {
+		n, err := bootstrap.Approprier(p)
+		if err != nil {
+			logger.Error("droits du volume impossibles", "dossier", p.Dossier, "err", err)
+			return 1
+		}
+		if n > 0 {
+			logger.Info("volume remis à son compte", "dossier", p.Dossier, "uid", p.UID, "fichiers", n)
+		}
 	}
 	logger.Info("amorçage etcd terminé", "etat", plan.Etat, "cluster", plan.Cluster, "deja_initialise", plan.DejaInitialise)
 	return 0

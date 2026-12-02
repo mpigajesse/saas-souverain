@@ -307,6 +307,21 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 - Remplace `orchestrator-go/mesh`, dont la découverte passait par etcd, qui doit lui-même emprunter le tunnel.
 - Preuves et mesures : `BUGS_ET_CORRECTIFS_SECURITE.md`, entrée F2b.
 
+## ADR-013 — Pile PME sans root, gabarits accordés au niveau de l'image
+
+**Contexte.** etcd, PostgreSQL et le nœud tournaient en root avec les capacités par défaut. Les durcir demande à l'orchestrateur des options nouvelles ; or une option inconnue arrête l'amorçage, donc toute la pile, si le portail est déployé avant l'image.
+
+**Décisions (2026-12-02).**
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Comptes | etcd 10003, nœud 10002, orchestrateur 10001, PostgreSQL 101:103 (compte de Spilo) ; `cap_drop: ALL` et `no-new-privileges` partout |
+| 2 | Root | Réservé à `amane-init`, conteneur éphémère réduit à `CHOWN`, `DAC_OVERRIDE` et `FOWNER`, qui remet les volumes à leurs comptes à chaque démarrage |
+| 3 | Application tierce | Garde le compte de son image : en imposer un casserait des images (décision du 2026-12-01) |
+| 4 | Compatibilité | L'image de l'orchestrateur porte son **niveau** (`fr.amane.niveau`), recopié dans `pile.json` ; le portail ne génère que ce que ce niveau permet |
+
+**Conséquences.** Publier les images suffit à activer le durcissement ; l'ordre de déploiement n'importe plus. Toute option nouvelle de l'orchestrateur employée par un gabarit doit augmenter le niveau. Preuves : `BUGS_ET_CORRECTIFS_SECURITE.md`, entrée F4b.
+
 # 4. Tri du dépôt
 
 ## 4.1 À garder intact

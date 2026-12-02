@@ -29,6 +29,11 @@ if [ -z "${IMAGE_ORCHESTRATEUR:-}" ]; then
     IMAGE_ORCHESTRATEUR=amane-orchestrator:latest
 fi
 
+# Ce que l'orchestrateur publié sait faire (étiquette de son image, 1 si elle est
+# antérieure) : le portail n'emploie dans la pile que les options qu'il connaît.
+NIVEAU=$(docker image inspect -f '{{index .Config.Labels "fr.amane.niveau"}}' "$IMAGE_ORCHESTRATEUR" 2>/dev/null || true)
+case "$NIVEAU" in ''|*[!0-9]*) NIVEAU=1 ;; esac
+
 # nom logique | image source | à tirer d'un registre public (oui/non)
 IMAGES="
 noeud|${IMAGE_NOEUD:-ss-node:latest}|non
@@ -77,7 +82,7 @@ done <<< "$IMAGES"
 
 mkdir -p "$(dirname "$SORTIE")"
 {
-    printf '{\n  "publie_le": "%s",\n  "registre": "%s",\n  "images": {\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$REGISTRE"
+    printf '{\n  "publie_le": "%s",\n  "registre": "%s",\n  "niveau": %s,\n  "images": {\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$REGISTRE" "$NIVEAU"
     premier=1
     for nom in noeud orchestrateur postgresql etcd haproxy pgadmin; do
         [ $premier = 1 ] || printf ',\n'
@@ -87,4 +92,4 @@ mkdir -p "$(dirname "$SORTIE")"
     printf '\n  }\n}\n'
 } > "$SORTIE"
 echo
-echo "Manifeste écrit : ${SORTIE}"
+echo "Manifeste écrit : ${SORTIE} (niveau ${NIVEAU})"

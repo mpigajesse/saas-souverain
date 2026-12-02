@@ -1,0 +1,76 @@
+F4b, F1b, F3b — pile PME sans root : sortie brute du banc du 2026-12-02
+Trois machines simulées (docker-in-docker), installeurs Linux générés, mode LAN, application d'exemple.
+
+== AVANT : image d'orchestrateur publiée le 2026-11-04, pile.json sans niveau
+-- machine 1
+amane-application    uid=0      CapEff=00000000000004fb NoNewPrivs=1 redémarrages=0
+amane-etcd           uid=0      CapEff=00000000a80425fb NoNewPrivs=0 redémarrages=0
+amane-haproxy        uid=99     CapEff=0000000000000000 NoNewPrivs=0 redémarrages=0
+amane-orchestrateur  uid=10001  CapEff=0000000000000000 NoNewPrivs=0 redémarrages=0
+amane-postgresql     uid=0      CapEff=00000000a80425fb NoNewPrivs=0 redémarrages=0
+ss-node              uid=0      CapEff=00000000a80425fb NoNewPrivs=0 redémarrages=0
+jeton visible par ps : 0
+-- machine 2
+amane-application    uid=0      CapEff=00000000000004fb NoNewPrivs=1 redémarrages=0
+amane-etcd           uid=0      CapEff=00000000a80425fb NoNewPrivs=0 redémarrages=0
+amane-haproxy        uid=99     CapEff=0000000000000000 NoNewPrivs=0 redémarrages=0
+amane-orchestrateur  uid=10001  CapEff=0000000000000000 NoNewPrivs=0 redémarrages=0
+amane-postgresql     uid=0      CapEff=00000000a80425fb NoNewPrivs=0 redémarrages=0
+ss-node              uid=0      CapEff=00000000a80425fb NoNewPrivs=0 redémarrages=0
+jeton visible par ps : 0
+-- machine 3
+amane-etcd           uid=0      CapEff=00000000a80425fb NoNewPrivs=0 redémarrages=0
+amane-temoin         uid=10001  CapEff=0000000000000000 NoNewPrivs=0 redémarrages=0
+jeton visible par ps : 1
+pgAdmin lit : export PGPASSWORD_SUPERUSER export PGPASSWORD_STANDBY export AMANE_PG_PASSWORD export PGADMIN_DEFAULT_PASSWORD 
+
+== APRÈS : pile.json au niveau 2, installeurs relancés sur place (données conservées : 1000 lignes, compteur de l'application, identité des nœuds)
+-- machine 1
+amane-application    uid=0      CapEff=00000000000004fb NoNewPrivs=1 redémarrages=0
+amane-etcd           uid=10003  CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+amane-haproxy        uid=99     CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+amane-orchestrateur  uid=10001  CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+amane-postgresql     uid=101    CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+ss-node              uid=10002  CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+jeton visible par ps : 0
+-- machine 2
+amane-application    uid=0      CapEff=00000000000004fb NoNewPrivs=1 redémarrages=0
+amane-etcd           uid=10003  CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+amane-haproxy        uid=99     CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+amane-orchestrateur  uid=10001  CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+amane-postgresql     uid=101    CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+ss-node              uid=10002  CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+jeton visible par ps : 0
+-- machine 3
+amane-etcd           uid=10003  CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+amane-temoin         uid=10001  CapEff=0000000000000000 NoNewPrivs=1 redémarrages=0
+jeton visible par ps : 0
+
+== Bascule par perte de la machine du primaire (ms, écriture reprise), même image d'orchestrateur, installations neuves
+   série interrompue par manque de mémoire du poste : 12 mesures en root, 6 sans root
+pile en root  : 7515 9193 7107 7102 7089 6941 7265 9978 7294 7087 7203 6860 
+pile sans root : 4686 7120 6544 7918 6300 7075 
+
+== Bascules sur la pile mise à jour sur place (pas de référence en root dans le même état)
+primaire pme-2, 1001 lignes, coupure de la machine
+écriture reprise en 8753 ms ; lignes 1001 / 1001
+machine revenue, synchrone après 10937 ms
+primaire pme-1, 1003 lignes, coupure de la machine
+écriture reprise en 9353 ms ; lignes 1002 / 1003
+machine revenue, synchrone après 10852 ms
+primaire pme-2, 1005 lignes, coupure de la machine
+écriture reprise en 9060 ms ; lignes 1003 / 1005
+machine revenue, synchrone après 15994 ms
+primaire pme-1, 1007 lignes, coupure de la machine
+écriture reprise en 10276 ms ; lignes 1004 / 1007
+machine revenue, synchrone après 10779 ms
+
+== Sauvegarde chiffrée sur le relais puis restauration, par un nœud non root et sans capacité
+avant : 200000|fae4629217c64d5bce0190b557ae644f
+uid=10002 gid=10002 groups=10002
+CapEff:	0000000000000000
+Sauvegarde amane : sauvegarde-amane-3 (4440762 octets chiffrés) déposée sur le relais
+table supprimée
+Base amane restaurée depuis la sauvegarde du 2026-12-02 (jour 3)
+ERROR:  permission denied for table preuve
+après : 
