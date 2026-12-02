@@ -1812,6 +1812,19 @@ script exact** de l'étape du workflow.
 - **Reste** : fermer aussi 5173 au réseau une fois la console servie en
   HTTPS seulement (S3c) — c'est ce qui retire le dernier moyen de fausser
   son adresse vis-à-vis des limites (`PROXYS_AMONT`, S3b).
+
+### 2026-12-02 — CI-02 (suite) — `govulncheck` sur la bonne version de Go
+
+- **Constat** : après le passage à `go-version-file` (version minimale de
+  `go.mod`, 1.26.5), `govulncheck` relève 4 failles de la bibliothèque
+  standard (`net/http` GO-2026-6859, -6617, -6613 ; `crypto/x509`
+  GO-2026-6809), corrigées en 1.26.9 à 1.26.11. Reproduit en local.
+- **Analyse** : l'image de production est construite avec
+  `golang:1.26-alpine`, aujourd'hui 1.26.11 : **aucune faille** avec cette
+  version (vérifié). Le scan doit juger la bibliothèque réellement embarquée.
+- **Correctif** : `security-scan` prend la dernière 1.26 (`1.26.x`,
+  `check-latest: true`), ce qui règle aussi le cache ancien qui aveuglait
+  `gosec`.
 ---
 
 ## 5. Points à arbitrer

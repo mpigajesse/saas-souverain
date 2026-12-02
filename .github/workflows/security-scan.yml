@@ -34,13 +34,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Version exacte de go.mod (1.26.5) : gosec charge les paquets avec
-      # GOTOOLCHAIN=local ; une 1.26 plus ancienne en cache sur le runner les
-      # rendait tous illisibles (« go.mod requires go >= 1.26.5 ») et gosec
-      # échouait sans rien signaler (constat CI-02 du 2026-12-02).
+      # Dernière 1.26, celle de l'image de production (golang:1.26-alpine,
+      # orchestrator-go/Dockerfile) : govulncheck juge la bibliothèque
+      # standard réellement embarquée. check-latest : sans lui, une 1.26
+      # ancienne en cache sur le runner était prise — plus vieille que la
+      # 1.26.5 exigée par go.mod, gosec ne chargeait aucun paquet ; et la
+      # version minimale de go.mod, elle, porte des failles net/http et
+      # crypto/x509 corrigées depuis (constats CI-02 du 2026-12-02).
       - uses: actions/setup-go@v5
         with:
-          go-version-file: orchestrator-go/go.mod
+          go-version: '1.26.x'
+          check-latest: true
           cache-dependency-path: |
             orchestrator-go/go.sum
             tests/go.sum
