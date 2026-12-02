@@ -239,3 +239,100 @@ impl Journal {
         Ok(Parcours { trames, derniere })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ss_crypto::Dek;
+    use tempfile::NamedTempFile;
+    use uuid::Uuid;
+
+    fn tmp_journal() -> (Journal, NamedTempFile) {
+        let f = NamedTempFile::new().unwrap();
+        let dek = Dek::generate();
+        let j = Journal::open(f.path(), dek).unwrap();
+        (j, f)
+    }
+
+    #[test]
+    fn append_and_read() {
+        let (mut j, _f) = tmp_journal();
+        let id = Uuid::new_v4();
+        let idx = j.append(1, id, "test.op", b"payload".to_vec()).unwrap();
+        assert_eq!(idx, 0);
+        let entries = j.read_all().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].op_type, "test.op");
+        assert_eq!(entries[0].payload, b"payload");
+    }
+
+    #[test]
+    fn indices_monotone() {
+        let (mut j, _f) = tmp_journal();
+        let id = Uuid::new_v4();
+        for i in 0..5 {
+            let idx = j.append(1, id, "op", vec![i]).unwrap();
+            assert_eq!(idx, i as u64);
+        }
+        assert_eq!(j.len(), 5);
+    }
+
+    #[test]
+    fn read_range_pagination() {
+        let (mut j, _f) = tmp_journal();
+        let id = Uuid::new_v4();
+        for i in 0..10 {
+            j.append(1, id, "op", vec![i as u8]).unwrap();
+        }
+        let page = j.read_range(3, 4).unwrap();
+        assert_eq!(page.len(), 4);
+        assert_eq!(page[0].index, 3);
+        assert_eq!(page[3].index, 6);
+    }
+
+    #[test]
+    fn reopen_restores_state() {
+        let f = NamedTempFile::new().unwrap();
+        let dek = Dek::generate();
+        {
+            let mut j = Journal::open(f.path(), dek.clone()).unwrap();
+            j.append(1, Uuid::new_v4(), "op.a", b"data-a".to_vec()).unwrap();
+            j.append(1, Uuid::new_v4(), "op.b", b"data-b".to_vec()).unwrap();
+        }
+        let mut j2 = Journal::open(f.path(), dek).unwrap();
+        let entries = j2.read_all().unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[1].op_type, "op.b");
+        // La numérotation reprend après la dernière entrée.
+        assert_eq!(j2.append(1, Uuid::new_v4(), "op.c", b"data-c".to_vec()).unwrap(), 2);
+    }
+
+    #[test]
+    fn wrong_dek_fails() {
+        let f = NamedTempFile::new().unwrap();
+        let dek1 = Dek::generate();
+        let dek2 = Dek::generate();
+        {
+            let mut j = Journal::open(f.path(), dek1).unwrap();
+            j.append(1, Uuid::new_v4(), "op", b"secret".to_vec()).unwrap();
+        }
+        // L'ouverture déchiffre la dernière trame (époque, C-06) : une mauvaise
+        // DEK est refusée dès `open`, sans attendre la lecture.
+        assert!(matches!(Journal::open(f.path(), dek2), Err(JournalError::Crypto(_))));
+    }
+
+    #[test]
+    fn debug_hermeticity() {
+        let entry = JournalEntry {
+            index: 0,
+            epoch: 1,
+            node_id: Uuid::new_v4(),
+            written_at: Utc::now(),
+            op_type: "stock.update".into(),
+            payload: vec![1, 2, 3, 4, 5],
+        };
+        let debug_str = format!("{:?}", entry);
+        assert!(debug_str.contains("<5 bytes>"));
+        assert!(!debug_str.contains("[1, 2, 3, 4, 5]"));
+    }
+}
