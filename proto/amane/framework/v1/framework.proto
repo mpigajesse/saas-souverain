@@ -56,8 +56,8 @@ message EnrollResponse {
 
 message WriteRequest {
   string journal_id = 1;
-  uint64 op_seq = 2;            // séquence monotone dans le journal
-  bytes encrypted_payload = 3;  // chiffré par Mission A, jamais de clair
+  uint64 op_seq = 2; // séquence monotone dans le journal
+  bytes encrypted_payload = 3; // chiffré par Mission A, jamais de clair
   string site_id = 4;
   string machine_id = 5;
 }
@@ -102,19 +102,19 @@ message NotifyRevocationResponse {
 // Ne transporte que le différentiel, jamais l'état complet du compteur.
 message Delta {
   string node_id = 1; // nœud CRDT émetteur
-  int64 inc = 2;      // incrément de stock
-  int64 dec = 3;      // décrément de stock
-  uint64 seq = 4;     // séquence locale côté émetteur (détection de trous/gc)
+  int64 inc = 2; // incrément de stock
+  int64 dec = 3; // décrément de stock
+  uint64 seq = 4; // séquence locale côté émetteur (détection de trous/gc)
 }
 
 message PushDeltaRequest {
-  string site_id = 1;   // site du nœud émetteur (from_site, pour suivi/observabilité)
+  string site_id = 1; // site du nœud émetteur (from_site, pour suivi/observabilité)
   string from_node = 2; // nœud CRDT émetteur (pour l'ack de séquence)
   repeated Delta deltas = 3;
 }
 
 message PushDeltaResponse {
   uint64 acked_seq = 1; // max seq locale de l'émetteur que le récepteur a appliquée
-  int64 value = 2;      // valeur du compteur récepteur après application
-  string node_id = 3;   // nœud récepteur
+  int64 value = 2; // valeur du compteur récepteur après application
+  string node_id = 3; // nœud récepteur
 }
