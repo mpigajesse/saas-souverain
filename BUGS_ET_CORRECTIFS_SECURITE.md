@@ -34,7 +34,7 @@ avant/après, commit.
 
 | État | Nombre | Points |
 |---|---:|---|
-| 🟢 Corrigé | 23 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé), ED-01, REP-01 |
+| 🟢 Corrigé | 24 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé), ED-01, REP-01, REST-01 |
 | 🟡 Corrigé en partie | 8 | F2 (liaison `NODE_IP`, pare-feu Windows), F2b (maillage WireGuard prêt et prouvé, désactivé par défaut), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), S3 (HTTPS disponible, bascule S3c au banc), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
 | 🔴 Ouvert | 2 | Bascule des images : F3b ; F4b (cluster en non-root) |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
@@ -95,6 +95,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | REG-01 | Contrôle d'accès | Registre sans authentification, publié sur `0.0.0.0:5000` avec suppression activée : toute machine du réseau lit les images de **tous** les éditeurs tiers, en envoie et en supprime | Élevée | 4 | 🟡 Envoi, suppression et liste fermés au réseau ; accès par tenant prêt en HTTPS ; lecture HTTP par digest jusqu'à S3c |
 | ED-01 | Exposition réseau | Pile de l'éditeur : etcd et Patroni sans authentification, PostgreSQL du portail (`postgres`/`postgres`), Grafana (`admin`/`admin`) et Prometheus publiés sur toutes les interfaces | Critique | 4 | 🟢 Corrigé : liés à `127.0.0.1` |
 | REP-01 | Fiabilité | Réplication multi-site : une opération locale survenue pendant un envoi sort de la file sans avoir été transmise (accusé comparé à une position au lieu d'une séquence) | Moyenne | 3 | 🟢 Corrigé |
+| REST-01 | Fiabilité | Après une restauration, toutes les tables appartiennent à `postgres` : ni le nœud ni l'application hébergée n'ont plus accès à leurs données | Élevée | 3 | 🟢 Corrigé ; image du nœud à republier |
 | S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🟢 Corrigé : gunicorn, cache partagé des limites, 8000 sur 127.0.0.1 |
 | F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ Risque accepté (décision du 2026-12-01 : avertissement conservé) |
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | 🟢 Conforme : 401 conservé, plan amendé (décision du 2026-12-01) |
@@ -1980,6 +1981,25 @@ script exact** de l'étape du workflow.
   - `orchestrator-go/mesh` et `cmd/wgmesh`, première ébauche jamais déployée
     (découverte par etcd, qui doit lui-même passer dans le tunnel), sont
     remplacés par `maillage` : à supprimer.
+
+### 2026-12-02 — REST-01 — Une base restaurée était inaccessible à son application
+
+- **Constat**, en vérifiant la sauvegarde d'un nœud sans root (F4b) :
+  `ss-node restaurer` répond « Base restaurée », mais le compte `amane` reçoit
+  ensuite `permission denied` sur ses propres tables. Les épreuves précédentes
+  relisaient les données en superutilisateur et ne pouvaient pas le voir.
+- **Cause** : `pg_restore --no-owner`, exécuté par le superutilisateur, lui
+  attribue tous les objets.
+- **Correctif** : option retirée (`spike/node/src/sauvegarde.rs`). L'archive porte
+  les propriétaires d'origine : **les sauvegardes déjà déposées restent bonnes**,
+  et restaurer de nouveau répare une base restaurée avant ce correctif.
+- **Preuve** (`docs/tests/artifacts-securite/rest-01.txt`, Spilo 17, outils de
+  l'image du nœud, cluster neuf puis restauration par-dessus) : avant, lecture,
+  écriture et migration refusées à l'application ; après, les trois passent. Le
+  nœud : 49 tests.
+- **Reste** : reconstruire et publier l'image du nœud. D'ici là, après une
+  restauration : `docker exec amane-postgresql psql -U postgres -d <base>` puis
+  rendre chaque table à son compte (`ALTER TABLE … OWNER TO …`).
 
 ---
 
