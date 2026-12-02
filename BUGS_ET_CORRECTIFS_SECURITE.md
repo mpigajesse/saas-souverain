@@ -30,13 +30,13 @@ avant/après, commit.
 
 ---
 
-## 0. Synthèse au 2026-12-01
+## 0. Synthèse au 2026-12-02
 
 | État | Nombre | Points |
 |---|---:|---|
-| 🟢 Corrigé | 20 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé) |
-| 🟡 Corrigé en partie | 4 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt) |
-| 🔴 Ouvert | 6 | Lot 4 : S3 (TLS, S3a et S3b faits), S4 (registre HTTP), S5 (`runserver`), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
+| 🟢 Corrigé | 21 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé) |
+| 🟡 Corrigé en partie | 5 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), S3 (HTTPS disponible, bascule S3c au banc) |
+| 🔴 Ouvert | 4 | Lot 4 : S4 (registre HTTP), F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
@@ -91,7 +91,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (`78d4749`) ; commande non filtrée (décision D-05c) |
 | D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (`280aa0f`) |
 | S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🔴 Ouvert |
-| S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🔴 Ouvert |
+| S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🟢 Corrigé : gunicorn, cache partagé des limites, 8000 sur 127.0.0.1 |
 | F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ Risque accepté (décision du 2026-12-01 : avertissement conservé) |
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | 🟢 Conforme : 401 conservé, plan amendé (décision du 2026-12-01) |
 | A-09 | Propriété intellectuelle | Le code de l'éditeur tiers est extractible par la PME | — | — | ⚪ Tranché : protection par le contrat (décision du 2026-12-01) |
@@ -1786,6 +1786,32 @@ script exact** de l'étape du workflow.
   `AMANE_CA_PEM_B64` : sans republication, les conteneurs ne joindraient pas
   un portail en HTTPS). Le navigateur de l'éditeur doit importer la racine.
 - **Commit** : voir ci-dessous.
+
+### 2026-12-02 — Lot 4 — S5 : gunicorn derrière le proxy, cache partagé, port 8000 fermé
+
+- **Décision** (formulaire du 2026-12-01) : gunicorn derrière le proxy.
+- **Correctif** :
+  - image du portail : `gunicorn` (3 workers `gthread` × 4 fils : un
+    téléchargement d'archive occupe un fil, pas un worker) au lieu de
+    `runserver` ; WhiteNoise sert les fichiers statiques de `/admin/`
+    (`collectstatic` à la construction), que gunicorn ne sert pas ;
+  - **cache partagé** (`DatabaseCache`, table `amane_cache`, créée par
+    `createcachetable` au démarrage) : les limites S1 comptent dans un
+    compteur commun à tous les workers ;
+  - port 8000 publié sur **127.0.0.1** seulement : console, API et PME
+    passent par nginx (5173) ou le proxy TLS (443).
+- **Preuve, avant / après** (image construite, PostgreSQL 17 jetable,
+  gunicorn 3 workers, 15 connexions ratées depuis une même adresse, limite
+  10/min) :
+  - cache mémoire par processus (ce qu'aurait donné gunicorn sans ce
+    correctif) : **12** refus avant le premier blocage (jusqu'à 30 possibles
+    selon la répartition entre workers) ;
+  - cache partagé : **10** refus puis 429, la limite prévue ;
+  - `/static/admin/css/base.css` : 200 dans les deux cas.
+  Tests Django : 207 OK (cache en base sous SQLite aussi).
+- **Reste** : fermer aussi 5173 au réseau une fois la console servie en
+  HTTPS seulement (S3c) — c'est ce qui retire le dernier moyen de fausser
+  son adresse vis-à-vis des limites (`PROXYS_AMONT`, S3b).
 ---
 
 ## 5. Points à arbitrer

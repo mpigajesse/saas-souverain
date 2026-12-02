@@ -42,7 +42,7 @@ Les serveurs après le premier démarrent **sans DEK** : un administrateur les e
 | **443** | **Console et API en HTTPS** (`proxy-tls`, Caddy, autorité interne, S3b) | Éditeur et PME |
 | **8443** | Relais en HTTPS (`proxy-tls` devant `ss-relay`) | Nœuds PME |
 | **5173** | **Console React — le frontend de l'éditeur** | Éditeur et PME |
-| **8000** | Django — API REST + `/admin/` | Console React, nœuds PME |
+| **8000** | Django (gunicorn) — API REST + `/admin/`, **127.0.0.1 seulement** (S5) : on passe par 443 ou 5173 | Diagnostic local |
 | **5000** | Registre d'images de l'éditeur | Machines PME (téléchargement de la pile et des applications) |
 | **8080** | Relais zero-knowledge (`ss-relay`) — API seule | Nœuds PME, console éditeur |
 | **3000** | Grafana | Éditeur |

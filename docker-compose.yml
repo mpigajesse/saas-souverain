@@ -112,11 +112,16 @@ services:
       dockerfile: Dockerfile
     container_name: saas_editor_backend
     restart: always
-    # migrate avant runserver : le conteneur peut redémarrer tant que Patroni
+    # migrate avant le serveur : le conteneur peut redémarrer tant que Patroni
     # n'a pas encore élu de primaire (restart: always relance jusqu'au succès).
-    command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
+    # createcachetable : cache partagé des limites de tentatives (S5). Le
+    # serveur est celui de l'image (gunicorn, Dockerfile).
+    command: sh -c "python manage.py migrate --noinput && python manage.py createcachetable && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --worker-class gthread --threads 4 --timeout 120 --access-logfile -"
+    # Plus publié sur le réseau (S5) : la console, l'API et les PME passent
+    # par nginx (5173) ou par le proxy TLS (443). Accès direct réservé à la
+    # machine de l'éditeur, pour le diagnostic.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     # config/settings.py lit SECRET_KEY et DB_* via python-decouple : le fichier
     # .env local (jamais committé) est la seule source de ces valeurs.
     env_file:

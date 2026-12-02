@@ -27,6 +27,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Fichiers statiques de /admin/ servis par l'application elle-même :
+    # gunicorn (S5) ne les sert pas, contrairement à `runserver` en DEBUG.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -83,6 +86,18 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Cache PARTAGÉ entre les workers gunicorn (S5) : les limites de tentatives
+# (S1, `api/limites.py`) y comptent les échecs. Avec le cache mémoire par
+# défaut, chaque worker aurait son propre compteur et la limite serait
+# multipliée par le nombre de workers. Table créée par `createcachetable`
+# (commande du conteneur) ; aucune donnée métier n'y est placée.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'amane_cache',
+    },
+}
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
