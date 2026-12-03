@@ -1,14 +1,14 @@
 # build-go — compilation + vet + tests unitaires + couverture.
 #
 # La couverture est mesurée avec etcd RÉEL démarré en amont : les tests
-# d'intégration (consensus, supervisor, mesh) sont comptés, pas skippés.
+# d'intégration (consensus, supervisor) sont comptés, pas skippés.
 # Périmètre : packages produit ; code généré (gen/amane, sortie de buf) exclu —
 # on n'exige jamais de taux sur du code non écrit à la main.
 #
 # Politique (option C) : seuil agrégé MIN_COVERAGE + PLANCHE par paquet
 # (anti-gaming : un paquet à 40 % n'est pas compensé par grpcserver à 85 %).
-# Plan de remontée : consensus 73.8 % / telemetry 93.2 % / mesh 83.2 % /
-# supervisor 80.2 % / grpcserver 85.3 % / replication 95.7 % (agrégat 72 %).
+# Plan de remontée : consensus 73.8 % / telemetry 93.2 % / maillage 86.5 % /
+# supervisor 79.4 % / grpcserver 85.3 % / replication 97.1 % (agrégat 77.7 %).
 # Remonter MIN_COVERAGE par paliers (70 → 75 → 80) à chaque PR de tests.
 
 name: build-go
@@ -95,7 +95,7 @@ jobs:
 
           # Plancher par paquet (anti-gaming) : chaque paquet produit doit être
           # ≥ PKG_MIN_COVERAGE, sinon la PR apporte un trou assumé en un seul bloc.
-          for pkg in consensus telemetry mesh supervisor grpcserver replication dcs haproxy bootstrap portail synchrone lanceur; do
+          for pkg in consensus telemetry maillage supervisor grpcserver replication dcs haproxy bootstrap portail synchrone lanceur; do
             pp=$(awk -v p="github.com/amane/orchestrator-go/$pkg/" \
               '$1 ~ p {s+=$2; if ($3>0) c+=$2} \
                END{printf "%.1f", (s?100*c/s:0)}' cov-prod.out)

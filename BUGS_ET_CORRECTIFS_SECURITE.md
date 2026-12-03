@@ -1984,7 +1984,7 @@ script exact** de l'étape du workflow.
   - essai sur de vraies machines, dont Docker Desktop sous Windows et Tailscale ;
   - `orchestrator-go/mesh` et `cmd/wgmesh`, première ébauche jamais déployée
     (découverte par etcd, qui doit lui-même passer dans le tunnel), sont
-    remplacés par `maillage` : à supprimer.
+    remplacés par `maillage` : supprimés le 2026-12-03.
 
 ### 2026-12-02 — REST-01 — Une base restaurée était inaccessible à son application
 
@@ -2176,6 +2176,15 @@ script exact** de l'étape du workflow.
 - **Reste pour S3d** : publier l'image du nœud, reconstruire le portail (une migration),
   relancer les installeurs ; essai sur de vraies machines, dont Windows ; autres
   navigateurs.
+
+### 2026-12-03 — F2b (suite) — Ancien tunnel `mesh` et `wgmesh` supprimés
+
+- `orchestrator-go/mesh` et `cmd/wgmesh` (742 lignes) : première ébauche, jamais
+  déployée, remplacée par `maillage` (ADR-012). Seul `wgmesh` utilisait `mesh`, et rien
+  n'utilisait `wgmesh`, absent de l'image de l'orchestrateur.
+- CI : `maillage` remplace `mesh` dans les planchers de couverture ; il n'en avait pas.
+- **Vérifié** (Go 1.26.5, etcd 3.5.5 réel) : `go build`, `go vet`, 14 paquets réussis,
+  contrats réussis, `go.mod` inchangé ; couverture 76,9 % avant, 77,7 % après.
 
 ---
 

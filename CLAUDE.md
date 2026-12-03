@@ -18,7 +18,7 @@ La langue du dépôt est le **français** : commentaires, messages de log, docum
 | **SaaS éditeur (Django)** | `config/`, `tenants/`, `licenses/`, `devices/`, `applications/`, `dashboard/`, `api/` | API REST seule (plus `/admin/`) : tenants, licences, catalogue des applications hébergées (`applications/`), parc installé, annonce de nœud (`devices/api_register.py`), génération de la pile (`tenants/services.py`, `tenants/pile.py`, `tenants/manifeste.py`) |
 | **Pile PME générée** | `templates/tenants/` | Gabarits compose serveur et témoin, installeurs Linux et Windows |
 | **Console web (React/TS)** | `frontend/` | Vite + React 19 + react-router, consomme l'API DRF |
-| **Orchestrateur cluster (Go)** | `orchestrator-go/` | Sous-commandes `init` (amorçage etcd, secrets), `temoin`, `lancer` (lanceur de l'application), `maillage` (tunnel WireGuard entre machines, ADR-012) ; superviseur, HAProxy, mode synchrone, provision de la base de l'application ; consensus etcd, réplication CRDT, mesh WireGuard, gRPC mTLS |
+| **Orchestrateur cluster (Go)** | `orchestrator-go/` | Sous-commandes `init` (amorçage etcd, secrets), `temoin`, `lancer` (lanceur de l'application), `maillage` (tunnel WireGuard entre machines, ADR-012) ; superviseur, HAProxy, mode synchrone, provision de la base de l'application ; consensus etcd, réplication CRDT, gRPC mTLS |
 | **Socle crypto & journal (Rust)** | `spike/crates/ss-crypto`, `spike/crates/ss-journal`, `spike/crates/ss-consensus` | AK/DEK, CRL, Shamir, journal CBOR append-only, époque/fencing |
 | **SDK client métier (Rust)** | `core-rust/ss-client/` | Invariants métier, mode hors-ligne SQLite, appairage, licence, client gRPC généré |
 | **Nœud & relais PME (Rust)** | `spike/node/`, `spike/relay/` | Nœud `ss-node` (reverse proxy de l'application, console sous `/amane/`, enrôlement, sauvegardes chiffrées, garde de quorum) et relais zero-knowledge (axum **0.7**) |
@@ -75,7 +75,7 @@ go test ./supervisor/ -run TestSupervisorAgainstEtcd -v -count=1     # un seul t
 go run ./cmd/orchestrator -etcd-endpoints localhost:2379 -supervisor
 ```
 
-Les tests d'intégration (`consensus`, `supervisor`, `mesh`) ne s'exécutent que si `AMANE_TEST_ETCD` pointe sur un etcd réel. Sans etcd déjà démarré, le harnais `.ci/testcontainers` en lance un et fixe la variable :
+Les tests d'intégration (`consensus`, `supervisor`) ne s'exécutent que si `AMANE_TEST_ETCD` pointe sur un etcd réel. Sans etcd déjà démarré, le harnais `.ci/testcontainers` en lance un et fixe la variable :
 
 ```bash
 cd .ci/testcontainers && go run . -workdir ../../orchestrator-go -- go test ./supervisor/ -count=1
