@@ -25,6 +25,8 @@ ANCIEN_DIR="/opt/elbaraa-pme"
 # Port unique de l'interface web du nœud — même valeur sur Windows et Linux,
 # c'est aussi le port annoncé au portail dans NODE_ADDR.
 WEB_PORT=9001
+# Console du nœud (administration), séparée de l'application hébergée (APP-01).
+CONSOLE_PORT=9002
 
 echo ""
 echo "===================================================="
@@ -175,6 +177,7 @@ NODE_IP=${MY_IP}
 NODE_HOSTNAME=${MY_HOSTNAME}
 NODE_MODE=${NODE_MODE}
 WEB_PORT=${WEB_PORT}
+CONSOLE_PORT=${CONSOLE_PORT}
 SAAS_URL=${SAAS_URL}
 RELAY_URL=${RELAY_URL}
 REGISTRATION_TOKEN=${REGISTRATION_TOKEN}
@@ -197,7 +200,7 @@ chmod 600 "${INSTALL_DIR}/.env" "${INSTALL_DIR}/docker-compose.yml"
 # réseau (F2b) ; un serveur y ajoute l'interface du nœud. pgAdmin (5050)
 # n'écoute que sur 127.0.0.1 (F1).
 PORTS="51820/udp"
-[ "$TYPE_MACHINE" = "serveur" ] && PORTS="${PORTS} ${WEB_PORT}/tcp"
+[ "$TYPE_MACHINE" = "serveur" ] && PORTS="${PORTS} ${WEB_PORT}/tcp ${CONSOLE_PORT}/tcp"
 {% else %}# etcd 2379/2380 sur toutes les machines ; sur un serveur, PostgreSQL 5432,
 # API Patroni 8008 et nœud en plus. pgAdmin (5050) n'écoute que sur
 # 127.0.0.1 : il n'est jamais ouvert au réseau (F1).
@@ -207,7 +210,7 @@ PORTS="51820/udp"
 # NODE_IP seulement (docker-compose.yml). Le filtrage par source se fait dans
 # la chaîne DOCKER-USER (point F2b de BUGS_ET_CORRECTIFS_SECURITE.md).
 if [ "$TYPE_MACHINE" = "serveur" ]; then
-    PORTS="2379/tcp 2380/tcp 5432/tcp 8008/tcp ${WEB_PORT}/tcp"
+    PORTS="2379/tcp 2380/tcp 5432/tcp 8008/tcp ${WEB_PORT}/tcp ${CONSOLE_PORT}/tcp"
 else
     PORTS="2379/tcp 2380/tcp"
 fi
@@ -315,6 +318,10 @@ if [ "$TYPE_MACHINE" = "serveur" ]; then
         sleep 5
     done
     echo "  Interface   : http://${MY_IP}:${WEB_PORT}"
+    echo "  Console     : https://${MY_IP}:${CONSOLE_PORT}/amane"
+    echo "  Connexion chiffrée : sur chaque poste, ouvrir une fois"
+    echo "    http://${MY_IP}:${CONSOLE_PORT}/amane/certificat"
+    echo "    et comparer l'empreinte avec : sudo docker exec ss-node ss-node autorite"
     echo "  pgAdmin     : désactivé par défaut, sur cette machine uniquement."
     echo "    Activer   : cd ${INSTALL_DIR} && sudo docker compose --profile outils up -d pgadmin"
     echo "    Ouvrir    : http://127.0.0.1:5050 (depuis cette machine)"

@@ -35,12 +35,12 @@ avant/après, commit.
 | État | Nombre | Points |
 |---|---:|---|
 | 🟢 Corrigé | 24 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé), ED-01, REP-01, REST-01 |
-| 🟡 Corrigé en partie | 10 | F2 (liaison `NODE_IP`, pare-feu Windows), F2b (maillage WireGuard prêt et prouvé, désactivé par défaut), F3 (fichiers, jeton du relais), F4 (application), F1b, F3b et F4b (faits, actifs à la publication des images), S3 (bascule prête : `HTTPS_SEUL` ; nœud : HTTPS fait, parcours d'import à faire), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
-| 🔴 Ouvert | 1 | APP-01 (l'application hébergée et la console partagent la même origine) |
+| 🟡 Corrigé en partie | 11 | APP-01 (console sur son port : actif après publication des images et réinstallation), F2 (liaison `NODE_IP`, pare-feu Windows), F2b (maillage WireGuard prêt et prouvé, désactivé par défaut), F3 (fichiers, jeton du relais), F4 (application), F1b, F3b et F4b (faits, actifs à la publication des images), S3 (bascule prête : `HTTPS_SEUL` ; nœud : HTTPS, import et « HTTPS seul » faits, à publier), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
+| 🔴 Ouvert | 0 | — |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
-en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **242 tests** (SQLite ; 196
+en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **244 tests** (SQLite ; 196
 rejoués aussi sur PostgreSQL), `orchestrator-go` **15 paquets**, Rust `spike` (5 paquets) et
 `core-rust` verts.
 
@@ -73,7 +73,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🟡 Maillage WireGuard prêt, désactivé par défaut ; prouvé sur trois machines simulées. Reste : publier, activer, réinstaller les clusters |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
-| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 Portail, registre et relais : S3a, S3b et S3c faits, un seul réglage à activer (`HTTPS_SEUL`) après réinstallation des PME. Nœud (S3d) : console en HTTPS, application en HTTP et HTTPS ; restent l'import sur les postes et « HTTPS seul » |
+| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 Portail, registre et relais : S3a, S3b et S3c faits, un seul réglage à activer (`HTTPS_SEUL`) après réinstallation des PME. Nœud (S3d) : console en HTTPS, import sur les postes, « HTTPS seul » ; restent la publication, les liens du portail et les vraies machines |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🟢 Corrigé (`4563934`) |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (`d134c53`) ; le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
@@ -96,7 +96,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | ED-01 | Exposition réseau | Pile de l'éditeur : etcd et Patroni sans authentification, PostgreSQL du portail (`postgres`/`postgres`), Grafana (`admin`/`admin`) et Prometheus publiés sur toutes les interfaces | Critique | 4 | 🟢 Corrigé : liés à `127.0.0.1` |
 | REP-01 | Fiabilité | Réplication multi-site : une opération locale survenue pendant un envoi sort de la file sans avoir été transmise (accusé comparé à une position au lieu d'une séquence) | Moyenne | 3 | 🟢 Corrigé |
 | REST-01 | Fiabilité | Après une restauration, toutes les tables appartiennent à `postgres` : ni le nœud ni l'application hébergée n'ont plus accès à leurs données | Élevée | 3 | 🟢 Corrigé ; image du nœud à republier |
-| APP-01 | Confinement | L'application hébergée et la console du nœud ont la même origine (`<serveur>:9001`) : un script de l'application, dans le navigateur d'un administrateur connecté à la console, peut agir sur elle, jusqu'à émettre un code d'enrôlement, donc obtenir la DEK (lecture du code, attaque non rejouée) | Élevée | 4 | 🔴 Ouvert : cookie de session retiré des requêtes relayées (S3d) ; l'origine reste à séparer, décision en section 5 |
+| APP-01 | Confinement | L'application hébergée et la console du nœud avaient la même origine (`<serveur>:9001`) : un script de l'application, dans le navigateur d'un administrateur connecté à la console, y émettait et **lisait un code d'enrôlement**, donc obtenait la DEK (attaque rejouée dans Chromium) | Élevée | 4 | 🟡 Console sur son port (9002), attaque bloquée ; actif après publication de l'image du nœud et réinstallation des PME |
 | S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🟢 Corrigé : gunicorn, cache partagé des limites, 8000 sur 127.0.0.1 |
 | F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ Risque accepté (décision du 2026-12-01 : avertissement conservé) |
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | 🟢 Conforme : 401 conservé, plan amendé (décision du 2026-12-01) |
@@ -2113,7 +2113,45 @@ script exact** de l'étape du workflow.
     seulement ;
   - le nom nu d'une machine (`https://pc-compta:9001`) n'est pas certifiable :
     utiliser l'adresse IP ou `pc-compta.local` ;
-  - **APP-01**, découvert pendant ce travail : voir section 5.
+  - **APP-01**, découvert pendant ce travail : corrigé à l'étape 2.
+
+### 2026-12-03 — S3d, étape 2, et APP-01 — Import sur les postes, « HTTPS seul », console sur son port
+
+- **APP-01, constat rejoué** : dans un vrai Chromium, un administrateur connecté à la
+  console ouvre l'application hébergée ; un script de celle-ci demande un code
+  d'enrôlement à la console et le **lit**. Avec ce code, l'éditeur tiers reçoit la DEK.
+- **Correctif APP-01** :
+  - la console a son port, `CONSOLE_PORT` (9002) : une autre origine pour le
+    navigateur. Le port de l'application ne fait plus que renvoyer `/amane` ;
+  - un formulaire venant d'une autre origine est refusé (403) : les cookies, eux, ne
+    sont pas séparés par port. La console refuse aussi d'être affichée dans un cadre ;
+  - sans `CONSOLE_PORT` (pile pas encore régénérée), la console reste sur le port de
+    l'application plutôt que de devenir injoignable : **APP-01 y reste ouvert** jusqu'à
+    la réinstallation.
+- **Enrôlement** : la commande affichée porte l'adresse et l'**empreinte de l'autorité**.
+  Le nouveau serveur vérifie l'empreinte, puis n'envoie le code qu'à un serveur
+  certifié par cette autorité, en HTTPS seulement. Un faux serveur qui recopie le
+  certificat public n'obtient pas le code.
+- **Postes** : page publique `/amane/certificat` (téléchargement, vérification de
+  l'empreinte, installation par système).
+- **« HTTPS seul »** : page « HTTPS » de la console, réglage du cluster dans la base,
+  suivi par les autres serveurs en une minute au plus ; un serveur non enrôlé n'affiche
+  que « Serveur à enrôler ». Réglage pas encore lu au démarrage : rien n'est servi en
+  clair.
+- **Défaut de l'étape 1 corrigé** : la table de l'autorité n'était créée qu'au
+  démarrage ; primaire absent à cet instant, la console restait refusée jusqu'au
+  redémarrage du nœud. La création est maintenant réessayée.
+- **Preuve** (`docs/tests/artifacts-securite/s3d-navigateur.txt`) : attaque réussie sur
+  l'ancien montage, bloquée sur le nouveau ; alerte avant import, aucune après ;
+  bouton « HTTPS seul » ; commande d'enrôlement jouée telle qu'affichée. Autorité
+  volée : Chromium accepte `pc-compta.local` et refuse `banque.example.com`.
+- **Reste** :
+  - étape 3 : lien « ouvrir » du portail (`http://` aujourd'hui), essai sur plusieurs
+    machines, dont Windows ;
+  - publier l'image du nœud, puis relancer les installeurs (port 9002 au pare-feu) ;
+  - Firefox, Edge, Safari et mobiles : instructions d'import écrites, non essayées ;
+  - pendant la transition, l'application en HTTP reste lisible et modifiable sur le
+    réseau, jusqu'à « HTTPS seul ».
 
 ---
 
@@ -2135,7 +2173,7 @@ script exact** de l'étape du workflow.
 | F3b | Quand basculer le gabarit de `-jeton=` vers `AMANE_JETON` ? | À la prochaine publication des images de la pile (`scripts/publier-pile.sh`), dans le même mouvement que la mise à jour du portail : image d'abord, portail ensuite | **Tranché (formulaire du 2026-12-01)** : à la prochaine publication de la pile (image d'abord, puis gabarit et portail) |
 | F2b | Filtrage par source sous Linux (ports publiés par Docker) | Règles dans la chaîne `DOCKER-USER` (seule chaîne que Docker laisse à l'administrateur), posées par l'installeur et rejouées au démarrage par le service `amane-pme` : ports 2379, 2380, 5432, 8008 acceptés depuis le sous-réseau de `NODE_IP` (et `100.64.0.0/10`), refusés sinon. À valider sur une machine Linux du banc avant diffusion. Alternative : attendre le maillage WireGuard du lot 4 et ne publier ces ports que sur l'interface WireGuard | **Option 2 validée le 2026-12-01** : pas de règles iptables ; le lot 4 commence par le maillage WireGuard, et les ports du cluster ne seront publiés que sur l'interface WireGuard |
 | S3-nœud | Quel certificat pour la console du nœud et l'application hébergée, jointes par les employés en `http://<poste>:9001` ? | Autorité propre à la PME, créée par son premier serveur et transmise aux autres, à importer une fois sur chaque poste. Un certificat auto-signé afficherait une alerte à chaque employé et l'habituerait à l'ignorer ; l'autorité de l'éditeur lui donnerait le pouvoir de se faire passer pour le serveur de la PME | **Tranché le 2026-12-03** : autorité propre à la PME ; « HTTPS seul » activé par l'administrateur de la PME ; un serveur non enrôlé n'affiche alors que « serveur à enrôler » |
-| APP-01 | Comment séparer la console du nœud de l'application hébergée, servies sur la même origine ? | Console sur son propre port : une autre origine pour le navigateur, donc plus de lecture ni d'action possible depuis l'application. Coût : un port de plus à ouvrir et de nouvelles adresses pour `/amane/` | **À trancher** |
+| APP-01 | Comment séparer la console du nœud de l'application hébergée, servies sur la même origine ? | Console sur son propre port : une autre origine pour le navigateur, donc plus de lecture ni d'action possible depuis l'application. Coût : un port de plus à ouvrir et de nouvelles adresses pour `/amane/` | **Tranché le 2026-12-03** : console sur son propre port (9002) |
 
 ### Note A-09 — Protection du code de l'éditeur tiers
 

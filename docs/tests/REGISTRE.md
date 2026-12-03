@@ -88,6 +88,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | A-12 | Pile sans root ni capacité (F4b, F3b, F1b) : mise à jour sur place, données intactes, bascule | A | PASS | docs/tests/artifacts-securite/f4b-moindre-privilege.txt | 2026-12-02 | F4b |
 | A-13 | HTTPS seul (S3c) : redirections, cookies, registre, relais et connexion par le vrai proxy | A | PASS | docs/tests/artifacts-securite/s3c-https-seul.txt | 2026-12-02 | S3c |
 | A-14 | HTTPS du nœud (S3d, étape 1) : autorité de la PME, console chiffrée, sessions séparées, enrôlement | A | PASS | docs/tests/artifacts-securite/s3d-https-noeud.txt | 2026-12-03 | S3d |
+| A-15 | Console isolée de l'application (APP-01), import de l'autorité, « HTTPS seul », enrôlement par empreinte (S3d, étape 2), dans Chromium | A | PASS | docs/tests/artifacts-securite/s3d-navigateur.txt | 2026-12-03 | S3d, APP-01 |
 | L-02 | Charge relais zero-knowledge (débit, latence) | L | PASS | docs/tests/L-02-12.md | 2026-11-26 | L-02 |
 | L-03 | Charge nœud Rust (ss-node) | L | PASS | docs/tests/L-02-12.md | 2026-11-26 | L-02 |
 | L-04 | Réplication synchrone sous charge | L | PASS | docs/tests/L-02-12.md | 2026-11-26 | L-02 |

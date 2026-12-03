@@ -85,10 +85,7 @@ pub async fn run(mode: RunMode, config_path: &Path) -> Result<()> {
         None => println!("  Journal  : en attente d'enrôlement (DEK absente sur cette machine)"),
     }
 
-    let web_port: u16 = std::env::var("WEB_PORT")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(3000);
+    let ports = crate::web::Ports::depuis_env();
 
     if let Some(pg_url) = &config.pg_url.clone() {
         // Reprise sur erreur : on n'abandonne jamais `run()` quand PostgreSQL
@@ -105,9 +102,6 @@ pub async fn run(mode: RunMode, config_path: &Path) -> Result<()> {
         if let Err(e) = crate::recuperation::migrer(&pool).await {
             println!("  Récupération : migration impossible — {}", e);
         }
-        if let Err(e) = crate::autorite::migrer(&pool).await {
-            println!("  HTTPS    : migration impossible — {}", e);
-        }
         if let Err(e) = crate::auth::ensure_default_admin(&pool).await {
             println!("  Auth     : création admin impossible — {}", e);
         }
@@ -116,7 +110,11 @@ pub async fn run(mode: RunMode, config_path: &Path) -> Result<()> {
         // DEK partagée par la console (enrôlement) et les sauvegardes.
         let dek = ouvrir_dek(&config)?.map(std::sync::Arc::new);
         if application.is_some() {
-            println!("  Application : interface relayée à la racine du port {web_port} ; console du nœud sous /amane");
+            println!(
+                "  Application : interface relayée à la racine du port {} ; console du nœud sous /amane, port {}",
+                ports.web,
+                ports.de_la_console()
+            );
         }
         let relais = crate::recuperation::Relais::depuis_env(&config.relay_url, config.tenant_id);
         lancer_suivi_recuperation(pool.clone(), dek.clone(), relais.clone(), canal_recuperation);
@@ -127,16 +125,9 @@ pub async fn run(mode: RunMode, config_path: &Path) -> Result<()> {
             &std::env::var("HOSTNAME").unwrap_or_default(),
         );
         tokio::spawn(https.clone().surveiller(pool.clone(), dek.clone(), web_tenant.clone(), noms));
-        tokio::spawn(crate::web::serve(
-            web_port,
-            config.node_id,
-            pool.clone(),
-            web_tenant,
-            application,
-            dek.clone(),
-            relais.clone(),
-            https,
-        ));
+        let etat =
+            crate::auth::AppState::nouveau(pool.clone(), web_tenant, ports, dek.clone(), relais.clone(), https);
+        tokio::spawn(crate::web::serve(std::sync::Arc::new(etat), application));
 
         match std::env::var("PATRONI_URL") {
             Ok(base) if !base.is_empty() => {

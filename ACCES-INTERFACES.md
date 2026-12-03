@@ -178,15 +178,17 @@ Authentification par **session + CSRF**. Toute écriture exige l'en-tête `X-CSR
 
 ---
 
-## 5. Machine PME — `ss-node` (`http://<IP_PME>:9001`)
+## 5. Machine PME — `ss-node` (application : port 9001 ; console : port 9002)
 
 Servi par le binaire Rust `ss-node` (`spike/node/src/web.rs`), sur **chaque serveur** : l'application hébergée joint toujours le primaire par HAProxy, quel que soit le serveur par lequel on entre.
 
 ### 5.1 Application hébergée — `/`
 
-La racine relaie l'application du SaaS externe (`amane-application`), avec ses propres comptes et son propre login. Sans application, la racine renvoie vers `/amane`.
+`http://<IP_PME>:9001` ou `https://<IP_PME>:9001` (HTTPS seulement, si l'administrateur a activé « HTTPS seul »). La racine relaie l'application du SaaS externe (`amane-application`), avec ses propres comptes et son propre login. Sans application, la racine renvoie vers `/amane`.
 
-### 5.2 Console AMANE — `/amane/`
+### 5.2 Console AMANE — `https://<IP_PME>:9002/amane/`
+
+Elle a son propre port pour que les scripts de l'application tierce ne puissent pas l'atteindre (APP-01) ; `/amane` sur le port 9001 y renvoie. Pile installée avant S3d : la console reste sur 9001 jusqu'à ce que l'installeur soit relancé.
 
 | Page | URL | Accès |
 | :--- | :--- | :--- |
@@ -196,6 +198,8 @@ La racine relaie l'application du SaaS externe (`amane-application`), avec ses p
 | Administration, état du cluster (Patroni) | `/amane/admin` | administrateur |
 | **Enrôlement** d'un serveur | `/amane/admin/enrolement` | administrateur |
 | **Récupération** des données : passphrase du gérant, trois feuilles à imprimer, report consigné (ADR-010). Le premier login administrateur y mène tant qu'elle n'est ni configurée ni reportée | `/amane/admin/recuperation` | administrateur |
+| **HTTPS** : empreinte de l'autorité, adresse d'import à donner aux postes, « HTTPS seul » | `/amane/admin/https` | administrateur |
+| **Import de l'autorité** sur un poste (HTTP ou HTTPS) ; fichier : `/amane/autorite.crt` | `/amane/certificat` | public |
 | Utilisateurs | `/amane/admin/utilisateurs` (+ `nouveau`, `<id>/toggle`, `<id>/mdp`) | administrateur |
 | API d'enrôlement | `/amane/api/enrolement` (POST) | authentifiée par le seul code à usage unique |
 
@@ -211,7 +215,7 @@ docker logs ss-node | grep -A5 "PREMIER DÉMARRAGE"
 
 | Commande | Effet |
 | :--- | :--- |
-| `docker exec ss-node ss-node enroler --depuis http://<serveur enrôlé>:9001 --code <code>` | Reçoit la DEK, scellée pour la clé de cette machine (code généré dans `/amane/admin/enrolement`), puis `docker restart ss-node` |
+| `docker exec ss-node ss-node enroler --depuis https://<serveur enrôlé>:9002 --empreinte <empreinte> --code <code>` | Reçoit la DEK, scellée pour la clé de cette machine (commande complète affichée par `/amane/admin/enrolement`), puis `docker restart ss-node` |
 | `docker exec ss-node ss-node sauvegarder` | Sauvegarde immédiate des bases, chiffrée, sur le relais |
 | `docker exec ss-node ss-node restaurer --base amane\|application --jour 1..7` | Restauration depuis le relais (1 = lundi) |
 | `docker exec -it ss-node ss-node recuperer [--bloc]` | Après la perte de tous les serveurs : reconstitue la DEK avec la passphrase du gérant et deux parts papier sur trois (blob lu sur le relais, ou bloc imprimé avec `--bloc`), puis `docker restart ss-node` et `restaurer` |

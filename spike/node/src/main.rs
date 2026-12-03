@@ -56,9 +56,13 @@ enum Commands {
     },
     /// Recevoir la DEK du cluster depuis un serveur qui la détient (code à usage unique)
     Enroler {
-        /// Adresse web du serveur qui a émis le code (ex. http://192.168.1.10:9001)
+        /// Console du serveur qui a émis le code (ex. https://192.168.1.10:9002)
         #[arg(long)]
         depuis: String,
+        /// Empreinte de l'autorité de la PME, affichée avec le code : elle prouve
+        /// que ce serveur est le bon avant de lui envoyer le code
+        #[arg(long)]
+        empreinte: String,
         /// Code d'enrôlement affiché par sa console (/amane/admin/enrolement)
         #[arg(long)]
         code: String,
@@ -134,8 +138,8 @@ async fn main() -> Result<()> {
         Commands::Delist { device_id } => {
             cmd::delist::run(&device_id, &config_path).await?;
         }
-        Commands::Enroler { depuis, code } => {
-            cmd::enroler::run(&depuis, &code, &config_path).await?;
+        Commands::Enroler { depuis, empreinte, code } => {
+            cmd::enroler::run(&depuis, &empreinte, &code, &config_path).await?;
         }
         Commands::Sauvegarder => {
             cmd::sauvegarder::run(&config_path).await?;

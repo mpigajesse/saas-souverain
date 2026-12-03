@@ -1,0 +1,42 @@
+# S3d, étape 2, et APP-01 — vrai navigateur contre la vraie image (2026-12-03)
+# Chromium (Debian 12) piloté par Selenium, autorité importée dans son magasin NSS.
+# 172.29.77.11 et .12 : nouveau montage (CONSOLE_PORT=9002), même base.
+# 172.29.77.10 : montage d'avant (console sur le port de l'application).
+# Application hébergée factice ; sa page /attaque joue un éditeur malveillant.
+# « Privacy error » : page d'alerte de Chromium, le site n'est pas affiché.
+# Non essayé : Firefox, Edge, Safari, mobiles, magasin de certificats de Windows.
+
+1. Poste sans l'autorité
+   application https : ouvert : Privacy error
+   console           : ouvert : Privacy error
+   application http  : ouvert : App http
+   page d'import     : ouvert : Connexion chiffrée — PME -> http://172.29.77.11:9002/amane/certificat
+   empreinte du fichier = empreinte affichée : True
+2. Après import
+   application https : ouvert : App https
+   ancien favori     : ouvert : Connexion — PME -> https://172.29.77.11:9002/amane/login
+   connexion admin   : https://172.29.77.11:9002/amane/admin/recuperation
+3. APP-01 : application malveillante, administrateur connecté à la console
+   console sur son port  : FIN | cors : bloque (Failed to fetch) | no-cors : rien de lisible (opaque 0) | cadre : illisible
+   montage d'avant       : FIN | cors : CODE D'ENROLEMENT VOLE | no-cors : CODE D'ENROLEMENT VOLE | cadre : illisible
+4. Commande d'enrôlement affichée par la console
+    docker exec ss-node ss-node enroler --depuis https://172.29.77.11:9002 --empreinte 17:76:2D:18:15:85:C4:8C:8A:E2:68:88:F2:38:6D:DF:B1:A9:40:33:BD:10:39:CC:93:C8:BF:8E:00:AF:F4:98 --code ****
+5. HTTPS seul, par le bouton
+   console : ✓ HTTPS seul, activé le 03/12/2026 par admin
+   application http  : ouvert : App https -> https://172.29.77.11:9001/factures
+   codes émis, vus du serveur : nouveau montage 1 (celui de l'étape 4), montage d'avant 2
+6. Serveur 2, non enrôlé, sous « HTTPS seul »
+   application http : Serveur à enrôler [503] 
+   enrôlement, une empreinte fausse : Error: empreinte différente de celle saisie : ce serveur n'est pas reconnu, le code n'a pas été envoyé. Recopiez la 
+   enrôlement, adresse en http://   : Error: adresse attendue en https:// — le code d'enrôlement ne circule pas en clair
+   commande telle qu'affichée       : DEK du cluster reçue et enregistrée. Redémarrez le nœud : docker restart ss-node
+   application http  : 303 https://172.29.77.12:9001/
+   application https : <title>App https</title>cookie=None
+7. Autorité volée (même contrainte de noms, clé connue de l'attaquant)
+   https://pc-compta.local : ouvert : s_server -accept 8443 -cert pc-compta.local.pem -key pc-comp
+   https://banque.example.com : ouvert : Privacy error
+
+=== suites de tests
+cargo test --workspace --locked (PostgreSQL 17) : node 71, relay 7, ss-consensus 21, ss-crypto 36, ss-journal 4 — 0 échec
+manage.py test (SQLite) : 244 — 0 échec
+bash -n sur l'installeur Linux rendu, 8 variantes (serveur/témoin, maillage, registre TLS) : 0 erreur

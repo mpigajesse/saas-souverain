@@ -18,9 +18,8 @@ pub mod routes;
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
-    pub node_id: Uuid,
     pub tenant_name: String,
-    pub web_port: u16,
+    pub ports: crate::web::Ports,
     /// DEK du cluster, si cette machine la détient (enrôlement, étape 4).
     pub dek: Option<std::sync::Arc<ss_crypto::Dek>>,
     /// Codes d'enrôlement émis par ce nœud.
@@ -30,6 +29,30 @@ pub struct AppState {
     pub echecs_enrolement_par_ip: Arc<Mutex<HashMap<IpAddr, (Instant, u32)>>>,
     /// Relais où déposer le blob de récupération (étape 8, ADR-010).
     pub relais: Option<crate::recuperation::Relais>,
+    /// HTTPS de ce serveur et réglage « HTTPS seul » du cluster (S3d).
+    pub https: Arc<crate::ecoute::Https>,
+}
+
+impl AppState {
+    pub fn nouveau(
+        pool: PgPool,
+        tenant_name: String,
+        ports: crate::web::Ports,
+        dek: Option<Arc<ss_crypto::Dek>>,
+        relais: Option<crate::recuperation::Relais>,
+        https: Arc<crate::ecoute::Https>,
+    ) -> Self {
+        Self {
+            pool,
+            tenant_name,
+            ports,
+            dek,
+            invitations: Arc::default(),
+            echecs_enrolement_par_ip: Arc::default(),
+            relais,
+            https,
+        }
+    }
 }
 
 // ── User model ────────────────────────────────────────────────────────────────

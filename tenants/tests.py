@@ -208,7 +208,7 @@ class ComposeTemoinTests(BasePile):
 class InstalleursTests(BasePile):
     """Windows et Linux déroulent les mêmes étapes (V3)."""
 
-    CLES_ENV = ('NODE_IP', 'NODE_HOSTNAME', 'NODE_MODE', 'WEB_PORT', 'SAAS_URL',
+    CLES_ENV = ('NODE_IP', 'NODE_HOSTNAME', 'NODE_MODE', 'WEB_PORT', 'CONSOLE_PORT', 'SAAS_URL',
                 'RELAY_URL', 'REGISTRATION_TOKEN', 'TENANT_ID', 'PGADMIN_EMAIL')
 
     def textes(self, type_machine='serveur'):
@@ -244,6 +244,23 @@ class InstalleursTests(BasePile):
         self.assertIn('2379/tcp 2380/tcp 5432/tcp 8008/tcp', serveur['linux'][0])
         self.assertIn('-LocalPort 2379,2380', serveur['windows'][0])
         self.assertIn('-LocalPort 5432,8008', serveur['windows'][0])
+
+    def test_console_sur_son_propre_port(self):
+        """APP-01 : publié, transmis au nœud et ouvert au pare-feu, serveur seulement."""
+        noeud = yaml.safe_load(corps(self.compose()))['services']['ss-node']
+        self.assertEqual(noeud['environment']['CONSOLE_PORT'], '${CONSOLE_PORT:-9002}')
+        self.assertIn('${CONSOLE_PORT:-9002}:${CONSOLE_PORT:-9002}', noeud['ports'])
+        for maillage in (False, True):
+            Tenant.objects.filter(pk=self.tenant.pk).update(maillage=maillage)
+            self.tenant.refresh_from_db()
+            textes = self.textes('serveur')
+            ports = [l for l in textes['linux'][0].splitlines() if 'PORTS=' in l and '${WEB_PORT}/tcp' in l]
+            self.assertTrue(ports)
+            for ligne in ports:
+                self.assertIn('${WEB_PORT}/tcp ${CONSOLE_PORT}/tcp', ligne)
+            self.assertIn('-LocalPort !WEB_PORT!,!CONSOLE_PORT! -RemoteAddress LocalSubnet', textes['windows'][0])
+            for texte, _ in textes.values():
+                self.assertIn('/amane/certificat', texte)
 
     def test_ancienne_pile_arretee_sans_perdre_ses_volumes(self):
         for os_type, (texte, _) in self.textes().items():
@@ -1447,7 +1464,8 @@ class MaillageTests(BasePile):
     def test_seul_le_tunnel_est_publie(self):
         for type_machine, attendus in (
             ('serveur', {'amane-maillage': ['${NODE_IP:?NODE_IP absent du .env}:51820:51820/udp'],
-                         'ss-node': ['${WEB_PORT:-9001}:${WEB_PORT:-9001}'],
+                         'ss-node': ['${WEB_PORT:-9001}:${WEB_PORT:-9001}',
+                                     '${CONSOLE_PORT:-9002}:${CONSOLE_PORT:-9002}'],
                          'pgadmin': ['127.0.0.1:5050:80']}),
             ('temoin', {'amane-maillage': ['${NODE_IP:?NODE_IP absent du .env}:51820:51820/udp']}),
         ):

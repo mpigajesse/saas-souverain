@@ -63,6 +63,8 @@ set "REGISTRY_HOST={{ registry_host }}"
 :: Port unique de l'interface web du noeud - meme valeur que sur Linux, et
 :: meme port que celui annonce au portail dans NODE_ADDR.
 set "WEB_PORT=9001"
+:: Console du noeud (administration), separee de l'application hebergee (APP-01).
+set "CONSOLE_PORT=9002"
 mkdir "%INSTALL_DIR%" >nul 2>&1
 :: Le dossier recoit le .env : jeton d'enregistrement et jeton du relais. Sous
 :: ProgramData, tout compte local peut lire par heritage : on coupe l'heritage
@@ -253,6 +255,7 @@ echo NODE_IP=!NODE_IP!
 echo NODE_HOSTNAME=!NODE_HOSTNAME!
 echo NODE_MODE=!NODE_MODE!
 echo WEB_PORT=!WEB_PORT!
+echo CONSOLE_PORT=!CONSOLE_PORT!
 echo SAAS_URL=!SAAS_URL!
 echo RELAY_URL=!RELAY_URL!
 echo REGISTRATION_TOKEN=!REGISTRATION_TOKEN!
@@ -293,7 +296,7 @@ netsh advfirewall firewall delete rule name="Amane-PME-Maillage" >nul 2>&1
 {% else %}powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-etcd' -Direction Inbound -Protocol TCP -LocalPort 2379,2380 -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
 {% endif %}if /I not "!TYPE_MACHINE!"=="serveur" goto PAREFEU_READY
 {% if not maillage %}powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-PostgreSQL' -Direction Inbound -Protocol TCP -LocalPort 5432,8008 -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
-{% endif %}powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-Noeud' -Direction Inbound -Protocol TCP -LocalPort !WEB_PORT! -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
+{% endif %}powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-Noeud' -Direction Inbound -Protocol TCP -LocalPort !WEB_PORT!,!CONSOLE_PORT! -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
 
 :PAREFEU_READY
 
@@ -395,6 +398,10 @@ goto WAIT_SECRETS
 
 :SECRETS_READY
 echo  Interface   : http://!NODE_IP!:!WEB_PORT!
+echo  Console     : https://!NODE_IP!:!CONSOLE_PORT!/amane
+echo  Connexion chiffree : sur chaque poste, ouvrir une fois
+echo    http://!NODE_IP!:!CONSOLE_PORT!/amane/certificat
+echo    et comparer l'empreinte avec : docker exec ss-node ss-node autorite
 echo  pgAdmin     : desactive par defaut, sur cette machine uniquement.
 echo    (commandes a lancer dans une invite de commandes ADMINISTRATEUR :
 echo     le dossier d'installation n'est lisible que par les administrateurs)

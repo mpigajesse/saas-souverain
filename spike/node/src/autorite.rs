@@ -16,6 +16,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use anyhow::{anyhow, bail, Context, Result};
+use chrono::{DateTime, Utc};
 use rcgen::{
     BasicConstraints, CertificateParams, CidrSubnet, DistinguishedName, DnType, ExtendedKeyUsagePurpose,
     GeneralSubtree, IsCa, Issuer, KeyPair, KeyUsagePurpose, NameConstraints, SanType,
@@ -80,6 +81,14 @@ pub struct CertificatServeur {
 /// Empreinte SHA-256 d'un certificat, à comparer à l'œil.
 pub fn empreinte(certificat: &[u8]) -> String {
     Sha256::digest(certificat).iter().map(|o| format!("{o:02X}")).collect::<Vec<_>>().join(":")
+}
+
+/// L'empreinte saisie est-elle celle de ce certificat ? Tolère la casse, les
+/// espaces et les deux-points ; exige les 64 chiffres.
+pub fn empreinte_correspond(certificat: &[u8], saisie: &str) -> bool {
+    let nettoyer =
+        |t: &str| t.chars().filter(|c| !matches!(c, ':' | ' ' | '-')).collect::<String>().to_ascii_uppercase();
+    nettoyer(saisie) == nettoyer(&empreinte(certificat))
 }
 
 impl Scellee {
@@ -247,7 +256,10 @@ pub async fn migrer(pool: &PgPool) -> Result<()> {
             id           SMALLINT    PRIMARY KEY DEFAULT 1 CHECK (id = 1),
             certificat   BYTEA       NOT NULL,
             cle_chiffree BYTEA       NOT NULL,
-            creee_le     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            creee_le     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            -- « HTTPS seul » : qui l'a activé et quand ; NULL = HTTP encore servi.
+            https_seul_par TEXT,
+            https_seul_le  TIMESTAMPTZ
         )",
     )
     .execute(pool)
@@ -283,8 +295,34 @@ pub async fn lire_ou_creer(pool: &PgPool, dek: &Dek, pme: &str) -> Result<Scelle
     lire(pool).await?.ok_or_else(|| anyhow!("autorité de la PME absente après sa création"))
 }
 
+/// « HTTPS seul » activé ? Par qui, et quand.
+pub async fn https_seul(pool: &PgPool) -> Result<Option<(String, DateTime<Utc>)>> {
+    let ligne: Option<(Option<String>, Option<DateTime<Utc>>)> =
+        sqlx::query_as("SELECT https_seul_par, https_seul_le FROM autorite_tls WHERE id = 1")
+            .fetch_optional(pool)
+            .await?;
+    Ok(ligne.and_then(|(par, le)| Some((par.unwrap_or_default(), le?))))
+}
+
+/// Active (`Some(qui)`) ou désactive (`None`) « HTTPS seul » pour le cluster.
+pub async fn regler_https_seul(pool: &PgPool, par: Option<&str>) -> Result<()> {
+    let n = sqlx::query(
+        "UPDATE autorite_tls SET https_seul_par = $1,
+           https_seul_le = CASE WHEN $1::text IS NULL THEN NULL ELSE NOW() END WHERE id = 1",
+    )
+    .bind(par)
+    .execute(pool)
+    .await?
+    .rows_affected();
+    if n != 1 {
+        bail!("la PME n'a pas encore d'autorité");
+    }
+    Ok(())
+}
+
 /// Remplace l'autorité (`ss-node autorite --recreer`) : les postes doivent
-/// importer le nouveau certificat.
+/// importer le nouveau certificat. « HTTPS seul » reste tel quel : remplacer
+/// l'autorité ne doit pas rouvrir le HTTP en silence.
 pub async fn remplacer(pool: &PgPool, dek: &Dek, pme: &str) -> Result<Scellee> {
     let neuve = Scellee::creer(dek, pme, OffsetDateTime::now_utc())?;
     sqlx::query(
@@ -367,6 +405,17 @@ mod tests {
     }
 
     #[test]
+    fn empreinte_saisie_a_la_main() {
+        let a = Scellee::creer(&Dek::generate(), "PME", maintenant()).unwrap();
+        let e = a.empreinte();
+        assert!(empreinte_correspond(&a.certificat, &e));
+        assert!(empreinte_correspond(&a.certificat, &e.replace(':', "").to_lowercase()));
+        for fausse in ["", &e[..e.len() - 3], &format!("{e}:00"), &"00:".repeat(32)] {
+            assert!(!empreinte_correspond(&a.certificat, fausse), "{fausse}");
+        }
+    }
+
+    #[test]
     fn renouvellement_avant_l_echeance() {
         let t = maintenant();
         assert!(!CertificatServeur::a_renouveler(t + Duration::days(31), t));
@@ -397,9 +446,16 @@ mod tests {
         let (a, b, c) = (a.unwrap(), b.unwrap(), c.unwrap());
         assert!(a == b && b == c);
         assert!(a.certifier(&dek, &noms_du_serveur("10.0.0.1:9001", "a"), maintenant()).is_ok());
+        // « HTTPS seul » : réglage du cluster, conservé si l'autorité change.
+        assert!(https_seul(&pool).await.unwrap().is_none());
+        regler_https_seul(&pool, Some("gerant")).await.unwrap();
+        assert_eq!(https_seul(&pool).await.unwrap().unwrap().0, "gerant");
         // Remplacement volontaire : une autre autorité, lue ensuite par tous.
         let neuve = remplacer(&pool, &dek, "PME").await.unwrap();
         assert!(neuve != a && lire(&pool).await.unwrap() == Some(neuve));
+        assert!(https_seul(&pool).await.unwrap().is_some());
+        regler_https_seul(&pool, None).await.unwrap();
+        assert!(https_seul(&pool).await.unwrap().is_none());
         pool.close().await;
         sqlx::query("DROP DATABASE autorite_test WITH (FORCE)").execute(&admin).await.unwrap();
     }

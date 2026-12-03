@@ -283,6 +283,9 @@ services:
     cap_drop: [ALL]
 {% endif %}    ports:
       - "${WEB_PORT:-9001}:${WEB_PORT:-9001}"
+      # Console du nœud : un port à elle, donc une autre origine que l'application
+      # tierce pour le navigateur des administrateurs (APP-01).
+      - "${CONSOLE_PORT:-9002}:${CONSOLE_PORT:-9002}"
     # Données par HAProxy : le nœud écrit toujours sur le primaire du moment,
     # quelle que soit sa machine. Son rôle, il le lit dans Patroni
     # (PATRONI_URL) : garde de quorum en lecture et fencing par la timeline
@@ -294,6 +297,7 @@ services:
     environment:
       SS_NODE_DIR: /data
       WEB_PORT: "${WEB_PORT:-9001}"
+      CONSOLE_PORT: "${CONSOLE_PORT:-9002}"
       TENANT_ID: "${TENANT_ID:-{{ tenant.id }}}"
       REGISTRATION_TOKEN: "${REGISTRATION_TOKEN}"
       RELAY_URL: "${RELAY_URL:-{{ relay_url }}}"

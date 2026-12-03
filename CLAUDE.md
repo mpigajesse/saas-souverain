@@ -144,7 +144,7 @@ SaaS éditeur (voit comptes, licences, manifestes) · Relais zero-knowledge (ne 
 
 ### L'application hébergée (ADR-007, ADR-009)
 
-Décrite par un **manifeste** validé (`tenants/manifeste.py`), créée et validée dans le catalogue `applications/` (image présente dans le registre, manifeste alors figé), rattachée à `License.application`. La pile la lance en service `amane-application` ; le lanceur Go (`orchestrator lancer`) injecte les identifiants de sa base (rôle `application`, joint par HAProxy) sans modifier l'image ; `ss-node` relaie son interface à la racine et sert sa propre console sous `/amane/`.
+Décrite par un **manifeste** validé (`tenants/manifeste.py`), créée et validée dans le catalogue `applications/` (image présente dans le registre, manifeste alors figé), rattachée à `License.application`. La pile la lance en service `amane-application` ; le lanceur Go (`orchestrator lancer`) injecte les identifiants de sa base (rôle `application`, joint par HAProxy) sans modifier l'image ; `ss-node` relaie son interface à la racine (9001) et sert sa propre console sous `/amane/`, sur un autre port (`CONSOLE_PORT`, 9002) : une autre origine que l'application tierce (APP-01). HTTP et HTTPS partagent chaque port ; l'autorité de certification est propre à la PME (ADR-014, `spike/node/src/autorite.rs`, `ecoute.rs`).
 
 ### Les trois interfaces
 
