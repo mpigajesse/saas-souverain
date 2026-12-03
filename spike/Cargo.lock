@@ -1934,6 +1934,8 @@ dependencies = [
  "anyhow",
  "axum",
  "chrono",
+ "futures-core",
+ "futures-util",
  "serde",
  "serde_json",
  "ss-crypto",

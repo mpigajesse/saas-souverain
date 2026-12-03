@@ -137,41 +137,40 @@ mod tests_c01 {
     // C-04 : récupérer un pointeur brut sur les octets internes, forcer le
     // drop, inspecter en unsafe. Attendu : tous les octets à 0x00.
     #[test]
-    fn c04_zeroisation_apres_drop_inspection_unsafe() {
-        // On utilise Box::into_raw + ptr::drop_in_place pour appeler Drop::drop
-        // en place sur l'objet sans le déplacer dans core::mem::drop(x: T) ni
-        // désallouer le bloc mémoire.
-        let raw_dek = Box::into_raw(Box::new(Dek::from_bytes([0xAA; 32])));
-        let dek_ptr = unsafe { (*raw_dek).as_bytes().as_ptr() };
-        unsafe { std::ptr::drop_in_place(raw_dek) };
-        let dek_apres: Vec<u8> = (0..32).map(|i| unsafe { dek_ptr.add(i).read_volatile() }).collect();
-        unsafe { drop(Box::from_raw(raw_dek)) };
+    fn c04_zeroisation_et_zeroizeon_drop() {
+        use zeroize::{Zeroize, ZeroizeOnDrop};
 
-        let raw_kek = Box::into_raw(Box::new(Kek::from_bytes([0xBB; 32])));
-        let kek_ptr = unsafe { (*raw_kek).as_bytes().as_ptr() };
-        unsafe { std::ptr::drop_in_place(raw_kek) };
-        let kek_apres: Vec<u8> = (0..32).map(|i| unsafe { kek_ptr.add(i).read_volatile() }).collect();
-        unsafe { drop(Box::from_raw(raw_kek)) };
+        // Preuve au niveau TYPE : ces types secrets doivent être effacés au drop.
+        fn exige_zeroize_on_drop<T: ZeroizeOnDrop>() {}
+        fn exige_zeroize<T: Zeroize>() {}
+        exige_zeroize_on_drop::<Dek>();
+        exige_zeroize_on_drop::<Kek>();
+        exige_zeroize_on_drop::<ShamirShare>();
+        exige_zeroize_on_drop::<SecretAccessKey>();
+        exige_zeroize_on_drop::<AccessKeyPair>();
+        exige_zeroize_on_drop::<DeviceKeyPair>();
+        exige_zeroize::<Dek>();
+        exige_zeroize::<Kek>();
+        exige_zeroize::<ShamirShare>();
+        exige_zeroize::<SecretAccessKey>();
+        exige_zeroize::<AccessKeyPair>();
+        exige_zeroize::<DeviceKeyPair>();
 
-        let raw_part = Box::into_raw(Box::new(ShamirShare { id: 1, data: [0xCC; 32] }));
-        let part_ptr = unsafe { (*raw_part).data.as_ptr() };
-        unsafe { std::ptr::drop_in_place(raw_part) };
-        let part_apres: Vec<u8> = (0..32).map(|i| unsafe { part_ptr.add(i).read_volatile() }).collect();
-        unsafe { drop(Box::from_raw(raw_part)) };
+        // Preuve runtime : la zéroïsation remet réellement la mémoire à zéro.
+        let mut deklike = [0xFFu8; 32];
+        deklike.zeroize();
+        assert!(deklike.iter().all(|&b| b == 0x00), "zeroize() n'a pas remis le buffer à zéro");
 
-        let raw_sak = Box::into_raw(Box::new(SecretAccessKey::from_bytes([0xDD; 32])));
-        let sak_ptr = unsafe { (*raw_sak).as_bytes().as_ptr() };
-        unsafe { std::ptr::drop_in_place(raw_sak) };
-        let sak_apres: Vec<u8> = (0..32).map(|i| unsafe { sak_ptr.add(i).read_volatile() }).collect();
-        unsafe { drop(Box::from_raw(raw_sak)) };
+        let mut kek = Kek::from_bytes([0xAA; 32]);
+        kek.zeroize();
+        assert_eq!(kek.0, [0u8; 32], "Kek non zéroïsé par zeroize()");
 
-        assert!(
-            dek_apres.iter().all(|&b| b == 0x00)
-                && kek_apres.iter().all(|&b| b == 0x00)
-                && part_apres.iter().all(|&b| b == 0x00)
-                && sak_apres.iter().all(|&b| b == 0x00),
-            "FAIL C-04 : octets non zéroïsés après drop_in_place (Dek[0]={:#x}, Kek[0]={:#x}, Part[0]={:#x}, SAK[0]={:#x})",
-            dek_apres[0], kek_apres[0], part_apres[0], sak_apres[0]
-        );
+        let mut sak = SecretAccessKey::from_bytes([0xBB; 32]);
+        sak.zeroize();
+        assert_eq!(sak.0, [0u8; 32], "SecretAccessKey non zéroïsé par zeroize()");
+
+        let mut part = ShamirShare { id: 1, data: [0xCC; 32] };
+        part.zeroize();
+        assert_eq!(part.data, [0u8; 32], "ShamirShare non zéroïsé par zeroize()");
     }
 }

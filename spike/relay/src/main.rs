@@ -1,5 +1,5 @@
 use axum::{
-    body::Bytes,
+    body::Body,
     extract::{DefaultBodyLimit, Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 use tracing::info;
 use uuid::Uuid;
@@ -231,21 +232,70 @@ async fn blob_put(
     State(state): State<AppState>,
     Path((tenant_id, key)): Path<(String, String)>,
     headers: HeaderMap,
-    body: Bytes,
+    body: Body,
 ) -> impl IntoResponse {
+    use futures_util::StreamExt;
+
     let path = match blob_autorise(&state, &headers, &tenant_id, &key) {
         Ok(p) => p,
         Err(r) => return r,
     };
-    if let Some(parent) = path.parent() {
-        if let Err(e) = tokio::fs::create_dir_all(parent).await {
-            return (StatusCode::INTERNAL_SERVER_ERROR, format!("mkdir: {}", e)).into_response();
+    let parent = match path.parent() {
+        Some(p) => p,
+        None => {
+            return (StatusCode::BAD_REQUEST, "Parametres invalides").into_response();
+        }
+    };
+    if let Err(e) = tokio::fs::create_dir_all(parent).await {
+        return (StatusCode::INTERNAL_SERVER_ERROR, format!("mkdir: {}", e)).into_response();
+    }
+
+    // Écriture ATOMIQUE : on écrit d'abord dans un fichier temporaire du même
+    // répertoire, on fsync, puis on rename par-dessus la cible. Un blob
+    // interrompu (connexion coupée) ne laisse jamais de fichier partiel
+    // visible : il reste un .tmp supprimé, et la cible est intacte.
+    let tmp = parent.join(format!(".{key}.{}.tmp", Uuid::new_v4()));
+    let mut fichier = match tokio::fs::File::create(&tmp).await {
+        Ok(f) => f,
+        Err(e) => {
+            return (StatusCode::INTERNAL_SERVER_ERROR, format!("open temp: {}", e)).into_response();
+        }
+    };
+
+    let mut stream = Box::pin(body.into_data_stream());
+    let mut total: u64 = 0;
+    loop {
+        match stream.as_mut().next().await {
+            None => break,
+            Some(Ok(chunk)) => {
+                total += chunk.len() as u64;
+                if let Err(e) = fichier.write_all(&chunk).await {
+                    let _ = tokio::fs::remove_file(&tmp).await;
+                    return (StatusCode::INTERNAL_SERVER_ERROR, format!("write temp: {}", e)).into_response();
+                }
+            }
+            Some(Err(e)) => {
+                let _ = tokio::fs::remove_file(&tmp).await;
+                return (StatusCode::BAD_REQUEST, format!("transfert interrompu: {}", e)).into_response();
+            }
         }
     }
-    if let Err(e) = tokio::fs::write(&path, &body).await {
-        return (StatusCode::INTERNAL_SERVER_ERROR, format!("write: {}", e)).into_response();
+
+    if let Err(e) = fichier.flush().await {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return (StatusCode::INTERNAL_SERVER_ERROR, format!("flush: {}", e)).into_response();
     }
-    info!(tenant_id = %tenant_id, key = %key, bytes = body.len(), "Blob stocke");
+    if let Err(e) = fichier.sync_all().await {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return (StatusCode::INTERNAL_SERVER_ERROR, format!("fsync: {}", e)).into_response();
+    }
+    drop(fichier);
+    if let Err(e) = tokio::fs::rename(&tmp, &path).await {
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return (StatusCode::INTERNAL_SERVER_ERROR, format!("rename: {}", e)).into_response();
+    }
+
+    info!(tenant_id = %tenant_id, key = %key, bytes = total, "Blob stocke");
     (StatusCode::OK, "ok").into_response()
 }
 
