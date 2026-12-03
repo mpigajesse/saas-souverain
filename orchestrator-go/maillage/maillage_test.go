@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -409,6 +410,57 @@ func TestTunnelChangementDAdresse(t *testing.T) {
 		t.Fatalf("%q, %v", nom, err)
 	}
 	t.Logf("rétabli en %v", time.Since(debut).Round(time.Millisecond))
+}
+
+// Une machine s'éteint sans rien fermer. Le service qu'elle avait joint ici doit
+// le voir aussitôt : c'est ainsi que PostgreSQL cesse d'attendre une réplique
+// synchrone disparue (écritures bloquées 18 à 20 s au banc du 2026-12-03).
+func TestMachinePerdueCoupeSesConnexionsEntrantes(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	arrivees := make(chan net.Conn, 1)
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			fmt.Fprintf(c, "%-8s", "pg-1")
+			arrivees <- c
+		}
+	}()
+	c := code(t)
+	a := ouvrirTest(t, c, 1, l.Addr().String())
+	b := ouvrirTest(t, c, 2, serveurNomme(t, "pg-2"))
+	a.tunnel.Relier([]Machine{b.Machine})
+	b.tunnel.Relier([]Machine{a.Machine})
+	ouvrirConnexion(t, b.port(BasePostgreSQL, 1))
+	replique := <-arrivees
+	defer replique.Close()
+	locale := ouvrirConnexion(t, a.port(BasePostgreSQL, 1))
+	parLocale := <-arrivees
+	defer parLocale.Close()
+
+	// Muette plus longtemps que le délai de perte, mais vivante : rien n'est coupé.
+	replique.SetReadDeadline(time.Now().Add(silencePerdue + 2*time.Second))
+	if _, err := replique.Read(make([]byte, 1)); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("connexion au repos coupée : %v", err)
+	}
+
+	b.tunnel.appareil.Down() // plus un paquet ne sort : ni FIN, ni RST
+	debut := time.Now()
+	replique.SetReadDeadline(debut.Add(15 * time.Second))
+	if _, err := replique.Read(make([]byte, 1)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("connexion de la machine perdue encore ouverte : %v", err)
+	}
+	t.Logf("coupée en %v", time.Since(debut).Round(time.Millisecond))
+	go io.Copy(parLocale, parLocale)
+	if err := echo(locale); err != nil {
+		t.Errorf("connexion d'un conteneur d'ici coupée aussi : %v", err)
+	}
 }
 
 func TestTunnelRefuseUneConfigurationIncoherente(t *testing.T) {

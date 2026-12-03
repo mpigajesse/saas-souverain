@@ -160,7 +160,7 @@ func (t *Tunnel) ouvrirPorts() error {
 		if err != nil {
 			return fmt.Errorf("port %d dans le tunnel : %w", s.Base, err)
 		}
-		if err := t.servir(l, versLocal, cible, ClePublique{}); err != nil {
+		if err := t.servir(l, versLocal, cible, t.machineA); err != nil {
 			return err
 		}
 		if err := t.ouvrirPortLocal(s.Base+t.soi.Numero, versLocal, cible, ClePublique{}); err != nil {
@@ -175,7 +175,24 @@ func (t *Tunnel) ouvrirPortLocal(port int, joindre func(context.Context) (net.Co
 	if err != nil {
 		return fmt.Errorf("port local %d : %w", port, err)
 	}
-	return t.servir(l, joindre, vers, chez)
+	return t.servir(l, joindre, vers, func(net.Addr) ClePublique { return chez })
+}
+
+// machineA rend la machine qui parle depuis cette adresse du tunnel. WireGuard ne
+// laisse une machine émettre qu'avec la sienne (allowed_ip).
+func (t *Tunnel) machineA(adresse net.Addr) ClePublique {
+	ap, err := netip.ParseAddrPort(adresse.String())
+	if err != nil {
+		return ClePublique{}
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for cle, p := range t.pairs {
+		if adresseVirtuelle(p.Numero) == ap.Addr().Unmap() {
+			return cle
+		}
+	}
+	return ClePublique{}
 }
 
 // Relier ajoute ou met à jour les machines du maillage. Une machine inchangée
@@ -250,7 +267,9 @@ func (t *Tunnel) relierUne(m Machine, nouvelle bool) error {
 // surveiller interroge les machines et traite celles qui se taisent. Les
 // conteneurs d'ici parlent à ce processus, toujours vivant : sans cela, une
 // machine éteinte leur paraîtrait connectée mais muette, et ils attendraient
-// leurs propres délais avant de se tourner vers une autre (etcd, HAProxy).
+// leurs propres délais avant de se tourner vers une autre (etcd, HAProxy) ou de
+// cesser de l'attendre (PostgreSQL et sa réplique synchrone). Les connexions sont
+// donc coupées dans les deux sens : vers elle et venues d'elle.
 func (t *Tunnel) surveiller(maintenant time.Time) {
 	etat, err := t.appareil.IpcGet()
 	if err != nil {
@@ -327,7 +346,8 @@ func octetsRecus(etat string) map[ClePublique]uint64 {
 }
 
 // servir relaie chaque connexion reçue par l vers la connexion que rend joindre.
-func (t *Tunnel) servir(l net.Listener, joindre func(context.Context) (net.Conn, error), vers string, chez ClePublique) error {
+// machineDe dit, d'après l'adresse du client, quelle machine est à l'autre bout.
+func (t *Tunnel) servir(l net.Listener, joindre func(context.Context) (net.Conn, error), vers string, machineDe func(net.Addr) ClePublique) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.ferme {
@@ -355,7 +375,7 @@ func (t *Tunnel) servir(l net.Listener, joindre func(context.Context) (net.Conn,
 			t.taches.Add(1)
 			go func() {
 				defer t.taches.Done()
-				t.relayer(entree, joindre, vers, chez)
+				t.relayer(entree, joindre, vers, machineDe(entree.RemoteAddr()))
 			}()
 		}
 	}()

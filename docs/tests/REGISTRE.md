@@ -90,6 +90,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | A-14 | HTTPS du nœud (S3d, étape 1) : autorité de la PME, console chiffrée, sessions séparées, enrôlement | A | PASS | docs/tests/artifacts-securite/s3d-https-noeud.txt | 2026-12-03 | S3d |
 | A-15 | Console isolée de l'application (APP-01), import de l'autorité, « HTTPS seul », enrôlement par empreinte (S3d, étape 2), dans Chromium | A | PASS | docs/tests/artifacts-securite/s3d-navigateur.txt | 2026-12-03 | S3d, APP-01 |
 | A-16 | Liens du portail selon le HTTPS de chaque serveur (S3d, étape 3) : deux nœuds, un arrêté, dans Chromium | A | PASS | docs/tests/artifacts-securite/s3d-portail.txt | 2026-12-03 | S3d |
+| A-17 | Pile sans root et maillage WireGuard ensemble, trois machines simulées : privilèges, trafic, enrôlement, HTTPS seul, pertes de machines, sauvegarde | A | PASS | docs/tests/artifacts-securite/c-sans-root-maillage.txt | 2026-12-03 | F2b, F4b |
 | L-02 | Charge relais zero-knowledge (débit, latence) | L | PASS | docs/tests/L-02-12.md | 2026-11-26 | L-02 |
 | L-03 | Charge nœud Rust (ss-node) | L | PASS | docs/tests/L-02-12.md | 2026-11-26 | L-02 |
 | L-04 | Réplication synchrone sous charge | L | PASS | docs/tests/L-02-12.md | 2026-11-26 | L-02 |

@@ -2041,8 +2041,8 @@ script exact** de l'étape du workflow.
     antérieure).
 - **Reste** :
   - publier les images, puis relancer les installeurs des PME ;
-  - pile sans root **et** maillage ensemble : vérifiés séparément, et par la
-    syntaxe Compose ; pas encore démarrés ensemble sur trois machines ;
+  - pile sans root **et** maillage ensemble : vérifiés le 2026-12-03 sur trois
+    machines simulées (voir cette date) ;
   - l'interruption vue par les utilisateurs pendant la mise à jour n'a pas été
     mesurée : mettre à jour un serveur à la fois, le secondaire d'abord.
 
@@ -2186,6 +2186,42 @@ script exact** de l'étape du workflow.
 - **Vérifié** (Go 1.26.5, etcd 3.5.5 réel) : `go build`, `go vet`, 14 paquets réussis,
   contrats réussis, `go.mod` inchangé ; couverture 76,9 % avant, 77,7 % après.
 
+### 2026-12-03 — F2b et F4b — Pile sans root et maillage, ensemble
+
+Trois machines simulées, vrais installeurs Linux, images de la branche. Preuve :
+`docs/tests/artifacts-securite/c-sans-root-maillage.txt`.
+
+- **Défauts trouvés et corrigés** :
+  - **perte d'une réplique : écritures bloquées 18 à 20 s** à travers le tunnel. Il ne
+    coupait que les connexions ouvertes *vers* la machine perdue, pas celles *venues*
+    d'elle ; PostgreSQL attendait donc une réplique synchrone disparue. Il coupe
+    maintenant les deux (`maillage/tunnel.go`) : **3,7 à 4,7 s** (4 essais). Test
+    `TestMachinePerdueCoupeSesConnexionsEntrantes`, en échec avant le correctif ;
+  - **code de cluster absent ou faux** : relancer l'installeur avec le bon code échouait
+    encore, le tunnel refusé redémarrant en boucle. Il est retiré avant la saisie (Linux
+    et Windows) ;
+  - **installeur Linux** arrêté à l'étape 3 si `/etc/docker` n'existe pas.
+- **Vérifié** :
+  - aucun conteneur de la pile en root, aucune capacité effective,
+    `no-new-privileges` ; l'application tierce garde le compte de son image (F4) ;
+  - entre les machines, 8 269 paquets capturés : rien hors 51820/udp et ARP, aucune
+    donnée ni aucun mot de passe en clair ; ports TCP ouverts : 9001 et 9002 seulement ;
+  - six pertes brutales du primaire : écriture reprise en 5,6 à 7,6 s, aucune ligne
+    perdue, application servie en HTTPS par le survivant ;
+  - témoin perdu sans effet sur les écritures ; machine redémarrée sans portail,
+    registre ni relais ; installeur relancé sans redemander le code ;
+  - enrôlement par empreinte, « HTTPS seul » sur les deux serveurs, pgAdmin, sauvegarde
+    chiffrée puis restauration lancées depuis la réplique.
+- **Reste** :
+  - **sans tunnel (mode par défaut), une réplique débranchée du réseau bloque les
+    écritures 19 à 20 s** : même attente, que le tunnel ne peut pas couper. Essai avec
+    `wal_sender_timeout` à 5 s au lieu de 60 s : 4,6 à 4,7 s. Réglage **non appliqué**,
+    à décider (§ 5). Une machine arrêtée proprement vue du réseau ne bloque que 0,3 s ;
+  - sans tunnel, la première réplique a mis 226 s à devenir synchrone, contre 35 s avec
+    le tunnel ; mesuré une seule fois, cause non cherchée ;
+  - correctif Windows non exécuté sur une vraie machine ; rien n'a été essayé sur de
+    vraies machines ; images à publier.
+
 ---
 
 ## 5. Points à arbitrer
@@ -2205,6 +2241,7 @@ script exact** de l'étape du workflow.
 | CI-02 | Quelle référence pour `buf breaking` sur `main3` ? | Son propre historique (`.git#branch=main3`) ou un tag de version V3 ; puis étendre `build-go`, `proto-contract`, `security-scan` et `integration-tests` à `main3` | **Tranché (formulaire du 2026-12-01)** : comparer à l'historique de `main3` (`.git#branch=main3`), puis étendre les quatre workflows |
 | F3b | Quand basculer le gabarit de `-jeton=` vers `AMANE_JETON` ? | À la prochaine publication des images de la pile (`scripts/publier-pile.sh`), dans le même mouvement que la mise à jour du portail : image d'abord, portail ensuite | **Tranché (formulaire du 2026-12-01)** : à la prochaine publication de la pile (image d'abord, puis gabarit et portail) |
 | F2b | Filtrage par source sous Linux (ports publiés par Docker) | Règles dans la chaîne `DOCKER-USER` (seule chaîne que Docker laisse à l'administrateur), posées par l'installeur et rejouées au démarrage par le service `amane-pme` : ports 2379, 2380, 5432, 8008 acceptés depuis le sous-réseau de `NODE_IP` (et `100.64.0.0/10`), refusés sinon. À valider sur une machine Linux du banc avant diffusion. Alternative : attendre le maillage WireGuard du lot 4 et ne publier ces ports que sur l'interface WireGuard | **Option 2 validée le 2026-12-01** : pas de règles iptables ; le lot 4 commence par le maillage WireGuard, et les ports du cluster ne seront publiés que sur l'interface WireGuard |
+| F2b | Sans tunnel, réplique débranchée : écritures bloquées 19 à 20 s | `wal_sender_timeout: 5s` dans la configuration Patroni (4,7 s mesurés). Risque : sur une liaison lente ou instable, la réplique serait déconnectée plus souvent ; clusters installés : `patronictl edit-config` |
 | S3-nœud | Quel certificat pour la console du nœud et l'application hébergée, jointes par les employés en `http://<poste>:9001` ? | Autorité propre à la PME, créée par son premier serveur et transmise aux autres, à importer une fois sur chaque poste. Un certificat auto-signé afficherait une alerte à chaque employé et l'habituerait à l'ignorer ; l'autorité de l'éditeur lui donnerait le pouvoir de se faire passer pour le serveur de la PME | **Tranché le 2026-12-03** : autorité propre à la PME ; « HTTPS seul » activé par l'administrateur de la PME ; un serveur non enrôlé n'affiche alors que « serveur à enrôler » |
 | APP-01 | Comment séparer la console du nœud de l'application hébergée, servies sur la même origine ? | Console sur son propre port : une autre origine pour le navigateur, donc plus de lecture ni d'action possible depuis l'application. Coût : un port de plus à ouvrir et de nouvelles adresses pour `/amane/` | **Tranché le 2026-12-03** : console sur son propre port (9002) |
 

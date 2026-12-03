@@ -333,6 +333,9 @@ if !ERRORLEVEL! EQU 0 if "!ETCD_COMPTE!"=="u=" docker compose stop
 :: entrer personne. Il passe par l'entree standard, jamais par un argument.
 docker compose run --rm -T --no-deps amane-maillage maillage -enrolee <nul >nul 2>&1
 if !ERRORLEVEL! EQU 0 goto CODE_READY
+:: Tunnel refuse lors d'un essai precedent (code absent ou faux) : il redemarre
+:: en boucle, et "up" abandonnerait en le voyant en erreur. Volumes conserves.
+docker rm -f amane-maillage >nul 2>&1
 echo.
 echo  Code de cluster : affiche a la fin de l'installation de la premiere
 echo  machine de la PME. Pour la PREMIERE machine, laissez vide.

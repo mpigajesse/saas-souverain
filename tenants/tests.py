@@ -1541,8 +1541,12 @@ class MaillageTests(BasePile):
             self.assertIn('-Protocol UDP -LocalPort 51820 -RemoteAddress LocalSubnet,100.64.0.0/10', windows)
             self.assertNotRegex(windows, r'-LocalPort (2379|5432)')
             windows.encode('ascii')
+            self.assertLess(linux.index('mkdir -p /etc/docker'), linux.index('-f "$DAEMON_JSON"'))
             for texte in (linux, windows):
                 self.assertIn('-enregistrer-code', texte)
+                # Un tunnel refusé redémarre en boucle : retiré avant la saisie,
+                # sinon relancer l'installeur avec le bon code échouait encore.
+                self.assertLess(texte.index('docker rm -f amane-maillage'), texte.index('-enregistrer-code'))
                 self.assertIn('-afficher-code', texte)
                 self.assertNotIn('{%', texte)
 

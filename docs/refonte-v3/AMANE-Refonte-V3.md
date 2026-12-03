@@ -2,7 +2,7 @@
 titre: AMANE — Refonte V3
 sous-titre: Faire d'AMANE une enveloppe d'exécution souveraine pour SaaS externes
 document: Journal de refonte, décisions d'architecture et tri du dépôt
-version: 2.15
+version: 2.16
 date: 2026-12-01
 branche: main3
 statut: Étapes 1 à 10 terminées — séance de banc du 2026-11-13 interrompue par le réseau, à refaire sur un réseau local
@@ -44,6 +44,7 @@ Il est mis à jour à chaque étape de la refonte. La source fait foi (`docs/ref
 | 2.13 | 2026-12-03 | correctifs-securite | ADR-014, étape 2 sur 3 : import de l'autorité sur les postes, « HTTPS seul », empreinte à l'enrôlement ; console du nœud sur son propre port (APP-01) |
 | 2.14 | 2026-12-03 | correctifs-securite | ADR-014, étape 3 sur 3 : le nœud annonce son état HTTPS, les liens du portail le suivent |
 | 2.15 | 2026-12-03 | correctifs-securite | Ancien tunnel `orchestrator-go/mesh` et `cmd/wgmesh` supprimés (remplacés par `maillage`, ADR-012) ; points ouverts mis à jour |
+| 2.16 | 2026-12-03 | correctifs-securite | Pile sans root et maillage éprouvés ensemble sur trois machines simulées ; le tunnel coupe aussi les connexions venues d'une machine perdue (ADR-012) ; installeurs relançables après un code refusé |
 
 # 1. Objet de la refonte
 
@@ -304,7 +305,7 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | 3 | Échange des clés | Par le **portail**, seul lieu commun avant etcd, mais **sans lui faire confiance** : chaque annonce est scellée (HMAC) par une clé dérivée du code de cluster, que l'éditeur ignore |
 | 4 | Entrée dans le cluster | **Code de cluster** de 120 bits, créé par la première machine et saisi par l'administrateur sur les suivantes. Il dérive aussi une clé prépartagée par paire de machines |
 | 5 | Dépendance au portail | Nécessaire au seul enrôlement. Une machine enrôlée redémarre sans lui, et il ne peut pas retirer un membre |
-| 6 | Machine perdue | Le tunnel interroge ses pairs chaque seconde ; après 3 s de silence, il coupe et refuse leurs connexions. La décision de bascule reste à etcd et Patroni |
+| 6 | Machine perdue | Le tunnel interroge ses pairs chaque seconde ; après 3 s de silence, il coupe leurs connexions, dans les deux sens, et refuse les nouvelles. La décision de bascule reste à etcd et Patroni |
 | 7 | Activation | Par tenant, à la création (`MAILLAGE_WIREGUARD`, désactivé par défaut). Un cluster installé sans maillage se réinstalle pour en changer |
 
 **Conséquences.**
@@ -1153,6 +1154,7 @@ Après la remise à zéro, jose a été réinstallé en premier serveur, puis en
 | Vulnérabilités préexistantes | `govulncheck` signale 12 vulnérabilités atteignables antérieures à 2b : bibliothèque standard (toolchain 1.27.0), `golang.org/x/net`, `google.golang.org/grpc` | Commit de mise à jour dédié |
 | Couverture Go globale | 77,7 % au 2026-12-03 (seuil CI : 70 %) ; `main()` de l'orchestrateur n'est pas testé | CI |
 | **Tempête de bascules sur liaison instable** | Banc du 2026-11-13 : une dizaine de promotions en 42 minutes, une réplique figée sur une ancienne timeline, une autre sur une timeline plus haute que le primaire. La pile n'a ni délai minimal entre deux promotions, ni alerte au portail quand le primaire change plusieurs fois en peu de temps, ni reconstruction (`patronictl reinit`) d'une réplique bloquée. À étudier : seuil d'alerte au portail, mise en pause de la bascule automatique au-delà de N promotions, et ce qu'en dit le mode synchrone non strict à deux serveurs | ADR-004, ADR-006, banc |
+| Réplique débranchée, sans tunnel | Les écritures restent bloquées 19 à 20 s (banc du 2026-12-03), contre 4 à 5 s avec le tunnel. `wal_sender_timeout` à 5 s ramène à 4,7 s ; à décider, car une liaison instable déconnecterait plus souvent la réplique | ADR-004, ADR-012 |
 | Délais etcd non configurables | La pile impose les délais par défaut d'etcd (100 ms et 1 s), faits pour un réseau local. Sur des machines reliées par un relais, il faut un battement de 500 ms et une élection à 5 s, posés à la main le 2026-11-13. Piste : variables `ETCD_HEARTBEAT_INTERVAL` et `ETCD_ELECTION_TIMEOUT` écrites par l'amorçage (`EcrireConfig`), identiques sur les serveurs et le témoin, choisies au portail ou d'après la latence mesurée vers les pairs ; au prix d'une détection de panne plus lente (cibles d'ADR-006 à revoir pour ce cas) | ADR-001, ADR-006 |
 | Prérequis réseau du cluster | Le banc a montré qu'un cluster dont les machines ne se joignent que par des relais Tailscale (DERP, 180 à 800 ms, coupures) n'est pas exploitable. Écrire le prérequis (réseau local, ou connexions directes) dans la fiche d'installation, et faire mesurer par l'installeur la latence et la perte vers les pairs annoncés par le portail, avec un avertissement au-delà d'un seuil | ADR-005, banc |
 | Installeur serveur lancé à la place du témoin | Rien n'empêche d'exécuter l'installeur serveur quand le portail attend un témoin (`besoin_temoin` de l'espace PME) : la machine devient un troisième serveur et prend un poste. Piste : l'installeur serveur interroge le portail et demande confirmation dans ce cas ; procédure de conversion serveur → témoin à documenter | ADR-005 |

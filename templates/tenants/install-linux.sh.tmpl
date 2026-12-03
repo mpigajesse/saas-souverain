@@ -122,6 +122,8 @@ fi
 # n'est pas explicitement déclaré comme non sécurisé.
 echo "[3/8] Autorisation du registre éditeur ${REGISTRY_HOST}..."
 DAEMON_JSON="/etc/docker/daemon.json"
+# Docker ne crée pas toujours ce dossier : sans lui, l'installation s'arrêtait ici.
+mkdir -p /etc/docker
 if [ -f "$DAEMON_JSON" ]; then
     # Fusion idempotente : relancer l'installeur ne doit pas empiler la même
     # entrée plusieurs fois dans insecure-registries.
@@ -261,6 +263,9 @@ fi
 # entrer personne. Il passe par l'entrée standard : ni argument, ni fichier.
 amane_maillage() { docker compose run --rm -T --no-deps amane-maillage maillage "$@"; }
 if ! amane_maillage -enrolee </dev/null 2>/dev/null; then
+    # Tunnel refusé lors d'un essai précédent (code absent ou faux) : il redémarre
+    # en boucle, et `up` abandonnerait en le voyant en erreur. Volumes conservés.
+    docker rm -f amane-maillage >/dev/null 2>&1 || true
     echo ""
     echo "  Code de cluster : affiché à la fin de l'installation de la première"
     echo "  machine de la PME. Pour la PREMIÈRE machine, laissez vide."
