@@ -738,6 +738,36 @@ class RecuperationTests(BasePile):
         self.assertEqual(self.client.get('/api/tenants/me/', HTTP_HOST=HOTE).json()['etat_recuperation'], 'configuree')
 
 
+# ── S3d : HTTPS du nœud (ADR-014) ───────────────────────────────────────────
+
+class EtatHttpsTests(BasePile):
+    """Le portail apprend du nœud quel lien proposer."""
+
+    IID = 'eeeeeeee-0000-4000-8000-000000000010'
+    annoncer = RecuperationTests.annoncer
+
+    def machine(self):
+        return self.client.get('/api/tenants/me/', HTTP_HOST=HOTE).json()['devices'][0]
+
+    def test_etat_enregistre_mis_a_jour_et_conserve(self):
+        self.assertEqual(self.annoncer(self.IID, etat_https='transition', console_port=9002).status_code, 201)
+        self.assertEqual((self.machine()['etat_https'], self.machine()['console_port']), ('transition', 9002))
+        self.annoncer(self.IID, etat_https='seul', console_port=9003)
+        # Une annonce sans ces champs (démarrage) ne les efface pas.
+        self.annoncer(self.IID)
+        self.assertEqual((self.machine()['etat_https'], self.machine()['console_port']), ('seul', 9003))
+
+    def test_noeud_ancien(self):
+        self.assertEqual(self.annoncer(self.IID).status_code, 201)
+        self.assertEqual((self.machine()['etat_https'], self.machine()['console_port']), ('', None))
+
+    def test_valeurs_invalides_refusees(self):
+        for champs in ({'etat_https': 'oui'}, {'etat_https': ['seul']}, {'console_port': 0}, {'console_port': 65536},
+                       {'console_port': True}, {'console_port': '9002/../x'}):
+            self.assertEqual(self.annoncer(self.IID, **champs).status_code, 400, champs)
+        self.assertFalse(Device.objects.filter(installation_id=self.IID).exists())
+
+
 # ── Étape 5 : application rattachée à la licence ────────────────────────────
 
 class PileDepuisLeCatalogueTests(BasePile):

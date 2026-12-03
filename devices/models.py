@@ -56,6 +56,22 @@ class Device(models.Model):
         ],
         help_text='Récupération de la DEK : configurée, reportée, absente, ou cluster réinstallé à récupérer',
     )
+    # S3d (ADR-014) : HTTPS de ce serveur, pour proposer le bon lien à la PME.
+    # Ni l'autorité ni son empreinte ne passent par le portail : l'éditeur ne
+    # doit pas pouvoir en faire accepter une autre aux postes.
+    etat_https = models.CharField(
+        max_length=10, blank=True,
+        choices=[
+            ('transition', 'HTTP et HTTPS'),
+            ('seul', 'HTTPS seul'),
+            ('a_enroler', 'Serveur à enrôler'),
+            ('erreur', 'Certificat indisponible'),
+        ],
+        help_text='HTTPS de ce serveur, annoncé par le nœud',
+    )
+    console_port = models.PositiveIntegerField(
+        null=True, blank=True, help_text="Port de la console d'administration du nœud",
+    )
     last_failover_at = models.DateTimeField(
         null=True, blank=True,
         help_text='Dernier failover automatique détecté sur ce nœud',

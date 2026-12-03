@@ -2,7 +2,7 @@
 titre: AMANE — Refonte V3
 sous-titre: Faire d'AMANE une enveloppe d'exécution souveraine pour SaaS externes
 document: Journal de refonte, décisions d'architecture et tri du dépôt
-version: 2.13
+version: 2.14
 date: 2026-12-01
 branche: main3
 statut: Étapes 1 à 10 terminées — séance de banc du 2026-11-13 interrompue par le réseau, à refaire sur un réseau local
@@ -42,6 +42,7 @@ Il est mis à jour à chaque étape de la refonte. La source fait foi (`docs/ref
 | 2.11 | 2026-12-01 | main3 | Campagne de tests : ADR-006 révisé (`loop_wait` 1 s, cible < 6 s pour la coupure REST d'un primaire vivant) ; N-01 (split-brain) et E-03 corrigés, E-05 ajouté (`docs/tests/REGISTRE.md`) |
 | 2.12 | 2026-12-03 | correctifs-securite | ADR-014 : HTTPS du nœud par une autorité propre à la PME (étape 1 sur 3) |
 | 2.13 | 2026-12-03 | correctifs-securite | ADR-014, étape 2 sur 3 : import de l'autorité sur les postes, « HTTPS seul », empreinte à l'enrôlement ; console du nœud sur son propre port (APP-01) |
+| 2.14 | 2026-12-03 | correctifs-securite | ADR-014, étape 3 sur 3 : le nœud annonce son état HTTPS, les liens du portail le suivent |
 
 # 1. Objet de la refonte
 
@@ -343,6 +344,7 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | 6 | Remplacement | Toujours humain (`ss-node autorite --recreer`) : le nœud n'écrase jamais une autorité qu'il ne sait pas ouvrir |
 | 7 | Enrôlement | La commande porte l'empreinte de l'autorité : le nouveau serveur la vérifie avant d'envoyer le code, en HTTPS seulement |
 | 8 | Console | Sur son propre port (`CONSOLE_PORT`, 9002) : une autre origine que l'application tierce, dont les scripts pouvaient sinon lire un code d'enrôlement (APP-01) |
+| 9 | Portail | Le nœud annonce son état HTTPS et le port de sa console ; le portail en tire les liens. Ni l'autorité ni son empreinte ne passent par lui : l'éditeur ne doit pas pouvoir en faire accepter une autre aux postes |
 
 **Conséquences.** Chaque poste importe une fois l'autorité. Le nom nu d'une machine n'est pas certifiable : adresse IP ou `<machine>.local`. Les applications hébergées reçoivent `X-Forwarded-Proto: https` et doivent en tenir compte. Preuves et reste à faire : `BUGS_ET_CORRECTIFS_SECURITE.md`, entrée S3d.
 

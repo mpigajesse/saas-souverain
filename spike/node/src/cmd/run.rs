@@ -57,13 +57,15 @@ pub async fn run(mode: RunMode, config_path: &Path) -> Result<()> {
     let (canal_app, recepteur_app) = watch::channel(String::new());
     // État de la récupération de la DEK (ADR-010), lu dans la base `amane`.
     let (canal_recuperation, recepteur_recuperation) = watch::channel(String::new());
+    // HTTPS de ce serveur : partagé par l'écoute, la console et l'annonce au portail.
+    let https = std::sync::Arc::new(crate::ecoute::Https::default());
     let application = crate::application::Application::depuis_env().map(std::sync::Arc::new);
     if let Some(app) = &application {
         crate::application::lancer_sonde(app.clone(), canal_app);
     }
 
     // Enregistrement SaaS en premier — fonctionne même si le nœud n'est pas encore enrôlé.
-    if let Some(name) = annoncer_au_saas(config.node_id, "", "", "", "", true).await.tenant_name {
+    if let Some(name) = annoncer_au_saas(config.node_id, "", "", "", "", "", true).await.tenant_name {
         if config.tenant_name.as_deref() != Some(name.as_str()) {
             config.tenant_name = Some(name);
             let _ = config.save(config_path);
@@ -73,7 +75,14 @@ pub async fn run(mode: RunMode, config_path: &Path) -> Result<()> {
     // Battement de cœur SaaS — indépendant de PostgreSQL et de Patroni. Sans
     // lui, `Device.last_seen` n'est jamais rafraîchi et un nœud sain apparaît
     // « hors ligne » au bout de 2 minutes.
-    lancer_heartbeat_saas(config.node_id, recepteur_role, recepteur_etat, recepteur_app, recepteur_recuperation);
+    lancer_heartbeat_saas(
+        config.node_id,
+        recepteur_role,
+        recepteur_etat,
+        recepteur_app,
+        recepteur_recuperation,
+        https.clone(),
+    );
 
     // Journal chiffré, si le nœud détient la DEK. Un serveur qui n'est pas le
     // premier du cluster démarre sans DEK : il attend son enrôlement, sans
@@ -119,7 +128,6 @@ pub async fn run(mode: RunMode, config_path: &Path) -> Result<()> {
         let relais = crate::recuperation::Relais::depuis_env(&config.relay_url, config.tenant_id);
         lancer_suivi_recuperation(pool.clone(), dek.clone(), relais.clone(), canal_recuperation);
         // HTTPS de la console et de l'application : autorité propre à la PME (S3d).
-        let https = std::sync::Arc::new(crate::ecoute::Https::default());
         let noms = crate::autorite::noms_du_serveur(
             &std::env::var("NODE_ADDR").unwrap_or_default(),
             &std::env::var("HOSTNAME").unwrap_or_default(),
@@ -340,7 +348,7 @@ async fn boucle_supervision(
             // prochain battement de cœur (jusqu'à 60 s) qu'elle n'est plus
             // protégée — ou qu'elle l'est de nouveau.
             let role = canal_role.borrow().clone();
-            annoncer_au_saas(node_id, &role, quorum.code(), "", "", false).await;
+            annoncer_au_saas(node_id, &role, quorum.code(), "", "", "", false).await;
         }
 
         if d.fence && !fence_signale {
@@ -482,7 +490,7 @@ fn appliquer_role(canal: &watch::Sender<String>, role: &str) -> bool {
 /// le battement de cœur ; ici on ne paie un aller-retour HTTP que sur bascule.
 async fn majr_role(canal: &watch::Sender<String>, node_id: Uuid, role: &str, etat_quorum: &str) {
     if appliquer_role(canal, role) {
-        annoncer_au_saas(node_id, role, etat_quorum, "", "", true).await;
+        annoncer_au_saas(node_id, role, etat_quorum, "", "", "", true).await;
     }
 }
 
@@ -536,6 +544,7 @@ fn lancer_heartbeat_saas(
     recepteur_etat: watch::Receiver<String>,
     recepteur_app: watch::Receiver<String>,
     recepteur_recuperation: watch::Receiver<String>,
+    https: std::sync::Arc<crate::ecoute::Https>,
 ) {
     let periode = match periode_heartbeat(std::env::var("SAAS_HEARTBEAT_SECS").ok().as_deref()) {
         Some(p) => p,
@@ -564,7 +573,7 @@ fn lancer_heartbeat_saas(
             let a_loguer = !premier_succes_logue || en_echec;
             // Une panne du SaaS ne doit jamais arrêter la boucle : `annoncer_au_saas`
             // absorbe et logue ses propres erreurs.
-            let annonce = annoncer_au_saas(node_id, &role, &etat, &app, &recuperation, a_loguer).await;
+            let annonce = annoncer_au_saas(node_id, &role, &etat, &app, &recuperation, https.code(), a_loguer).await;
             if annonce.reussi {
                 premier_succes_logue = true;
                 en_echec = false;
@@ -635,6 +644,7 @@ async fn annoncer_au_saas(
     etat_quorum: &str,
     etat_application: &str,
     recuperation: &str,
+    etat_https: &str,
     logger_succes: bool,
 ) -> Annonce {
     let saas_url = match std::env::var("SAAS_URL") {
@@ -670,6 +680,8 @@ async fn annoncer_au_saas(
         "node_addr": node_addr,
         "web_addr": web_addr,
         "node_kind": "serveur",
+        // Le portail propose les liens vers la console et la page d'import (S3d).
+        "console_port": crate::web::Ports::depuis_env().de_la_console(),
     });
     if !node_role.is_empty() {
         body["node_role"] = node_role.into();
@@ -684,6 +696,9 @@ async fn annoncer_au_saas(
     // ou DEK différente de celle que protège le relais.
     if !recuperation.is_empty() {
         body["recuperation"] = recuperation.into();
+    }
+    if !etat_https.is_empty() {
+        body["etat_https"] = etat_https.into();
     }
     // Chiffrement du disque constaté par l'installeur (ADR-008).
     if let Ok(c) = std::env::var("CHIFFREMENT_DISQUE") {

@@ -1,6 +1,6 @@
 // Pastilles des états V3 annoncés par un nœud : témoin etcd (ADR-005), santé
 // de l'application hébergée (étape 3), chiffrement du disque (ADR-008),
-// récupération de la DEK (ADR-010).
+// récupération de la DEK (ADR-010), HTTPS du serveur (ADR-014).
 // Rien n'est affiché pour un état inconnu ou non annoncé.
 
 import type React from 'react'
@@ -14,10 +14,37 @@ const pastille: React.CSSProperties = {
   whiteSpace: 'nowrap',
 }
 
+const HTTPS: Record<Exclude<Device['etat_https'], ''>, { texte: string; titre: string; fond: string; encre: string }> = {
+  seul: {
+    texte: 'HTTPS seul',
+    titre: "Les échanges entre les postes et ce serveur sont tous chiffrés",
+    fond: '#D1FAE5',
+    encre: '#065F46',
+  },
+  transition: {
+    texte: 'HTTP encore accepté',
+    titre: "Importez le certificat sur les postes, puis activez « HTTPS seul » dans la console du serveur",
+    fond: '#FEF3C7',
+    encre: '#92400E',
+  },
+  a_enroler: {
+    texte: 'Serveur à enrôler',
+    titre: "Ce serveur n'a pas la clé du cluster : ni connexion chiffrée ni sauvegarde. Suivez la page Enrôlement de la console d'un autre serveur",
+    fond: '#FEE2E2',
+    encre: '#991B1B',
+  },
+  erreur: {
+    texte: 'Certificat indisponible',
+    titre: "Ce serveur ne peut pas ouvrir une connexion chiffrée : voir les journaux de ss-node",
+    fond: '#FEE2E2',
+    encre: '#991B1B',
+  },
+}
+
 export default function EtatsNoeud({
   device,
 }: {
-  device: Pick<Device, 'node_kind' | 'etat_application' | 'chiffrement_disque'> & Partial<Pick<Device, 'recuperation'>>
+  device: Pick<Device, 'node_kind' | 'etat_application' | 'chiffrement_disque'> & Partial<Pick<Device, 'recuperation' | 'etat_https'>>
 }) {
   const elements: React.ReactNode[] = []
   if (device.node_kind === 'temoin') {
@@ -69,6 +96,14 @@ export default function EtatsNoeud({
     elements.push(
       <span key="recuperation" style={{ ...pastille, background: '#D1FAE5', color: '#065F46' }} title="Récupération de la DEK configurée (passphrase et parts papier)">
         Récupération configurée
+      </span>,
+    )
+  }
+  if (device.etat_https) {
+    const { texte, titre, fond, encre } = HTTPS[device.etat_https]
+    elements.push(
+      <span key="https" style={{ ...pastille, background: fond, color: encre }} title={titre}>
+        {texte}
       </span>,
     )
   }

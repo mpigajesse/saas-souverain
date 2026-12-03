@@ -132,6 +132,8 @@ def device_register(request):
       - etat_application (str, opt.) : « ok » ou « ko » — application hébergée (étape 3)
       - chiffrement_disque (str, opt.) : « oui », « non » ou « inconnu » — disque de la machine (étape 4)
       - recuperation (str, opt.) : « configuree », « reportee », « non_configuree » ou « dek_differente » (étape 8)
+      - etat_https (str, opt.) : « transition », « seul », « a_enroler » ou « erreur » (S3d)
+      - console_port (int, opt.) : port de la console du nœud (S3d)
     """
     tenant_token_raw = request.data.get('tenant_token')
     installation_id_raw = request.data.get('installation_id')
@@ -208,6 +210,18 @@ def device_register(request):
             {'status': 'error', 'message': 'recuperation invalide.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
+    etat_https = request.data.get('etat_https', '')
+    if etat_https not in ('', 'transition', 'seul', 'a_enroler', 'erreur'):
+        return Response(
+            {'status': 'error', 'message': 'etat_https invalide.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    console_port = request.data.get('console_port')
+    if console_port is not None and not (type(console_port) is int and 0 < console_port < 65536):
+        return Response(
+            {'status': 'error', 'message': 'console_port invalide.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     etat_application = request.data.get('etat_application', '')
     if etat_application not in ('', 'ok', 'ko'):
         return Response(
@@ -243,6 +257,8 @@ def device_register(request):
             'etat_application': etat_application,
             'chiffrement_disque': chiffrement_disque,
             'recuperation': recuperation,
+            'etat_https': etat_https,
+            'console_port': console_port,
             'is_active': True,
         },
     )
@@ -279,6 +295,10 @@ def device_register(request):
             device.chiffrement_disque = chiffrement_disque
         if recuperation:
             device.recuperation = recuperation
+        if etat_https:
+            device.etat_https = etat_https
+        if console_port:
+            device.console_port = console_port
         if node_addr:
             device.node_addr = node_addr
         if web_addr:

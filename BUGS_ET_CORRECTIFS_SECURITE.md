@@ -40,7 +40,7 @@ avant/après, commit.
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
-en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **244 tests** (SQLite ; 196
+en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **247 tests** (SQLite ; 196
 rejoués aussi sur PostgreSQL), `orchestrator-go` **15 paquets**, Rust `spike` (5 paquets) et
 `core-rust` verts.
 
@@ -73,7 +73,7 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🟡 Maillage WireGuard prêt, désactivé par défaut ; prouvé sur trois machines simulées. Reste : publier, activer, réinstaller les clusters |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
-| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 Portail, registre et relais : S3a, S3b et S3c faits, un seul réglage à activer (`HTTPS_SEUL`) après réinstallation des PME. Nœud (S3d) : console en HTTPS, import sur les postes, « HTTPS seul » ; restent la publication, les liens du portail et les vraies machines |
+| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 Portail, registre et relais : S3a, S3b et S3c faits, un seul réglage à activer (`HTTPS_SEUL`) après réinstallation des PME. Nœud (S3d) : console en HTTPS, import sur les postes, « HTTPS seul » ; liens du portail suivant l'état de chaque serveur ; restent la publication et les vraies machines |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🟢 Corrigé (`4563934`) |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (`d134c53`) ; le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
@@ -2108,7 +2108,7 @@ script exact** de l'étape du workflow.
   - étape 2 : page d'import sur les postes, empreinte dans la commande d'enrôlement,
     bouton « HTTPS seul ». **D'ici là, l'API d'enrôlement accepte encore HTTP** : le
     code y circule en clair ;
-  - étape 3 : liens du portail, installeurs, essai sur plusieurs machines ;
+  - étape 3 : liens du portail (faite le même jour, voir plus bas), essai sur plusieurs machines ;
   - respect de la contrainte de noms par les navigateurs : vérifié avec rustls
     seulement ;
   - le nom nu d'une machine (`https://pc-compta:9001`) n'est pas certifiable :
@@ -2146,12 +2146,36 @@ script exact** de l'étape du workflow.
   bouton « HTTPS seul » ; commande d'enrôlement jouée telle qu'affichée. Autorité
   volée : Chromium accepte `pc-compta.local` et refuse `banque.example.com`.
 - **Reste** :
-  - étape 3 : lien « ouvrir » du portail (`http://` aujourd'hui), essai sur plusieurs
-    machines, dont Windows ;
+  - étape 3 : lien « ouvrir » du portail (`http://` aujourd'hui ; fait à l'étape 3) ;
+  - essai sur plusieurs vraies machines, dont Windows ;
   - publier l'image du nœud, puis relancer les installeurs (port 9002 au pare-feu) ;
   - Firefox, Edge, Safari et mobiles : instructions d'import écrites, non essayées ;
   - pendant la transition, l'application en HTTP reste lisible et modifiable sur le
     réseau, jusqu'à « HTTPS seul ».
+
+### 2026-12-03 — S3d, étape 3 — Les liens du portail suivent le HTTPS de chaque serveur
+
+- **Constat** : « Lancer le logiciel » ouvrait toujours `http://`, même sous « HTTPS
+  seul » : la première requête partait en clair avant d'être renvoyée.
+- **Correctif** :
+  - le nœud annonce `etat_https` (`transition`, `seul`, `a_enroler`, `erreur`) et
+    `console_port` à chaque battement de cœur ; le portail les enregistre
+    (`devices/0012`) et refuse toute autre valeur ;
+  - « Mon espace » : lien en `https://` sous « HTTPS seul » seulement (avant, un poste
+    sans certificat verrait une alerte) ; liens « préparer ce poste » et « Console
+    d'administration » ; pastille d'état, aussi sur la page des machines de l'éditeur ;
+  - **ni le certificat de l'autorité ni son empreinte ne passent par le portail** :
+    l'éditeur ne doit pas pouvoir en faire accepter une autre aux postes ;
+  - nœud ancien ou témoin : rien d'annoncé, le lien reste en `http://`.
+- **Défaut trouvé par l'essai et corrigé** : le nœud répondait 404 à `/amane/` (barre
+  finale), adresse pourtant donnée par la documentation et par le renvoi du port 9001.
+- **Preuve** (`docs/tests/artifacts-securite/s3d-portail.txt`) : vrai portail, deux
+  nœuds, Chromium ; liens cliqués avant et après l'import, puis « HTTPS seul » activé
+  sur un serveur et suivi par l'autre ; serveur 1 arrêté, le serveur 2 sert toujours
+  l'application en HTTPS.
+- **Reste pour S3d** : publier l'image du nœud, reconstruire le portail (une migration),
+  relancer les installeurs ; essai sur de vraies machines, dont Windows ; autres
+  navigateurs.
 
 ---
 

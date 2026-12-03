@@ -162,9 +162,12 @@ fn routeurs(state: Arc<AppState>, application: Option<Arc<Application>>) -> (Rou
     }
     .layer(middleware::from_fn_with_state(https.clone(), ecoute::garder_application));
 
-    let console = console(state);
+    // `nest` ne sert que `/amane` : sans ce renvoi, `/amane/` répondrait 404.
+    let console = Router::new()
+        .nest("/amane", console(state))
+        .route("/amane/", get(|| async { Redirect::to("/amane") }));
     let Some(port) = ports.console else {
-        return (racine.nest("/amane", console), None);
+        return (racine.merge(console), None);
     };
     let renvoi = any(move |req: Request| {
         let https = https.clone();
@@ -174,7 +177,7 @@ fn routeurs(state: Arc<AppState>, application: Option<Arc<Application>>) -> (Rou
         .route("/amane", renvoi.clone())
         .route("/amane/", renvoi.clone())
         .route("/amane/*chemin", renvoi);
-    let console = Router::new().nest("/amane", console).route("/", get(|| async { Redirect::to("/amane") }));
+    let console = console.route("/", get(|| async { Redirect::to("/amane") }));
     (web, Some(console))
 }
 
@@ -271,8 +274,10 @@ mod tests {
             let r = c.get(format!("https://127.0.0.1:{console}{chemin}")).send().await.unwrap();
             assert_eq!(r.status(), 404, "{chemin}");
         }
-        let r = c.get(format!("https://127.0.0.1:{console}/amane/admin")).send().await.unwrap();
-        assert_eq!(r.headers()["location"], "/amane/login");
+        for (chemin, cible) in [("/", "/amane"), ("/amane/", "/amane"), ("/amane", "/amane/login"), ("/amane/admin", "/amane/login")] {
+            let r = c.get(format!("https://127.0.0.1:{console}{chemin}")).send().await.unwrap();
+            assert_eq!(r.headers()["location"], cible, "{chemin}");
+        }
     }
 
     /// Ce qu'un script de l'application tenterait : mêmes cookies (un navigateur
@@ -373,8 +378,10 @@ mod tests {
         let c = client(Some(&autorite));
         let r = c.get(format!("http://127.0.0.1:{port}/amane/login")).send().await.unwrap();
         assert_eq!(r.headers()["location"], format!("https://127.0.0.1:{port}/amane/login"));
-        let r = c.get(format!("https://127.0.0.1:{port}/amane/admin")).send().await.unwrap();
-        assert_eq!(r.headers()["location"], "/amane/login");
+        for (chemin, cible) in [("/amane/", "/amane"), ("/amane/admin", "/amane/login")] {
+            let r = c.get(format!("https://127.0.0.1:{port}{chemin}")).send().await.unwrap();
+            assert_eq!(r.headers()["location"], cible, "{chemin}");
+        }
     }
 
     /// Parcours d'un poste : page publique en HTTP, fichier dont l'empreinte est

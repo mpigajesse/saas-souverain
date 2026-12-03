@@ -379,6 +379,8 @@ Lecture seule : `id`, `tenant_name`, `application_nom`, `created_at`.
   "etat_application": "ok",           // ok | ko | "" — santé de l'application hébergée
   "chiffrement_disque": "oui",        // oui | non | inconnu | "" — constaté par l'installeur (ADR-008)
   "recuperation": "configuree",       // configuree | reportee | non_configuree | dek_differente | "" (ADR-010)
+  "etat_https": "seul",               // transition | seul | a_enroler | erreur | "" — HTTPS du serveur (ADR-014)
+  "console_port": 9002,               // nullable — port de la console du nœud
   "registered_at": "…", "last_seen": "…",
   "is_active": true, "is_within_license": true
 }
@@ -407,11 +409,15 @@ Appelés par le binaire `ss-node`, pas par la console : **pas de session**, donc
   "etat_quorum": "sain",              // optionnel : sain | sous_le_seuil | perdu
   "etat_application": "ok",           // optionnel : ok | ko
   "chiffrement_disque": "oui",        // optionnel : oui | non | inconnu
-  "recuperation": "configuree"        // optionnel : configuree | reportee | non_configuree | dek_differente
+  "recuperation": "configuree",       // optionnel : configuree | reportee | non_configuree | dek_differente
+  "etat_https": "transition",         // optionnel : transition | seul | a_enroler | erreur
+  "console_port": 9002                // optionnel : entier de 1 à 65535
 }
 ```
 
-Un témoin (`node_kind: temoin`, annoncé par `orchestrator temoin`) ne consomme pas de poste : il n'est ni compté ni refusé pour dépassement de licence. `node_kind`, `etat_quorum`, `etat_application`, `chiffrement_disque` ou `recuperation` invalide → `400`.
+Un témoin (`node_kind: temoin`, annoncé par `orchestrator temoin`) ne consomme pas de poste : il n'est ni compté ni refusé pour dépassement de licence. `node_kind`, `etat_quorum`, `etat_application`, `chiffrement_disque`, `recuperation`, `etat_https` ou `console_port` invalide → `400`.
+
+`etat_https` et `console_port` (S3d, ADR-014) servent à proposer les bons liens à la PME : application en `https://` sous « HTTPS seul », page d'import du certificat, console. Ni le certificat de l'autorité ni son empreinte ne passent par le portail.
 
 `recuperation` (étape 8, ADR-010) est l'état, commun au cluster, de la récupération de la DEK après perte totale. `dek_differente` signale un cluster réinstallé : le relais protège une autre DEK, et le primaire suspend ses sauvegardes pour ne pas écraser les anciennes jusqu'à `ss-node recuperer`. L'espace PME en tire `etat_recuperation`, le pire état des serveurs actifs (témoins exclus).
 

@@ -148,6 +148,17 @@ impl Https {
         matches!(&*self.etat.read().unwrap(), Etat::Pret { .. })
     }
 
+    /// État annoncé au portail, qui en tire le lien à proposer. Vide : inconnu.
+    pub fn code(&self) -> &'static str {
+        match (&*self.etat.read().unwrap(), *self.seul.read().unwrap()) {
+            (Etat::Pret { .. }, Some(true)) => "seul",
+            (Etat::Pret { .. }, Some(false)) => "transition",
+            (Etat::SansDek { autorite_existe: true }, _) => "a_enroler",
+            (Etat::Erreur(_), _) => "erreur",
+            _ => "",
+        }
+    }
+
     fn changer(&self, etat: Etat) {
         *self.etat.write().unwrap() = etat;
     }
@@ -473,6 +484,21 @@ mod tests {
             client(None).get(format!("https://127.0.0.1:{port}/")).send().await.is_err(),
             "sans l'autorité de la PME, le certificat est refusé"
         );
+    }
+
+    #[test]
+    fn etat_annonce_au_portail() {
+        let https = Https::default();
+        assert_eq!(https.code(), "");
+        https.definir_seul(true);
+        for (cas, code) in [("preparation", ""), ("avant l'autorite", ""), ("non enrole", "a_enroler"), ("erreur", "erreur")] {
+            sans_certificat(&https, cas);
+            assert_eq!(https.code(), code, "{cas}");
+        }
+        preparer(&https, &Dek::generate(), &noms_du_serveur("", ""));
+        assert_eq!(https.code(), "transition");
+        https.definir_seul(true);
+        assert_eq!(https.code(), "seul");
     }
 
     /// Volée, l'autorité ne doit pas permettre d'imiter un site public.
