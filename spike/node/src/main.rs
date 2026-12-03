@@ -6,8 +6,10 @@ use tracing_subscriber::EnvFilter;
 
 mod application;
 mod auth;
+mod autorite;
 mod cmd;
 mod config;
+mod ecoute;
 mod enrolement;
 mod licence;
 mod patroni;
@@ -79,6 +81,13 @@ enum Commands {
         #[arg(long)]
         jour: u32,
     },
+    /// Afficher l'autorité HTTPS de la PME : son empreinte, à comparer avant de
+    /// l'importer sur un poste
+    Autorite {
+        /// La remplacer par une neuve : chaque poste devra importer la nouvelle
+        #[arg(long)]
+        recreer: bool,
+    },
     /// Créer ou mettre à jour un utilisateur dans la base de données
     Adduser {
         #[arg(long)]
@@ -136,6 +145,9 @@ async fn main() -> Result<()> {
         }
         Commands::Restaurer { base, jour } => {
             cmd::sauvegarder::restaurer_base(&base, jour, &config_path).await?;
+        }
+        Commands::Autorite { recreer } => {
+            cmd::autorite::run(recreer, &config_path).await?;
         }
         Commands::Adduser { username, name, role, password } => {
             cmd::adduser::run(&username, &name, &role, &password, &config_path).await?;

@@ -10,9 +10,12 @@ use std::time::Duration;
 
 use axum::body::Body;
 use axum::extract::Request;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
+use axum::http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use tokio::sync::watch;
+
+use crate::auth::{COOKIE_CHIFFRE, COOKIE_CLAIR};
+use crate::ecoute::Canal;
 
 /// Taille maximale d'un corps de requête relayé (téléversements compris).
 const CORPS_MAX: usize = 64 * 1024 * 1024;
@@ -79,6 +82,34 @@ fn copier_entetes(source: &HeaderMap, cible: &mut HeaderMap) {
     }
 }
 
+/// Retire la session de la console du nœud : l'application est celle d'un tiers,
+/// elle ne doit pas pouvoir agir au nom de l'administrateur.
+fn retirer_session_console(entetes: &mut HeaderMap) {
+    let gardes: Vec<HeaderValue> = entetes
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|valeur| {
+            let cookies: Vec<&[u8]> = valeur
+                .as_bytes()
+                .split(|o| *o == b';')
+                .map(|c| c.trim_ascii())
+                .filter(|c| {
+                    let nom = c.split(|o| *o == b'=').next().unwrap_or_default().trim_ascii();
+                    !c.is_empty() && nom != COOKIE_CLAIR.as_bytes() && nom != COOKIE_CHIFFRE.as_bytes()
+                })
+                .collect();
+            if cookies.is_empty() {
+                return None;
+            }
+            HeaderValue::from_bytes(&cookies.join(&b"; "[..])).ok()
+        })
+        .collect();
+    entetes.remove(header::COOKIE);
+    for valeur in gardes {
+        entetes.append(header::COOKIE, valeur);
+    }
+}
+
 /// Relaie une requête vers l'application et renvoie sa réponse telle quelle
 /// (statut, en-têtes, corps en flux).
 pub async fn relayer(app: &Application, req: Request) -> Response {
@@ -91,10 +122,12 @@ pub async fn relayer(app: &Application, req: Request) -> Response {
 
     let mut entetes = HeaderMap::new();
     copier_entetes(&parties.headers, &mut entetes);
+    retirer_session_console(&mut entetes);
     if let Some(hote) = parties.headers.get("host") {
         entetes.insert(HeaderName::from_static("x-forwarded-host"), hote.clone());
     }
-    entetes.insert(HeaderName::from_static("x-forwarded-proto"), HeaderValue::from_static("http"));
+    let schema = Canal::de(&parties.extensions).schema();
+    entetes.insert(HeaderName::from_static("x-forwarded-proto"), HeaderValue::from_static(schema));
 
     let reponse = app
         .client
@@ -156,6 +189,19 @@ mod tests {
         for nom in ["Cookie", "Set-Cookie", "Content-Type", "Authorization", "Location"] {
             assert!(relayable(nom), "{nom} doit être relayé");
         }
+    }
+
+    #[test]
+    fn la_session_de_la_console_n_atteint_pas_l_application() {
+        let filtrer = |cookie: &str| {
+            let mut h = HeaderMap::new();
+            h.insert("cookie", cookie.parse().unwrap());
+            retirer_session_console(&mut h);
+            h.get("cookie").map(|v| v.to_str().unwrap().to_string())
+        };
+        assert_eq!(filtrer("ss_session=abc"), None);
+        assert_eq!(filtrer("a=1; __Secure-ss_session=abc;b=2; ss_session=d"), Some("a=1; b=2".into()));
+        assert_eq!(filtrer("session=1; mon_ss_session=2"), Some("session=1; mon_ss_session=2".into()));
     }
 
     #[test]

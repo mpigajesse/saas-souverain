@@ -12,6 +12,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::{AppState, User};
+use crate::ecoute::Canal;
 
 // ── HTML escaping ─────────────────────────────────────────────────────────────
 
@@ -386,6 +387,7 @@ pub struct LoginForm {
 
 pub async fn login_post(
     State(state): State<Arc<AppState>>,
+    Extension(canal): Extension<Canal>,
     Form(f): Form<LoginForm>,
 ) -> Response {
     let is_standby = sqlx::query_scalar::<_, bool>("SELECT pg_is_in_recovery()")
@@ -411,9 +413,9 @@ pub async fn login_post(
             } else {
                 "/amane/admin"
             };
-            match super::create_session(&state.pool, user.id).await {
+            match super::create_session(&state.pool, user.id, canal).await {
                 Ok(sid) => (
-                    [(header::SET_COOKIE, super::session_cookie_set(sid))],
+                    [(header::SET_COOKIE, super::session_cookie_set(sid, canal))],
                     Redirect::to(redirect_to),
                 )
                     .into_response(),
@@ -436,6 +438,7 @@ pub async fn login_post(
 // On expired session the middleware already redirects to /login, so no special case needed.
 pub async fn logout(
     State(state): State<Arc<AppState>>,
+    Extension(canal): Extension<Canal>,
     Extension(user): Extension<User>,
 ) -> Response {
     // Delete all sessions for this user (logs out all devices)
@@ -445,7 +448,7 @@ pub async fn logout(
         .await;
 
     (
-        [(header::SET_COOKIE, super::session_cookie_clear())],
+        [(header::SET_COOKIE, super::session_cookie_clear(canal))],
         Redirect::to("/amane/login"),
     )
         .into_response()

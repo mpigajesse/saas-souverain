@@ -105,6 +105,9 @@ pub async fn run(mode: RunMode, config_path: &Path) -> Result<()> {
         if let Err(e) = crate::recuperation::migrer(&pool).await {
             println!("  Récupération : migration impossible — {}", e);
         }
+        if let Err(e) = crate::autorite::migrer(&pool).await {
+            println!("  HTTPS    : migration impossible — {}", e);
+        }
         if let Err(e) = crate::auth::ensure_default_admin(&pool).await {
             println!("  Auth     : création admin impossible — {}", e);
         }
@@ -117,6 +120,13 @@ pub async fn run(mode: RunMode, config_path: &Path) -> Result<()> {
         }
         let relais = crate::recuperation::Relais::depuis_env(&config.relay_url, config.tenant_id);
         lancer_suivi_recuperation(pool.clone(), dek.clone(), relais.clone(), canal_recuperation);
+        // HTTPS de la console et de l'application : autorité propre à la PME (S3d).
+        let https = std::sync::Arc::new(crate::ecoute::Https::default());
+        let noms = crate::autorite::noms_du_serveur(
+            &std::env::var("NODE_ADDR").unwrap_or_default(),
+            &std::env::var("HOSTNAME").unwrap_or_default(),
+        );
+        tokio::spawn(https.clone().surveiller(pool.clone(), dek.clone(), web_tenant.clone(), noms));
         tokio::spawn(crate::web::serve(
             web_port,
             config.node_id,
@@ -125,6 +135,7 @@ pub async fn run(mode: RunMode, config_path: &Path) -> Result<()> {
             application,
             dek.clone(),
             relais.clone(),
+            https,
         ));
 
         match std::env::var("PATRONI_URL") {

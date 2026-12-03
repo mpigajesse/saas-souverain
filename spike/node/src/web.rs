@@ -14,6 +14,7 @@ use uuid::Uuid;
 use crate::auth::{self, AppState};
 use crate::application::{relayer, Application};
 use crate::auth::routes as auth_routes;
+use crate::ecoute::{self, Canal, Https};
 
 // ── Auth middleware ───────────────────────────────────────────────────────────
 
@@ -22,7 +23,7 @@ async fn auth_middleware(
     mut req: Request,
     next: Next,
 ) -> Response {
-    if let Some(user) = resolve_user(&state, req.headers()).await {
+    if let Some(user) = resolve_user(&state, Canal::de(req.extensions()), req.headers()).await {
         req.extensions_mut().insert(user);
         return next.run(req).await;
     }
@@ -34,7 +35,7 @@ async fn admin_middleware(
     mut req: Request,
     next: Next,
 ) -> Response {
-    match resolve_user(&state, req.headers()).await {
+    match resolve_user(&state, Canal::de(req.extensions()), req.headers()).await {
         Some(user) if user.role == "admin" => {
             req.extensions_mut().insert(user);
             next.run(req).await
@@ -46,6 +47,7 @@ async fn admin_middleware(
 
 async fn resolve_user(
     state: &Arc<AppState>,
+    canal: Canal,
     headers: &axum::http::HeaderMap,
 ) -> Option<crate::auth::User> {
     let cookies = headers
@@ -54,9 +56,10 @@ async fn resolve_user(
         .ok()?;
     let session_id: Uuid = cookies
         .split(';')
-        .find_map(|part| part.trim().strip_prefix("ss_session=").map(str::trim))
+        .filter_map(|part| part.trim().split_once('='))
+        .find_map(|(nom, valeur)| (nom == auth::nom_cookie(canal)).then_some(valeur.trim()))
         .and_then(|v| v.parse().ok())?;
-    auth::get_session_user(&state.pool, session_id).await
+    auth::get_session_user(&state.pool, session_id, canal).await
 }
 
 // ── Router ────────────────────────────────────────────────────────────────────
@@ -72,6 +75,7 @@ pub async fn serve(
     application: Option<Arc<Application>>,
     dek: Option<Arc<ss_crypto::Dek>>,
     relais: Option<crate::recuperation::Relais>,
+    https: Arc<Https>,
 ) {
     let state = Arc::new(AppState {
         pool,
@@ -85,10 +89,13 @@ pub async fn serve(
     });
 
     // Public routes — no auth required
-    let public_routes = Router::new()
-        .route("/login", get(auth_routes::login_page).post(auth_routes::login_post))
-        // Authentifié par le code d'enrôlement à usage unique (étape 4).
-        .route("/api/enrolement", post(auth_routes::api_enrolement));
+    let public_routes =
+        Router::new().route("/login", get(auth_routes::login_page).post(auth_routes::login_post));
+
+    // Authentifié par le code d'enrôlement à usage unique (étape 4). Encore
+    // joignable en HTTP : le serveur à enrôler ne sait pas vérifier l'autorité de
+    // la PME tant que la commande ne porte pas son empreinte (S3d, étape 2).
+    let enrolement = Router::new().route("/api/enrolement", post(auth_routes::api_enrolement));
 
     // Authenticated routes — any logged-in user (employee or admin)
     // Logout is here so that a valid session is required (expired → already logged out)
@@ -128,6 +135,9 @@ pub async fn serve(
     let console: Router = public_routes
         .merge(user_routes)
         .merge(admin_routes)
+        // HTTPS exigé dès que la PME a son autorité (S3d).
+        .layer(middleware::from_fn_with_state(https.clone(), ecoute::garder_console))
+        .merge(enrolement)
         .with_state(state);
 
     let racine = Router::new().nest("/amane", console);
@@ -142,7 +152,7 @@ pub async fn serve(
     let addr = format!("0.0.0.0:{}", port);
     let listener = match tokio::net::TcpListener::bind(&addr).await {
         Ok(l) => {
-            println!("  Web      : interface disponible sur http://0.0.0.0:{}", port);
+            println!("  Web      : interface disponible sur le port {port} (HTTP et HTTPS)");
             l
         }
         Err(e) => {
@@ -151,8 +161,5 @@ pub async fn serve(
         }
     };
 
-    let app = app.into_make_service_with_connect_info::<std::net::SocketAddr>();
-    if let Err(e) = axum::serve(listener, app).await {
-        println!("  Web      : erreur serveur — {}", e);
-    }
+    ecoute::servir(listener, app, https).await;
 }

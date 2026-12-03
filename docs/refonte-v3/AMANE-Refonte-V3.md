@@ -2,7 +2,7 @@
 titre: AMANE — Refonte V3
 sous-titre: Faire d'AMANE une enveloppe d'exécution souveraine pour SaaS externes
 document: Journal de refonte, décisions d'architecture et tri du dépôt
-version: 2.11
+version: 2.12
 date: 2026-12-01
 branche: main3
 statut: Étapes 1 à 10 terminées — séance de banc du 2026-11-13 interrompue par le réseau, à refaire sur un réseau local
@@ -40,6 +40,7 @@ Il est mis à jour à chaque étape de la refonte. La source fait foi (`docs/ref
 | 2.9 | 2026-11-05 | main3 | Étape 10 : relais reconstruit et redémarré avec son secret, nœud et pile republiés, portail reconstruit ; adresse Tailscale de l'éditeur passée à `100.64.0.6` ; sauvegarde et restauration vérifiées de bout en bout contre le relais réel |
 | 2.10 | 2026-11-13 | main3 | Séance de banc listmonk : installeur serveur lancé à la place du témoin, remise à zéro ; liaisons Tailscale relayées et instables, tempête d'élections etcd et de promotions Patroni, délais etcd allongés à la main ; séance interrompue. Quatre points ouverts ajoutés (tempête de bascules, délais etcd, prérequis réseau, garde de l'installeur) |
 | 2.11 | 2026-12-01 | main3 | Campagne de tests : ADR-006 révisé (`loop_wait` 1 s, cible < 6 s pour la coupure REST d'un primaire vivant) ; N-01 (split-brain) et E-03 corrigés, E-05 ajouté (`docs/tests/REGISTRE.md`) |
+| 2.12 | 2026-12-03 | correctifs-securite | ADR-014 : HTTPS du nœud par une autorité propre à la PME (étape 1 sur 3) |
 
 # 1. Objet de la refonte
 
@@ -107,6 +108,9 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | ADR-009 | Catalogue des applications hébergées : modèle, cycle de vie, rattachement à la licence | Acceptée (décidée seule) | 2026-10-29 |
 | ADR-010 | Récupération de la DEK après perte totale : passphrase et parts papier, vsss-rs, garde-fou, protection des anciennes sauvegardes | Acceptée (décisions 1 à 3 de l'utilisateur) | 2026-11-04 |
 | ADR-011 | Jeton du relais propre à chaque tenant et sauvegardes liées à leur nom | Acceptée (correctif proposé le 29/10, mis en œuvre sur demande) | 2026-11-05 |
+| ADR-012 | Maillage WireGuard entre les machines d'une PME | Acceptée | 2026-12-02 |
+| ADR-013 | Pile PME sans root, gabarits accordés au niveau de l'image | Acceptée | 2026-12-02 |
+| ADR-014 | HTTPS du nœud par une autorité propre à la PME | Acceptée | 2026-12-03 |
 
 ## ADR-001 — Haute disponibilité PME : etcd + Patroni piloté par l'orchestrateur Go
 
@@ -321,6 +325,23 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | 4 | Compatibilité | L'image de l'orchestrateur porte son **niveau** (`fr.amane.niveau`), celle du nœud aussi ; le plus ancien des deux est recopié dans `pile.json`, et le portail ne génère que ce que ce niveau permet |
 
 **Conséquences.** Publier les images suffit à activer le durcissement ; l'ordre de déploiement n'importe plus. Toute option nouvelle de l'orchestrateur employée par un gabarit doit augmenter le niveau. Preuves : `BUGS_ET_CORRECTIFS_SECURITE.md`, entrée F4b.
+
+## ADR-014 — HTTPS du nœud par une autorité propre à la PME
+
+**Contexte.** L'application hébergée et la console du nœud étaient servies en HTTP sur le réseau de la PME. Un certificat auto-signé habituerait les employés à ignorer les alertes ; l'autorité de l'éditeur lui permettrait de se faire passer pour le serveur de la PME, contre la promesse de souveraineté.
+
+**Décisions (2026-12-03).**
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Autorité | Une par PME, créée par un serveur enrôlé (`rcgen`, ECDSA P-256, 10 ans). Clé privée chiffrée par la DEK et liée à l'empreinte du certificat, dans la base `amane` : répliquée, sauvegardée, illisible pour l'éditeur et le relais |
+| 2 | Périmètre | Contrainte de noms critique : adresses privées, Tailscale, `.local`, `.lan`, `.internal`, `.home.arpa`. Volée, l'autorité ne certifie pas un site public |
+| 3 | Serveurs | Certificat de 90 jours en mémoire, recréé à chaque démarrage et 30 jours avant l'échéance |
+| 4 | Transition | HTTP et HTTPS sur le même port. L'application reste joignable dans les deux ; la console n'est plus servie qu'en HTTPS dès que l'autorité existe, sans repli en clair |
+| 5 | HTTPS seul | Activé par l'administrateur de la PME, quand ses postes ont importé l'autorité (étape 2). Un serveur non enrôlé n'affiche alors que « serveur à enrôler » |
+| 6 | Remplacement | Toujours humain (`ss-node autorite --recreer`) : le nœud n'écrase jamais une autorité qu'il ne sait pas ouvrir |
+
+**Conséquences.** Chaque poste importe une fois l'autorité. Le nom nu d'une machine n'est pas certifiable : adresse IP ou `<machine>.local`. Les applications hébergées reçoivent `X-Forwarded-Proto: https` et doivent en tenir compte. Preuves et reste à faire : `BUGS_ET_CORRECTIFS_SECURITE.md`, entrée S3d.
 
 # 4. Tri du dépôt
 

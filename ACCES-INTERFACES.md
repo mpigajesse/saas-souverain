@@ -199,6 +199,8 @@ La racine relaie l'application du SaaS externe (`amane-application`), avec ses p
 | Utilisateurs | `/amane/admin/utilisateurs` (+ `nouveau`, `<id>/toggle`, `<id>/mdp`) | administrateur |
 | API d'enrôlement | `/amane/api/enrolement` (POST) | authentifiée par le seul code à usage unique |
 
+La console n'est servie qu'en **HTTPS** dès que la PME a son autorité (ADR-014) : `http://` y est redirigé. Tant que l'autorité n'est pas importée sur le poste, le navigateur affiche une alerte ; comparer l'empreinte du certificat « AMANE - … » avec celle de `ss-node autorite`. L'application hébergée répond en HTTP et en HTTPS. Un serveur non enrôlé ne sert pas la console.
+
 Le mot de passe `admin` de la console est affiché **une seule fois**, au premier démarrage du nœud :
 
 ```bash
@@ -213,6 +215,7 @@ docker logs ss-node | grep -A5 "PREMIER DÉMARRAGE"
 | `docker exec ss-node ss-node sauvegarder` | Sauvegarde immédiate des bases, chiffrée, sur le relais |
 | `docker exec ss-node ss-node restaurer --base amane\|application --jour 1..7` | Restauration depuis le relais (1 = lundi) |
 | `docker exec -it ss-node ss-node recuperer [--bloc]` | Après la perte de tous les serveurs : reconstitue la DEK avec la passphrase du gérant et deux parts papier sur trois (blob lu sur le relais, ou bloc imprimé avec `--bloc`), puis `docker restart ss-node` et `restaurer` |
+| `docker exec ss-node ss-node autorite [--recreer]` | Affiche l'empreinte de l'autorité HTTPS de la PME et dit si cette machine peut s'en servir ; `--recreer` la remplace (chaque poste doit alors importer la nouvelle) |
 | `docker exec ss-node ss-node adduser --username … --name … --role admin\|employee --password …` | Compte de la console |
 
 ### 5.4 pgAdmin — `http://127.0.0.1:5050`, sur le serveur
