@@ -1,0 +1,13 @@
+{"time":"2026-12-04T20:44:21.971677267Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"pg-m1","candidate":"pg-m2","detection_ms":1527,"total_ms":1056,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-04T20:44:22.687464514Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m1","silence_ms":412}
+{"time":"2026-12-04T20:44:27.688040342Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m1","silence_ms":500}
+{"time":"2026-12-04T20:44:28.188267576Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m1","silence_ms":1000}
+{"time":"2026-12-04T20:44:52.393914635Z","level":"INFO","msg":"droit de forcer rendu"}
+{"level":"warn","ts":"2026-12-04T20:46:12.532045Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3e848a2c0a00/10.77.0.11:2379","peer":"Peer{Addr: '10.77.0.21:2379', LocalAddr: '10.77.0.13:49524', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = keepalive ping failed to receive ACK within timeout"}
+{"time":"2026-12-04T20:46:12.535428944Z","level":"INFO","msg":"heartbeat : lease expirée, nouvelle session","node":"pg-m1"}
+{"time":"2026-12-04T20:46:13.167653498Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-04T20:46:16.232689536Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"pg-m2","candidate":"pg-m1","detection_ms":633,"total_ms":3065,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-04T20:46:21.3875222Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-04T20:46:29.054383405Z","level":"INFO","msg":"leadership acquis","node_id":"pg-m1","leader":"pg-m1","acquisition_ms":130170}
+{"time":"2026-12-04T20:46:46.387349522Z","level":"INFO","msg":"droit de forcer rendu"}
+{"time":"2026-12-04T20:46:56.386486696Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}

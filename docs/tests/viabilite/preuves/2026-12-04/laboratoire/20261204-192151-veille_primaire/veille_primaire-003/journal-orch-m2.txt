@@ -1,0 +1,13 @@
+{"time":"2026-12-04T19:25:50.227930207Z","level":"WARN","msg":"leadership perdu (lease expiré/fencing)","node_id":"pg-m2","leader":"pg-m2","lost_at":"2026-12-04T19:25:50.227923027Z"}
+{"level":"warn","ts":"2026-12-04T19:25:50.233440Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x134c94028000/10.77.0.11:2379","peer":"Peer{Addr: '10.77.0.11:2379', LocalAddr: '10.77.0.23:52380', AuthInfo: 'insecure'}","method":"/etcdserverpb.Lease/LeaseRevoke","attempt":0,"error":"rpc error: code = NotFound desc = etcdserver: requested lease not found"}
+{"time":"2026-12-04T19:25:50.261905821Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-04T19:25:50.6395778Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-04T19:25:51.646000838Z","level":"INFO","msg":"heartbeat : lease expirée, nouvelle session","node":"pg-m2"}
+{"time":"2026-12-04T19:25:53.94324822Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m2","silence_ms":499}
+{"level":"warn","ts":"2026-12-04T19:27:38.145404Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x134c94186000/10.77.0.11:2379","peer":"Peer{Addr: '10.77.0.11:2379', LocalAddr: '10.77.0.23:55406', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = keepalive ping failed to receive ACK within timeout"}
+{"time":"2026-12-04T19:27:38.765361679Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-04T19:27:41.824281754Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"pg-m1","candidate":"pg-m2","detection_ms":616,"total_ms":3058,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-04T19:27:47.141276072Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-04T19:27:52.882609061Z","level":"INFO","msg":"leadership acquis","node_id":"pg-m2","leader":"pg-m2","acquisition_ms":122649}
+{"time":"2026-12-04T19:28:12.141096586Z","level":"INFO","msg":"droit de forcer rendu"}
+{"time":"2026-12-04T19:28:18.639915528Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}

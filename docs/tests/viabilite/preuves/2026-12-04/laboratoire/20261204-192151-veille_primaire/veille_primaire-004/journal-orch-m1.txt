@@ -1,0 +1,14 @@
+{"time":"2026-12-04T19:28:18.209928259Z","level":"WARN","msg":"leadership perdu (lease expiré/fencing)","node_id":"pg-m1","leader":"pg-m1","lost_at":"2026-12-04T19:28:18.20991952Z"}
+{"time":"2026-12-04T19:28:18.21377564Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"level":"warn","ts":"2026-12-04T19:28:18.234599Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x151e6c93a000/10.77.0.11:2379","peer":"Peer{Addr: '10.77.0.11:2379', LocalAddr: '10.77.0.13:55226', AuthInfo: 'insecure'}","method":"/etcdserverpb.Lease/LeaseRevoke","attempt":0,"error":"rpc error: code = NotFound desc = etcdserver: requested lease not found"}
+{"time":"2026-12-04T19:28:18.439540829Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-04T19:28:18.441202631Z","level":"INFO","msg":"heartbeat : lease expirée, nouvelle session","node":"pg-m1"}
+{"time":"2026-12-04T19:28:22.241238411Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m1","silence_ms":499}
+{"level":"warn","ts":"2026-12-04T19:30:05.945736Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x151e6c93a200/10.77.0.11:2379","peer":"Peer{Addr: '10.77.0.21:2379', LocalAddr: '10.77.0.13:49270', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = keepalive ping failed to receive ACK within timeout"}
+{"time":"2026-12-04T19:30:06.574041729Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-04T19:30:09.632260515Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"pg-m2","candidate":"pg-m1","detection_ms":626,"total_ms":3058,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-04T19:30:15.441364207Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"level":"warn","ts":"2026-12-04T19:30:19.221138Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x151e6c93a000/10.77.0.11:2379","peer":"Peer{Addr: '10.77.0.21:2379', LocalAddr: '10.77.0.13:32898', AuthInfo: 'insecure'}","method":"/etcdserverpb.Cluster/MemberList","attempt":0,"error":"rpc error: code = Unavailable desc = keepalive ping failed to receive ACK within timeout"}
+{"time":"2026-12-04T19:30:21.056493444Z","level":"INFO","msg":"leadership acquis","node_id":"pg-m1","leader":"pg-m1","acquisition_ms":122821}
+{"time":"2026-12-04T19:30:39.942317492Z","level":"INFO","msg":"droit de forcer rendu"}
+{"time":"2026-12-04T19:30:49.940391594Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}

@@ -1,0 +1,507 @@
+2026-12-04 19:25:48,237 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:25:49,241 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:25:50,239 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:25:51,233 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:25:52.200 UTC [31] LOG {ticks: 0, maint: 0, retry: 0}
+2026-12-04 19:25:52,233 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:25:53,232 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:25:54,236 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:25:55,104 INFO: Lock owner: pg-m1; I am pg-m1
+2026-12-04 19:25:55,192 INFO: Assigning synchronous standby status to ['pg-m2']
+server signaled
+2026-12-04 19:25:57,349 INFO: Synchronous standby status assigned to ['pg-m2']
+2026-12-04 19:25:57,437 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:25:57,438 WARNING: Loop time exceeded, rescheduling immediately.
+2026-12-04 19:25:57,573 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:25:58,570 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:25:59,572 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:00,573 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:01,572 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:02,571 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:03,574 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:04,570 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:05,571 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:06,578 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:07,567 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:08,573 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:09,575 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:10,567 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:11,575 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:12,573 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:13,576 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:14,573 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:15,575 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:16,569 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:17,570 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:18,575 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:19,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:20,481 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:21,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:22.200 UTC [31] LOG {ticks: 0, maint: 0, retry: 0}
+2026-12-04 19:26:22,482 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:23,482 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:24,529 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:25,570 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:26,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:27,484 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:28,484 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:29,485 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:30,485 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:31,485 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:32,484 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:33,485 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:34,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:35,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:36,485 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:37,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:38,485 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:39,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:40,484 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:41,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:42,487 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:43,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:44,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:45,485 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:46,576 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:47,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:48,484 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:49,482 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:50,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:51,481 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:52.230 UTC [31] LOG {ticks: 0, maint: 0, retry: 0}
+2026-12-04 19:26:52,481 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:53,485 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:54,483 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:55,571 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:56,484 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:57,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:58,482 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:26:59,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:00,484 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:01,482 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:02,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:03,486 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:04,482 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:05,484 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:06,485 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:07,567 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:08,484 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:09,485 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:10,482 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:11,568 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:12,572 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:13,574 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:14,572 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:15,575 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:16,573 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:17,576 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:18,572 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:19,574 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:20,569 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:21,572 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:22.231 UTC [31] LOG {ticks: 0, maint: 0, retry: 0}
+2026-12-04 19:27:22,571 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:23,569 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:24,573 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:25,574 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:27:26,574 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 19:28:18.205 UTC [31] LOG {ticks: 0, maint: 0, retry: 0}
+2026-12-04 19:27:27,438 INFO: Lock owner: pg-m1; I am pg-m1
+2026-12-04 19:28:18,206 ERROR: Request to server http://10.77.0.11:2379 failed: ReadTimeoutError("HTTPConnectionPool(host='10.77.0.11', port=2379): Read timed out. (read timeout=1.666486804667026)")
+2026-12-04 19:28:18,206 INFO: Reconnection allowed, looking for another server.
+2026-12-04 19:28:18,206 INFO: Retrying on http://10.77.0.31:2379
+2026-12-04 19:28:18,218 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:35364
+2026-12-04 19:28:18,218 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 19:28:18,219 INFO: Selected new etcd server http://10.77.0.31:2379
+2026-12-04 19:28:18,222 ERROR: watchprefix failed: ProtocolError("Connection broken: ConnectionResetError(104, 'Connection reset by peer')", ConnectionResetError(104, 'Connection reset by peer'))
+2026-12-04 19:28:18,225 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:35380
+2026-12-04 19:28:18,227 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 19:28:18,227 WARNING: Exception happened during processing of request from ::ffff:10.77.0.22:46616
+2026-12-04 19:28:18,228 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 19:28:18,230 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:35396
+2026-12-04 19:28:18,233 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 19:28:18,235 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:35408
+2026-12-04 19:28:18,238 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 19:28:18,238 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:35418
+2026-12-04 19:28:18,238 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 19:28:18,306 ERROR: Error communicating with DCS
+2026-12-04 19:28:18,307 INFO: demoting self because DCS is not accessible and I was a leader
+2026-12-04 19:28:18,307 INFO: Demoting self (offline)
+2026-12-04 19:28:18,308 WARNING: Loop time exceeded, rescheduling immediately.
+2026-12-04 19:28:18,352 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 19:28:18,352 INFO: Demoting primary during demoting self because DCS is not accessible and I was a leader
+2026-12-04 19:28:18,352 INFO: Demoting self (immediate-nolock)
+2026-12-04 19:28:18,407 INFO: closed patroni connections to postgres
+2026-12-04 19:28:18,453 INFO: lost leader lock during demoting self because DCS is not accessible and I was a leader
+2026-12-04 19:28:18,453 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 19:28:18,453 INFO: demoting self because DCS is not accessible and I was a leader in progress
+2026-12-04 19:28:18 UTC [2630]: [1-1] 6b131452.a46 0     LOG:  Auto detecting pg_stat_kcache.linux_hz parameter...
+2026-12-04 19:28:18 UTC [2630]: [2-1] 6b131452.a46 0     LOG:  pg_stat_kcache.linux_hz is set to 1000000
+2026-12-04 19:28:18,861 INFO: postmaster pid=2630
+/var/run/postgresql:5432 - no response
+2026-12-04 19:28:18 UTC [2630]: [3-1] 6b131452.a46 0     LOG:  redirecting log output to logging collector process
+2026-12-04 19:28:18 UTC [2630]: [4-1] 6b131452.a46 0     HINT:  Future log output will appear in directory "../pg_log".
+2026-12-04 19:28:19,356 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 19:28:19,400 INFO: demoting self because DCS is not accessible and I was a leader in progress
+/var/run/postgresql:5432 - accepting connections
+2026-12-04 19:28:19,890 WARNING: wait_for_startup() called when not in starting state
+/var/run/postgresql:5432 - accepting connections
+2026-12-04 19:28:19,942 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 19:28:19,945 INFO: establishing a new patroni restapi connection to postgres
+2026-12-04 19:28:20,353 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 19:28:20,362 INFO: Local timeline=4 lsn=0/5000000
+2026-12-04 19:28:20,418 INFO: primary_timeline=5
+2026-12-04 19:28:20,419 INFO: primary: history=1	0/40000A0	no recovery target specified
+2	0/4156598	no recovery target specified
+3	0/4331C58	no recovery target specified
+4	0/44DD390	no recovery target specified
+2026-12-04 19:28:20,512 INFO: running pg_rewind from pg-m2
+2026-12-04 19:28:20,608 INFO: running pg_rewind from dbname=postgres user=postgres host=10.77.0.22 port=5432 target_session_attrs=read-write
+2026-12-04 19:28:21,351 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 19:28:21,394 INFO: running pg_rewind from pg-m2 in progress
+2026-12-04 19:28:21,547 INFO: pg_rewind exit code=0
+2026-12-04 19:28:21,547 INFO:  stdout=
+2026-12-04 19:28:21,547 INFO:  stderr=pg_rewind: servers diverged at WAL location 0/44DD390 on timeline 4
+pg_rewind: rewinding from last common checkpoint at 0/442B0A0 on timeline 4
+pg_rewind: Done!
+
+2026-12-04 19:28:21,548 WARNING: Postgresql is not running.
+2026-12-04 19:28:21,548 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 19:28:21,549 INFO: pg_controldata:
+  pg_control version number: 1700
+  Catalog version number: 202406281
+  Database system identifier: 7715530368785748035
+  Database cluster state: in archive recovery
+  pg_control last modified: Fri Dec  4 19:28:21 2026
+  Latest checkpoint location: 0/45D4C78
+  Latest checkpoint's REDO location: 0/45D4C20
+  Latest checkpoint's REDO WAL file: 000000050000000000000004
+  Latest checkpoint's TimeLineID: 5
+  Latest checkpoint's PrevTimeLineID: 5
+  Latest checkpoint's full_page_writes: on
+  Latest checkpoint's NextXID: 0:4821
+  Latest checkpoint's NextOID: 57344
+  Latest checkpoint's NextMultiXactId: 1
+  Latest checkpoint's NextMultiOffset: 0
+  Latest checkpoint's oldestXID: 731
+  Latest checkpoint's oldestXID's DB: 1
+  Latest checkpoint's oldestActiveXID: 4821
+  Latest checkpoint's oldestMultiXid: 1
+  Latest checkpoint's oldestMulti's DB: 1
+  Latest checkpoint's oldestCommitTsXid: 0
+  Latest checkpoint's newestCommitTsXid: 0
+  Time of latest checkpoint: Fri Dec  4 19:27:42 2026
+  Fake LSN counter for unlogged rels: 0/3E8
+  Minimum recovery ending location: 0/45FC538
+  Min recovery ending loc's timeline: 5
+  Backup start location: 0/0
+  Backup end location: 0/0
+  End-of-backup record required: no
+  wal_level setting: replica
+  wal_log_hints setting: on
+  max_connections setting: 1000
+  max_worker_processes setting: 8
+  max_wal_senders setting: 5
+  max_prepared_xacts setting: 0
+  max_locks_per_xact setting: 64
+  track_commit_timestamp setting: off
+  Maximum data alignment: 8
+  Database block size: 8192
+  Blocks per segment of large relation: 131072
+  WAL block size: 8192
+  Bytes per WAL segment: 16777216
+  Maximum length of identifiers: 64
+  Maximum columns in an index: 32
+  Maximum size of a TOAST chunk: 1996
+  Size of a large-object chunk: 2048
+  Date/time type storage: 64-bit integers
+  Float8 argument passing: by value
+  Data page checksum version: 1
+  Mock authentication nonce: 50cbb87c122099e7099d15730d6d269eb406083ccd24bf7295a8392e25f45251
+
+2026-12-04 19:28:21,549 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 19:28:21,591 INFO: starting as a secondary
+2026-12-04 19:28:21,592 INFO: closed patroni connections to postgres
+2026-12-04 19:28:21,640 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 19:28:21,940 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 19:28:22 UTC [2684]: [1-1] 6b131456.a7c 0     LOG:  Auto detecting pg_stat_kcache.linux_hz parameter...
+2026-12-04 19:28:22 UTC [2684]: [2-1] 6b131456.a7c 0     LOG:  pg_stat_kcache.linux_hz is set to 1000000
+2026-12-04 19:28:22,044 INFO: postmaster pid=2684
+/var/run/postgresql:5432 - no response
+2026-12-04 19:28:22,140 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 19:28:22 UTC [2684]: [3-1] 6b131456.a7c 0     LOG:  redirecting log output to logging collector process
+2026-12-04 19:28:22 UTC [2684]: [4-1] 6b131456.a7c 0     HINT:  Future log output will appear in directory "../pg_log".
+2026-12-04 19:28:22.231 UTC [31] ERROR connection error: PQconnectPoll
+2026-12-04 19:28:22.231 UTC [31] ERROR libpq: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  the database system is starting up
+2026-12-04 19:28:22.231 UTC [31] ERROR connection error: PQconnectPoll
+2026-12-04 19:28:22.231 UTC [31] ERROR libpq: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  the database system is starting up
+2026-12-04 19:28:22.231 UTC [31] WARNING [postgres]: default timeout
+2026-12-04 19:28:22,351 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 19:28:22,395 INFO: restarting after failure in progress
+2026-12-04 19:28:22,443 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 19:28:22,450 INFO: establishing a new patroni restapi connection to postgres
+2026-12-04 19:28:22,952 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:36856
+2026-12-04 19:28:22,953 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+/var/run/postgresql:5432 - accepting connections
+/var/run/postgresql:5432 - accepting connections
+2026-12-04 19:28:23,190 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:23,232 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:36864
+2026-12-04 19:28:23,232 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 19:28:23,407 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:23,653 WARNING: Exception happened during processing of request from ::ffff:10.77.0.13:35202
+2026-12-04 19:28:23,653 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 19:28:24,945 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:25,733 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:26,772 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:27,736 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:28,774 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:29,729 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:30,774 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:31,736 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:32,772 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:33,736 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:34,776 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:35,729 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:36,780 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:37,735 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:38,770 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:39,734 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:40,781 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:41,737 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:42,780 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:43,735 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 19:28:44,772 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)

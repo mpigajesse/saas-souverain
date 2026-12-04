@@ -17,6 +17,33 @@ pas ce que vivra une PME. Preuves : [`preuves/2026-12-04/`](preuves/2026-12-04/)
 
 Sur le code corrigé : 0 écriture perdue sur 18 114, en 19 passages. C'est peu : cela ne prouve pas que la perte est impossible.
 
+### Rejoué le 2026-12-04 sur la branche fusionnée `campagne/viabilite-securite` (`fd47914`)
+
+Toute la série du pilote a été rejouée sur la branche fusionnée (2 PostgreSQL + témoin, `LAB_DECOUVRIR=true`).
+Preuves : [`preuves/2026-12-04/laboratoire/`](preuves/2026-12-04/laboratoire/).
+
+| Scénario | Passages | Verdict | Mesure | Retour | Confirmées | Perdues |
+|---|---|---|---|---|---|---|
+| `replique_en_retard` (V2) | 2 | PASS | jamais promue | 11,9 s | 1 193 | 0 |
+| `rest_fige` (V12) | 2 | PASS | 0 bascule non demandée | 0,9 s | 1 984 | 0 |
+| `coupure_primaire` (V1) | 2 | **FAIL** (seuil 5 s) | interruption 5,15 et 5,18 s | 11,8 s | 1 613 | 0 |
+| `isolement_primaire` (V3) | 2 | PASS | 4,9–5,6 s (pire) | 11,9 s | 2 674 | 0 |
+| `veille_primaire` (V3 veille) | 7 | **FAIL** (seuil 8 s) | 14,1 s médiane, 14,2 s pire | 9,2 s | 6 142 | 0 |
+| `redemarrage_temoin` (V13) | 7 | PASS | 0,1 s | 1,0 s | 5 334 | 0 |
+| `extinction_generale` (V13) | 7 | PASS | aucune écriture en cours | 15,0 s | 2 001 | 0 |
+| `extinction_decalee` (V13) | 7 | PASS | aucune écriture en cours | 14,4 s | 2 001 | 0 |
+
+Au total sur la branche fusionnée : **0 écriture perdue sur 29 227 confirmées, en 37 passages** (55 en comptant avant).
+
+- `veille_primaire` est un **`docker pause`** de toute la machine : etcd est gelé aussi, ce qui n'est pas une vraie veille de
+  portable (le disque et l'horloge continuent). L'interruption de ~14 s n'engage donc pas le banc : V3 « Veille » se jouera sur VM.
+- `isolement_primaire` s'améliore (pire 5,6 s contre 7,2 s au 02-12) : la machine est disponible, la variance est moindre. PASS.
+- `coupure_primaire` échoue le seuil de 5 s d'un cheveu (5,15–5,18 s), comme attendu (0,2 s de Patroni) : c'est la décision 5 du [README](README.md).
+
+**Le pilote sait échouer.** Avec l'orchestrateur de la branche `integration-v3` (`392079f`), `replique_en_retard` rend
+ÉCHEC : la réplique en retard est promue et **20 écritures acquittées sur 20 disparaissent**. Avec le code fusionné, PASS,
+0 perte. Les verdicts du pilote sont eux-mêmes testés (6 tests `unittest`).
+
 ### Ce qu'il faut en retenir
 
 1. **V2 est corrigé.** Une réplique revenue seule avec des données anciennes prenait la place du primaire. Elle ne le fait
@@ -30,13 +57,10 @@ Sur le code corrigé : 0 écriture perdue sur 18 114, en 19 passages. C'est peu 
 
 ### Ce qui n'a pas été mesuré
 
-La série mélangée (`tout`) a été interrompue au 2ᵉ de ses 16 passages : le PC manquait de mémoire. Le seul passage terminé
-est un isolement, PASS en 7,1 s.
-
-| Scénario | État sur le code corrigé |
+| Scénario | État sur le code fusionné (`fd47914`) |
 |---|---|
-| `veille_primaire`, `redemarrage_temoin`, `extinction_generale`, `extinction_decalee` | **jamais mesurés** : commence par eux |
-| `calme` | jamais lancé sur une longue durée |
+| `veille_primaire`, `redemarrage_temoin`, `extinction_generale`, `extinction_decalee` | **mesurés** le 2026-12-04 (voir ci-dessus) ; verdicts définitifs à confirmer sur VM |
+| `calme` | jamais lancé sur une longue durée (sur le banc, V12 `calme` 1 h puis 24 h) |
 | Pile PME complète (nœud, relais, application) pendant une panne | hors du laboratoire |
 
 ### Autres relevés, à lire avec prudence
