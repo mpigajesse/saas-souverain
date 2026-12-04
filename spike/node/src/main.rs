@@ -6,8 +6,10 @@ use tracing_subscriber::EnvFilter;
 
 mod application;
 mod auth;
+mod autorite;
 mod cmd;
 mod config;
+mod ecoute;
 mod enrolement;
 mod licence;
 mod patroni;
@@ -54,9 +56,13 @@ enum Commands {
     },
     /// Recevoir la DEK du cluster depuis un serveur qui la détient (code à usage unique)
     Enroler {
-        /// Adresse web du serveur qui a émis le code (ex. http://192.168.1.10:9001)
+        /// Console du serveur qui a émis le code (ex. https://192.168.1.10:9002)
         #[arg(long)]
         depuis: String,
+        /// Empreinte de l'autorité de la PME, affichée avec le code : elle prouve
+        /// que ce serveur est le bon avant de lui envoyer le code
+        #[arg(long)]
+        empreinte: String,
         /// Code d'enrôlement affiché par sa console (/amane/admin/enrolement)
         #[arg(long)]
         code: String,
@@ -78,6 +84,13 @@ enum Commands {
         /// Jour de la sauvegarde : 1 (lundi) à 7 (dimanche)
         #[arg(long)]
         jour: u32,
+    },
+    /// Afficher l'autorité HTTPS de la PME : son empreinte, à comparer avant de
+    /// l'importer sur un poste
+    Autorite {
+        /// La remplacer par une neuve : chaque poste devra importer la nouvelle
+        #[arg(long)]
+        recreer: bool,
     },
     /// Créer ou mettre à jour un utilisateur dans la base de données
     Adduser {
@@ -125,8 +138,8 @@ async fn main() -> Result<()> {
         Commands::Delist { device_id } => {
             cmd::delist::run(&device_id, &config_path).await?;
         }
-        Commands::Enroler { depuis, code } => {
-            cmd::enroler::run(&depuis, &code, &config_path).await?;
+        Commands::Enroler { depuis, empreinte, code } => {
+            cmd::enroler::run(&depuis, &empreinte, &code, &config_path).await?;
         }
         Commands::Sauvegarder => {
             cmd::sauvegarder::run(&config_path).await?;
@@ -136,6 +149,9 @@ async fn main() -> Result<()> {
         }
         Commands::Restaurer { base, jour } => {
             cmd::sauvegarder::restaurer_base(&base, jour, &config_path).await?;
+        }
+        Commands::Autorite { recreer } => {
+            cmd::autorite::run(recreer, &config_path).await?;
         }
         Commands::Adduser { username, name, role, password } => {
             cmd::adduser::run(&username, &name, &role, &password, &config_path).await?;

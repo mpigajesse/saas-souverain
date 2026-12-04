@@ -2,7 +2,7 @@
 titre: AMANE — Refonte V3
 sous-titre: Faire d'AMANE une enveloppe d'exécution souveraine pour SaaS externes
 document: Journal de refonte, décisions d'architecture et tri du dépôt
-version: 2.13
+version: 2.19
 date: 2026-12-04
 branche: main3
 statut: Étapes 1 à 10 terminées — séance de banc du 2026-11-13 interrompue par le réseau, à refaire sur un réseau local
@@ -40,8 +40,14 @@ Il est mis à jour à chaque étape de la refonte. La source fait foi (`docs/ref
 | 2.9 | 2026-11-05 | main3 | Étape 10 : relais reconstruit et redémarré avec son secret, nœud et pile republiés, portail reconstruit ; adresse Tailscale de l'éditeur passée à `100.64.0.6` ; sauvegarde et restauration vérifiées de bout en bout contre le relais réel |
 | 2.10 | 2026-11-13 | main3 | Séance de banc listmonk : installeur serveur lancé à la place du témoin, remise à zéro ; liaisons Tailscale relayées et instables, tempête d'élections etcd et de promotions Patroni, délais etcd allongés à la main ; séance interrompue. Quatre points ouverts ajoutés (tempête de bascules, délais etcd, prérequis réseau, garde de l'installeur) |
 | 2.11 | 2026-12-01 | main3 | Campagne de tests : ADR-006 révisé (`loop_wait` 1 s, cible < 6 s pour la coupure REST d'un primaire vivant) ; N-01 (split-brain) et E-03 corrigés, E-05 ajouté (`docs/tests/REGISTRE.md`) |
-| 2.12 | 2026-12-02 | fix/amorcage | ADR-012 : un seul premier serveur désigné par le portail (installations simultanées), licence contrôlée avant l'entrée dans etcd, redémarrage sans portail, ajouts etcd un par un |
-| 2.13 | 2026-12-04 | campagne/viabilite | ADR-006 complété (décisions 4 à 7) : le superviseur promouvait une réplique en retard (écritures confirmées perdues), faisait basculer un primaire sain et gardait le droit de forcer ; campagne de viabilité et pilote automatique (`tools/campagne/`, `docs/tests/viabilite/`) |
+| 2.12 | 2026-12-03 | correctifs-securite | ADR-014 : HTTPS du nœud par une autorité propre à la PME (étape 1 sur 3) |
+| 2.13 | 2026-12-03 | correctifs-securite | ADR-014, étape 2 sur 3 : import de l'autorité sur les postes, « HTTPS seul », empreinte à l'enrôlement ; console du nœud sur son propre port (APP-01) |
+| 2.14 | 2026-12-03 | correctifs-securite | ADR-014, étape 3 sur 3 : le nœud annonce son état HTTPS, les liens du portail le suivent |
+| 2.15 | 2026-12-03 | correctifs-securite | Ancien tunnel `orchestrator-go/mesh` et `cmd/wgmesh` supprimés (remplacés par `maillage`, ADR-015) ; points ouverts mis à jour |
+| 2.16 | 2026-12-03 | correctifs-securite | Pile sans root et maillage éprouvés ensemble sur trois machines simulées ; le tunnel coupe aussi les connexions venues d'une machine perdue (ADR-015) ; installeurs relançables après un code refusé |
+| 2.17 | 2026-12-02 | fix/amorcage | ADR-012 : un seul premier serveur désigné par le portail (installations simultanées), licence contrôlée avant l'entrée dans etcd, redémarrage sans portail, ajouts etcd un par un |
+| 2.18 | 2026-12-04 | campagne/viabilite | ADR-006 complété (décisions 4 à 7) : le superviseur promouvait une réplique en retard (écritures confirmées perdues), faisait basculer un primaire sain et gardait le droit de forcer ; campagne de viabilité et pilote automatique (`tools/campagne/`, `docs/tests/viabilite/`) |
+| 2.19 | 2026-12-04 | campagne/viabilite-securite | Fusion de `correctifs-securite` dans la campagne de viabilité : maillage WireGuard (ADR-015), pile sans root (ADR-013), HTTPS du nœud (ADR-014), restauration corrigée (REST-01) |
 
 # 1. Objet de la refonte
 
@@ -73,7 +79,7 @@ Cette promesse est le cœur d'AMANE ; toute décision de la refonte est évalué
 |---|---|---|
 | SaaS éditeur (Django) | `config/`, `tenants/`, `licenses/`, `devices/`, `dashboard/`, `api/`, `templates/` | Comptes tenants, licences, parc installé, génération des installeurs PME |
 | Console web (React) | `frontend/` | Console éditeur et espace tenant, consomme l'API DRF |
-| Orchestrateur cluster (Go) | `orchestrator-go/` | etcd v3, Patroni, réplication CRDT, mesh WireGuard, serveur gRPC mTLS |
+| Orchestrateur cluster (Go) | `orchestrator-go/` | etcd v3, Patroni, réplication CRDT, maillage WireGuard, serveur gRPC mTLS |
 | Socle crypto et journal (Rust) | `spike/crates/ss-crypto`, `ss-journal`, `ss-consensus` | AK/DEK, CRL, Shamir, journal CBOR chiffré, époque et fencing, garde de quorum |
 | SDK client métier (Rust) | `core-rust/ss-client/` | Invariants stock, mode hors-ligne, appairage, licence, client gRPC |
 | Nœud PME (Rust) | `spike/node/` | CLI, supervision PostgreSQL, annonce au relais, **application stock et utilisateurs intégrée** |
@@ -110,6 +116,9 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | ADR-010 | Récupération de la DEK après perte totale : passphrase et parts papier, vsss-rs, garde-fou, protection des anciennes sauvegardes | Acceptée (décisions 1 à 3 de l'utilisateur) | 2026-11-04 |
 | ADR-011 | Jeton du relais propre à chaque tenant et sauvegardes liées à leur nom | Acceptée (correctif proposé le 29/10, mis en œuvre sur demande) | 2026-11-05 |
 | ADR-012 | Amorçage : un seul premier serveur désigné par le portail, licence contrôlée avant etcd | Acceptée (décidée sur demande) | 2026-12-02 |
+| ADR-013 | Pile PME sans root, gabarits accordés au niveau de l'image | Acceptée | 2026-12-02 |
+| ADR-014 | HTTPS du nœud par une autorité propre à la PME | Acceptée | 2026-12-03 |
+| ADR-015 | Maillage WireGuard entre les machines d'une PME | Acceptée | 2026-12-02 |
 
 ## ADR-001 — Haute disponibilité PME : etcd + Patroni piloté par l'orchestrateur Go
 
@@ -164,7 +173,7 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 | 3 | Version PostgreSQL | **17** (image Spilo), une seule version à maintenir |
 | 4 | Clusters déjà installés | **Réinstallation des bancs** (Pilote AMANE, AMANE Test) ; pas de migration de données |
 | 5 | Accès au primaire | **HAProxy local** sur chaque machine, qui interroge Patroni (`GET /primary`) : adresse fixe pour le nœud et pour l'application externe |
-| 6 | Chiffrement du trafic entre machines | **Reporté à l'étape 4** (mesh WireGuard, `orchestrator-go/mesh`) ; ce trafic reste dans le périmètre PME. *Reporté de nouveau au-delà de l'étape 7 : voir ADR-008, décision 5* |
+| 6 | Chiffrement du trafic entre machines | **Reporté à l'étape 4** (mesh WireGuard, `orchestrator-go/mesh`) ; ce trafic reste dans le périmètre PME. *Reporté de nouveau au-delà de l'étape 7 : voir ADR-008, décision 5. Réalisé : ADR-015* |
 | 7 | Source de l'époque | **Timeline PostgreSQL** : incrémentée à chaque promotion, persistée, identique sur tous les nœuds, ne recule jamais |
 
 **Le quorum reste une garantie du socle.** Ce qui sort du nœud Rust, c'est la **décision** de promouvoir (désormais prise par Raft via etcd, et appliquée par Patroni). Ce qui reste dans le socle et dans l'image du nœud, c'est la **vérification** et l'**application** :
@@ -311,6 +320,65 @@ Chaque décision est consignée sous forme d'ADR (Architecture Decision Record) 
 **Limites.** Une machine déjà entrée dans le cluster n'en est pas retirée si la licence est réduite ensuite. Le retrait définitif d'un serveur reste manuel (`etcdctl member remove`).
 
 **Vérification.** Essai du 2026-12-02 (`docs/tests/artifacts-amorcage/essai-simultane.txt`) : portail sur PostgreSQL, binaires réels, une machine simulée par adresse de bouclage, etcd 3.5.21. Cinq installations simultanées : 5 clusters avec l'ancien orchestrateur, 1 seul avec le nouveau, une seule machine désignée pour la DEK. Trois machines de plus en même temps sur une licence de 7 postes : deux entrent, la troisième est refusée avant etcd. L'essai ne couvre ni Patroni, ni le nœud, ni Docker : à rejouer au banc. HA-06 ne couvrait pas ce cas (la seconde machine y connaît déjà la première).
+
+
+## ADR-013 — Pile PME sans root, gabarits accordés au niveau de l'image
+
+**Contexte.** etcd, PostgreSQL et le nœud tournaient en root avec les capacités par défaut. Les durcir demande à l'orchestrateur des options nouvelles ; or une option inconnue arrête l'amorçage, donc toute la pile, si le portail est déployé avant l'image.
+
+**Décisions (2026-12-02).**
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Comptes | etcd 10003, nœud 10002, orchestrateur 10001, PostgreSQL 101:103 (compte de Spilo) ; `cap_drop: ALL` et `no-new-privileges` partout |
+| 2 | Root | Réservé à `amane-init`, conteneur éphémère réduit à `CHOWN`, `DAC_OVERRIDE` et `FOWNER`, qui remet les volumes à leurs comptes à chaque démarrage |
+| 3 | Application tierce | Garde le compte de son image : en imposer un casserait des images (décision du 2026-12-01) |
+| 4 | Compatibilité | L'image de l'orchestrateur porte son **niveau** (`fr.amane.niveau`), celle du nœud aussi ; le plus ancien des deux est recopié dans `pile.json`, et le portail ne génère que ce que ce niveau permet |
+
+**Conséquences.** Publier les images suffit à activer le durcissement ; l'ordre de déploiement n'importe plus. Toute option nouvelle de l'orchestrateur employée par un gabarit doit augmenter le niveau. Preuves : `BUGS_ET_CORRECTIFS_SECURITE.md`, entrée F4b.
+
+## ADR-014 — HTTPS du nœud par une autorité propre à la PME
+
+**Contexte.** L'application hébergée et la console du nœud étaient servies en HTTP sur le réseau de la PME. Un certificat auto-signé habituerait les employés à ignorer les alertes ; l'autorité de l'éditeur lui permettrait de se faire passer pour le serveur de la PME, contre la promesse de souveraineté.
+
+**Décisions (2026-12-03).**
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Autorité | Une par PME, créée par un serveur enrôlé (`rcgen`, ECDSA P-256, 10 ans). Clé privée chiffrée par la DEK et liée à l'empreinte du certificat, dans la base `amane` : répliquée, sauvegardée, illisible pour l'éditeur et le relais |
+| 2 | Périmètre | Contrainte de noms critique : adresses privées, Tailscale, `.local`, `.lan`, `.internal`, `.home.arpa`. Volée, l'autorité ne certifie pas un site public |
+| 3 | Serveurs | Certificat de 90 jours en mémoire, recréé à chaque démarrage et 30 jours avant l'échéance |
+| 4 | Transition | HTTP et HTTPS sur le même port. L'application reste joignable dans les deux ; la console n'est plus servie qu'en HTTPS dès que l'autorité existe, sans repli en clair |
+| 5 | HTTPS seul | Activé par l'administrateur de la PME, quand ses postes ont importé l'autorité (étape 2). Un serveur non enrôlé n'affiche alors que « serveur à enrôler » |
+| 6 | Remplacement | Toujours humain (`ss-node autorite --recreer`) : le nœud n'écrase jamais une autorité qu'il ne sait pas ouvrir |
+| 7 | Enrôlement | La commande porte l'empreinte de l'autorité : le nouveau serveur la vérifie avant d'envoyer le code, en HTTPS seulement |
+| 8 | Console | Sur son propre port (`CONSOLE_PORT`, 9002) : une autre origine que l'application tierce, dont les scripts pouvaient sinon lire un code d'enrôlement (APP-01) |
+| 9 | Portail | Le nœud annonce son état HTTPS et le port de sa console ; le portail en tire les liens. Ni l'autorité ni son empreinte ne passent par lui : l'éditeur ne doit pas pouvoir en faire accepter une autre aux postes |
+
+**Conséquences.** Chaque poste importe une fois l'autorité. Le nom nu d'une machine n'est pas certifiable : adresse IP ou `<machine>.local`. Les applications hébergées reçoivent `X-Forwarded-Proto: https` et doivent en tenir compte. Preuves et reste à faire : `BUGS_ET_CORRECTIFS_SECURITE.md`, entrée S3d.
+
+## ADR-015 — Maillage WireGuard entre les machines d'une PME
+
+**Contexte.** ADR-004 (décision 6) et ADR-008 (décision 5) reportaient le chiffrement entre machines. Le banc a montré que ce report coûtait plus que de la confidentialité : etcd n'a pas d'authentification, et toute machine du réseau local y lisait les mots de passe PostgreSQL du cluster. Sous Linux, ufw et firewalld ne filtrent pas les ports publiés par Docker.
+
+**Décisions (2026-12-01 et 2026-12-02).**
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Transport | **WireGuard**, implémentation officielle en **espace utilisateur**, dans un conteneur `amane-maillage` sans capacité : même comportement sous Linux et Docker Desktop, aucune interface sur l'hôte. Seul 51820/udp est publié |
+| 2 | Adresses | Chaque machine a un numéro N fixé à l'installation. Tous les conteneurs joignent la machine N par `amane-maillage:2100N` (etcd), `2200N` (pairs), `2300N` (PostgreSQL), `2400N` (Patroni) : la même adresse partout, quelle que soit l'IP de la machine |
+| 3 | Échange des clés | Par le **portail**, seul lieu commun avant etcd, mais **sans lui faire confiance** : chaque annonce est scellée (HMAC) par une clé dérivée du code de cluster, que l'éditeur ignore |
+| 4 | Entrée dans le cluster | **Code de cluster** de 120 bits, créé par la première machine et saisi par l'administrateur sur les suivantes. Il dérive aussi une clé prépartagée par paire de machines |
+| 5 | Dépendance au portail | Nécessaire au seul enrôlement. Une machine enrôlée redémarre sans lui, et il ne peut pas retirer un membre |
+| 6 | Machine perdue | Le tunnel interroge ses pairs chaque seconde ; après 3 s de silence, il coupe leurs connexions, dans les deux sens, et refuse les nouvelles. La décision de bascule reste à etcd et Patroni |
+| 7 | Activation | Par tenant, à la création (`MAILLAGE_WIREGUARD`, désactivé par défaut). Un cluster installé sans maillage se réinstalle pour en changer |
+
+**Conséquences.**
+
+- Le code de cluster est un secret de la PME : qui le possède, avec le jeton d'enregistrement et un accès au réseau local, peut entrer dans le cluster. Il se relit sur toute machine enrôlée.
+- Une machine volée ne peut pas être exclue seule : il faut réinstaller le cluster avec un code neuf.
+- Remplace `orchestrator-go/mesh` (supprimé le 2026-12-03), dont la découverte passait par etcd, qui doit lui-même emprunter le tunnel.
+- Preuves et mesures : `BUGS_ET_CORRECTIFS_SECURITE.md`, entrée F2b.
 
 # 4. Tri du dépôt
 
@@ -1105,8 +1173,8 @@ Après la remise à zéro, jose a été réinstallé en premier serveur, puis en
 | Essai de bout en bout de l'étape 3 | Rejouer l'essai sur trois machines avec l'application d'exemple (interrompu faute de mémoire), en y ajoutant l'enrôlement et une sauvegarde | Étapes 3, 4 |
 | Console React non parcourue | Les pages des étapes 5 et 6 ont été vérifiées par compilation, lint et build, pas dans un navigateur contre un portail réel | Étape 6, banc |
 | WebSockets | Le relais du nœud ne relaie pas encore les connexions WebSocket | ADR-007 |
-| Enrôlement sur un réseau hostile | L'échange d'enrôlement passe en HTTP sur le réseau local : la DEK y est scellée, mais un attaquant placé au milieu pourrait capter le code et substituer sa clé publique, ou remettre une fausse DEK. Piste : afficher l'empreinte de la clé du nouveau serveur dans la console pour confirmation humaine, ou TLS du mesh | ADR-008 |
-| Mesh WireGuard | Reporté au-delà de l'étape 7 ; à valider sur le banc (`NET_ADMIN`, Docker Desktop) | ADR-008 |
+| Enrôlement sur un réseau hostile | Réglé par ADR-014 : HTTPS obligatoire et empreinte de l'autorité vérifiée avant l'envoi du code | ADR-008, ADR-014 |
+| Mesh WireGuard | Réalisé, désactivé par défaut ; à activer après publication des images, puis à valider sur le banc réel | ADR-015 |
 | Taille des sauvegardes | L'export est chiffré en mémoire en un seul bloc (limite pratique : quelques centaines de Mo). Au-delà : chiffrement par morceaux en flux | ADR-008 |
 | Renouvellement du jeton d'un tenant | Le jeton dérive du seul secret commun : en cas de fuite du jeton d'un tenant, le renouveler oblige à changer le secret et à retélécharger la pile de tous les tenants. Piste : un compteur de génération par tenant inclus dans le HMAC, incrémenté par le portail | ADR-011 |
 | Relais à secret unique | Le secret commun est la clé de tous les jetons : sa fuite côté portail ou relais rouvre l'accès aux blobs (toujours chiffrés) de tous les tenants. Le garder hors du dépôt, dans les `.env` du portail et du relais | ADR-011 |
@@ -1114,10 +1182,11 @@ Après la remise à zéro, jose a été réinstallé en premier serveur, puis en
 | Superutilisateur joignable depuis le réseau de l'application | HAProxy, attaché au réseau de l'application, mène au primaire pour tous les rôles. Défense en profondeur : restreindre par `pg_hba` le réseau de l'application au seul rôle `application` | ADR-008 |
 | Sauvegarde sur un serveur non enrôlé | Un primaire sans DEK ne sauvegarde pas (il le signale dans ses journaux). Alerter le portail ? | ADR-008 |
 | Vulnérabilités préexistantes | `govulncheck` signale 12 vulnérabilités atteignables antérieures à 2b : bibliothèque standard (toolchain 1.27.0), `golang.org/x/net`, `google.golang.org/grpc` | Commit de mise à jour dédié |
-| Couverture Go globale | 68,2 % (68,9 % avant 2b), sous le seuil CI de 70 % depuis avant la refonte : `main()` de l'orchestrateur et `wgmesh` ne sont pas testés | CI |
+| Couverture Go globale | 77,7 % au 2026-12-03 (seuil CI : 70 %) ; `main()` de l'orchestrateur n'est pas testé | CI |
 | **Tempête de bascules sur liaison instable** | Banc du 2026-11-13 : une dizaine de promotions en 42 minutes, une réplique figée sur une ancienne timeline, une autre sur une timeline plus haute que le primaire. La pile n'a ni délai minimal entre deux promotions, ni alerte au portail quand le primaire change plusieurs fois en peu de temps, ni reconstruction (`patronictl reinit`) d'une réplique bloquée. À étudier : seuil d'alerte au portail, mise en pause de la bascule automatique au-delà de N promotions, et ce qu'en dit le mode synchrone non strict à deux serveurs | ADR-004, ADR-006, banc |
 | Perte d'une machine juste au-dessus de 5 s | Laboratoire du 2026-12-04, code corrigé : 4,5 à 5,2 s sur 5 coupures. Environ 2 s viennent de Patroni, qui interroge la machine morte avant de promouvoir l'autre. Réduire le délai ou revoir la cible d'ADR-006, après la campagne sur VM | ADR-006 |
 | CI `chaos-tests.yml` sans effet | Les jobs passent le filtre `app-`, alors que les scénarios s'appellent `sc_app_…` : aucun n'est joué et le job est vert | CI |
+| Réplique débranchée, sans tunnel | Les écritures restent bloquées 19 à 20 s (banc du 2026-12-03), contre 4 à 5 s avec le tunnel. `wal_sender_timeout` à 5 s ramène à 4,7 s ; à décider, car une liaison instable déconnecterait plus souvent la réplique | ADR-004, ADR-015 |
 | Délais etcd non configurables | La pile impose les délais par défaut d'etcd (100 ms et 1 s), faits pour un réseau local. Sur des machines reliées par un relais, il faut un battement de 500 ms et une élection à 5 s, posés à la main le 2026-11-13. Piste : variables `ETCD_HEARTBEAT_INTERVAL` et `ETCD_ELECTION_TIMEOUT` écrites par l'amorçage (`EcrireConfig`), identiques sur les serveurs et le témoin, choisies au portail ou d'après la latence mesurée vers les pairs ; au prix d'une détection de panne plus lente (cibles d'ADR-006 à revoir pour ce cas) | ADR-001, ADR-006 |
 | Prérequis réseau du cluster | Le banc a montré qu'un cluster dont les machines ne se joignent que par des relais Tailscale (DERP, 180 à 800 ms, coupures) n'est pas exploitable. Écrire le prérequis (réseau local, ou connexions directes) dans la fiche d'installation, et faire mesurer par l'installeur la latence et la perte vers les pairs annoncés par le portail, avec un avertissement au-delà d'un seuil | ADR-005, banc |
 | Installeur serveur lancé à la place du témoin | Rien n'empêche d'exécuter l'installeur serveur quand le portail attend un témoin (`besoin_temoin` de l'espace PME) : la machine devient un troisième serveur et prend un poste. Piste : l'installeur serveur interroge le portail et demande confirmation dans ce cas ; procédure de conversion serveur → témoin à documenter | ADR-005 |

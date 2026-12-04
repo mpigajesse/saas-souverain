@@ -6,7 +6,9 @@
 # installeurs Windows et Linux la téléchargent depuis le portail ; Windows et
 # Linux déploient donc rigoureusement les mêmes services.
 #
-#   amane-init          amorçage (une fois par démarrage) : rejoint ou crée le
+{% if maillage %}#   amane-maillage      tunnel WireGuard entre les machines (F2b) : seul port du
+#                       cluster ouvert sur le réseau, 51820/udp
+{% endif %}#   amane-init          amorçage (une fois par démarrage) : rejoint ou crée le
 #                       cluster etcd sur le réseau local de la PME
 #   amane-etcd          consensus Raft : décide qui est primaire
 #   amane-postgresql    PostgreSQL 17 piloté par Patroni (Spilo)
@@ -42,34 +44,89 @@ networks:
     internal: true
 {% endif %}
 services:
-  amane-init:
+{% if maillage %}  # Tunnel WireGuard entre les machines du cluster (F2b), en espace
+  # utilisateur : ni module noyau, ni capacité, ni interface sur la machine.
+  # Seul port du cluster ouvert sur le réseau, et muet pour qui n'a pas la clé
+  # d'une machine. Les conteneurs joignent la machine N par
+  # amane-maillage:2100N (etcd), 2200N (pairs etcd), 2300N (PostgreSQL) et
+  # 2400N (Patroni).
+  amane-maillage:
+    image: {{ images.orchestrateur }}
+    container_name: amane-maillage
+    restart: unless-stopped
+    networks: [amane]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    command:
+      - maillage
+      - -nom=${NODE_HOSTNAME}
+      - -ip=${NODE_IP}
+      - -portail=${SAAS_URL}
+      - -postgresql=amane-postgresql
+    environment:
+      AMANE_JETON: "${REGISTRATION_TOKEN}"
+      AMANE_CA_PEM_B64: "${AMANE_CA_PEM_B64:-}"
+    ports:
+      - "${NODE_IP:?NODE_IP absent du .env}:51820:51820/udp"
+    volumes:
+      # Clé privée et code de cluster : montés ici et nulle part ailleurs.
+      - maillage-prive:/amane/maillage-prive
+      - maillage:/amane/maillage
+    healthcheck:
+      test: ["CMD", "test", "-f", "/amane/maillage/membres.json"]
+      interval: 3s
+      timeout: 2s
+      # Le premier démarrage attend le portail.
+      retries: 200
+
+{% endif %}  amane-init:
     image: {{ images.orchestrateur }}
     container_name: amane-init
     # Root le temps de l'amorçage : il prépare les droits des volumes partagés.
     user: "0"
-    restart: "no"
+{% if durci %}    # Seules capacités gardées : remettre les volumes à leurs comptes (F4b).
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    read_only: true
+{% endif %}    restart: "no"
     networks: [amane]
     command:
       - init
       - -nom=${NODE_HOSTNAME}
       - -ip=${NODE_IP}
-      - -portail=${SAAS_URL}
-      - -jeton=${REGISTRATION_TOKEN}
-      - -dossier-secrets=/amane/secrets
+{% if maillage %}      - -maillage=/amane/maillage
+{% endif %}      - -portail=${SAAS_URL}
+{% if not durci %}      - -jeton=${REGISTRATION_TOKEN}
+{% endif %}      - -dossier-secrets=/amane/secrets
       - -dossier-haproxy=/amane/haproxy
-{% if application.base %}      # Lanceur statique de l'application (identifiants de sa base, étape 3).
+{% if durci %}      - -dossier-secrets-pgadmin=/amane/secrets-pgadmin
+      # Comptes non root des conteneurs : etcd, nœud, postgres (image Spilo).
+      - -proprietaire=/etcd-data=10003:10003
+      - -proprietaire=/volumes/noeud=10002:10002
+      - -proprietaire=/volumes/postgresql=101:103
+{% endif %}{% if application.base %}      # Lanceur statique de l'application (identifiants de sa base, étape 3).
       - -copier-binaire=/amane/bin
       - -dossier-secrets-application=/amane/secrets-application
 {% endif %}    environment:
-      # Autorité de l'éditeur : le portail est en HTTPS (S3b).
+{% if durci %}      # Hors de la ligne de commande, que `ps` montre à tous sur la machine (F3b).
+      AMANE_JETON: "${REGISTRATION_TOKEN}"
+{% endif %}      # Autorité de l'éditeur : le portail est en HTTPS (S3b).
       AMANE_CA_PEM_B64: "${AMANE_CA_PEM_B64:-}"
     volumes:
       - etcd-data:/etcd-data
       - etcd-conf:/amane/etcd
       - secrets:/amane/secrets
       - haproxy:/amane/haproxy
-{% if application.base %}      - amane-bin:/amane/bin
+{% if durci %}      - secrets-pgadmin:/amane/secrets-pgadmin
+      - node-data:/volumes/noeud
+      - pg-data:/volumes/postgresql
+{% endif %}{% if maillage %}      - maillage:/amane/maillage:ro
+{% endif %}{% if application.base %}      - amane-bin:/amane/bin
       - secrets-application:/amane/secrets-application
+{% endif %}{% if maillage %}    depends_on:
+      amane-maillage: { condition: service_healthy }
 {% endif %}
   amane-etcd:
     image: {{ images.etcd }}
@@ -77,16 +134,22 @@ services:
     restart: unless-stopped
     networks: [amane]
     # Configuration (ETCD_*) produite par l'amorçage.
-    command: ["sh", "-c", ". /amane/etcd/etcd.env && exec etcd"]
-    # Publiés sur l'IP de la machine seulement, pas sur toutes ses interfaces
+{% if durci %}    user: "10003:10003"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+{% endif %}    command: ["sh", "-c", ". /amane/etcd/etcd.env && exec etcd"]
+{% if maillage %}    # Aucun port publié (F2b) : etcd, sans authentification, n'est joint par
+    # les autres machines que dans le tunnel (amane-maillage).
+{% else %}    # Publiés sur l'IP de la machine seulement, pas sur toutes ses interfaces
     # (F2) : etcd n'a pas d'authentification, il ne doit être joint que par
     # les machines du cluster.
     ports:
       - "${NODE_IP:?NODE_IP absent du .env}:2379:2379"
       - "${NODE_IP:?NODE_IP absent du .env}:2380:2380"
-    volumes:
+{% endif %}    volumes:
       - etcd-data:/etcd-data
-      - etcd-conf:/amane/etcd
+      - etcd-conf:/amane/etcd{% if durci %}:ro{% endif %}
     healthcheck:
       test: ["CMD", "etcdctl", "endpoint", "health"]
       interval: 5s
@@ -100,13 +163,18 @@ services:
     container_name: amane-orchestrateur
     restart: unless-stopped
     networks: [amane]
-    command:
+{% if durci %}    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+{% endif %}    command:
       - -etcd-endpoints=amane-etcd:2379
       - -supervisor
       - -decouvrir
       - -patroni-scope=amane
       - -secrets=/amane/secrets/postgresql.env
-      - -haproxy-dossier=/amane/haproxy
+{% if durci %}      # Le seul mot de passe de pgAdmin, dans son volume (F1b).
+      - -secrets-pgadmin=/amane/secrets-pgadmin/pgadmin.env
+{% endif %}      - -haproxy-dossier=/amane/haproxy
       # Mode synchrone strict à partir de 3 serveurs (ADR-004, décision 2).
       - -synchrone-auto
 {% if application.base %}      # Rôle, base et identifiants de l'application hébergée (étape 3).
@@ -116,7 +184,8 @@ services:
     volumes:
       - secrets:/amane/secrets
       - haproxy:/amane/haproxy
-{% if application.base %}      - secrets-application:/amane/secrets-application
+{% if durci %}      - secrets-pgadmin:/amane/secrets-pgadmin
+{% endif %}{% if application.base %}      - secrets-application:/amane/secrets-application
 {% endif %}    depends_on:
       amane-etcd: { condition: service_healthy }
 
@@ -130,29 +199,38 @@ services:
     hostname: "${NODE_HOSTNAME}"
     restart: unless-stopped
     networks: [amane]
-    # Réplication et API Patroni, jointes par les autres serveurs : IP de la
+{% if durci %}    # Compte postgres de l'image, qui sait fonctionner sans root (F4b).
+    user: "101:103"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+{% endif %}{% if maillage %}    # Aucun port publié (F2b) : réplication et API Patroni passent par le tunnel.
+{% else %}    # Réplication et API Patroni, jointes par les autres serveurs : IP de la
     # machine seulement (F2).
     ports:
       - "${NODE_IP:?NODE_IP absent du .env}:5432:5432"
       - "${NODE_IP:?NODE_IP absent du .env}:8008:8008"
-    # Mots de passe du cluster, écrits par l'orchestrateur local.
+{% endif %}    # Mots de passe du cluster, écrits par l'orchestrateur local.
     command:
       - /bin/sh
       - -c
-      - until [ -f /amane/secrets/postgresql.env ]; do sleep 1; done; . /amane/secrets/postgresql.env; exec /bin/sh /launch.sh init
+      - until [ -f /amane/secrets/postgresql.env ]; do sleep 1; done; . /amane/secrets/postgresql.env; {% if maillage %}. /amane/maillage/maillage.env; {% endif %}exec /bin/sh /launch.sh init
     environment:
       SCOPE: amane
       PATRONI_NAME: "${NODE_HOSTNAME}"
       ETCD3_HOSTS: "amane-etcd:2379"
       PATRONI_RESTAPI_LISTEN: 0.0.0.0:8008
       PATRONI_POSTGRESQL_LISTEN: 0.0.0.0:5432
-      # Adresses annoncées aux autres machines : l'IP LAN, pas celle du
+{% if maillage %}      # Adresses annoncées aux autres machines : celles du tunnel, lues dans
+      # maillage.env (RESTAPI_CONNECT_ADDRESS, PG_CONNECT_ADDRESS).
+      # Connexions sans TLS admises : elles ne quittent la machine que dans le
+      # tunnel WireGuard (ADR-004, décision 6).
+{% else %}      # Adresses annoncées aux autres machines : l'IP LAN, pas celle du
       # conteneur (Spilo lit ces variables, et non les PATRONI_*).
       RESTAPI_CONNECT_ADDRESS: "${NODE_IP}:8008"
       PG_CONNECT_ADDRESS: "${NODE_IP}:5432"
-      # Connexions non chiffrées admises sur le réseau PME ; chiffrement entre
-      # machines : mesh WireGuard, étape 4 (ADR-004, décision 6).
-      ALLOW_NOSSL: "true"
+      # Connexions non chiffrées admises sur le réseau PME : en clair entre
+      # machines sans le maillage (F2b).
+{% endif %}      ALLOW_NOSSL: "true"
       SPILO_CONFIGURATION: |
         bootstrap:
           dcs:
@@ -172,7 +250,8 @@ services:
     volumes:
       - pg-data:/home/postgres/pgdata
       - secrets:/amane/secrets:ro
-    depends_on:
+{% if maillage %}      - maillage:/amane/maillage:ro
+{% endif %}    depends_on:
       amane-etcd: { condition: service_healthy }
 
   amane-haproxy:
@@ -180,7 +259,11 @@ services:
     container_name: amane-haproxy
     restart: unless-stopped
     networks: [amane{% if application %}, amane-application{% endif %}]
-    # Configuration écrite et rechargée par l'orchestrateur ; port 5000 joint
+{% if durci %}    # L'image tourne déjà sous le compte haproxy.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+{% endif %}    # Configuration écrite et rechargée par l'orchestrateur ; port 5000 joint
     # par les conteneurs de la machine uniquement (non publié).
     command:
       - sh
@@ -195,8 +278,14 @@ services:
     container_name: ss-node
     restart: unless-stopped
     networks: [amane{% if application %}, amane-application{% endif %}]
-    ports:
+{% if durci %}    user: "10002:10002"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+{% endif %}    ports:
       - "${WEB_PORT:-9001}:${WEB_PORT:-9001}"
+      # Console du nœud : un port à elle, donc une autre origine que l'application
+      # tierce pour le navigateur des administrateurs (APP-01).
+      - "${CONSOLE_PORT:-9002}:${CONSOLE_PORT:-9002}"
     # Données par HAProxy : le nœud écrit toujours sur le primaire du moment,
     # quelle que soit sa machine. Son rôle, il le lit dans Patroni
     # (PATRONI_URL) : garde de quorum en lecture et fencing par la timeline
@@ -208,6 +297,7 @@ services:
     environment:
       SS_NODE_DIR: /data
       WEB_PORT: "${WEB_PORT:-9001}"
+      CONSOLE_PORT: "${CONSOLE_PORT:-9002}"
       TENANT_ID: "${TENANT_ID:-{{ tenant.id }}}"
       REGISTRATION_TOKEN: "${REGISTRATION_TOKEN}"
       RELAY_URL: "${RELAY_URL:-{{ relay_url }}}"
@@ -287,29 +377,39 @@ services:
     profiles: ["outils"]
     restart: "no"
     networks: [amane]
-    ports: ["127.0.0.1:5050:80"]
+{% if durci %}    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # Portée par le binaire Python de l'image : sans elle, il ne s'exécute pas.
+    cap_add: [NET_BIND_SERVICE]
+{% endif %}    ports: ["127.0.0.1:5050:80"]
     entrypoint:
       - /bin/sh
       - -c
-      - until [ -f /amane/secrets/postgresql.env ]; do sleep 1; done; export PGADMIN_DEFAULT_PASSWORD="$$(. /amane/secrets/postgresql.env && printf %s "$$PGADMIN_DEFAULT_PASSWORD")"; exec /entrypoint.sh
-    environment:
+{% if durci %}      - until [ -f /amane/secrets-pgadmin/pgadmin.env ]; do sleep 1; done; export PGADMIN_DEFAULT_PASSWORD="$$(. /amane/secrets-pgadmin/pgadmin.env && printf %s "$$PGADMIN_DEFAULT_PASSWORD")"; exec /entrypoint.sh
+{% else %}      - until [ -f /amane/secrets/postgresql.env ]; do sleep 1; done; export PGADMIN_DEFAULT_PASSWORD="$$(. /amane/secrets/postgresql.env && printf %s "$$PGADMIN_DEFAULT_PASSWORD")"; exec /entrypoint.sh
+{% endif %}    environment:
       PGADMIN_DEFAULT_EMAIL: "${PGADMIN_EMAIL:-admin@pme-amane.com}"
       PGADMIN_CONFIG_SERVER_MODE: "True"
       PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "True"
     volumes:
       - pgadmin-data:/var/lib/pgadmin
-      - secrets:/amane/secrets:ro
-    depends_on: [amane-haproxy]
+{% if durci %}      # Son seul mot de passe, jamais ceux du cluster (F1b).
+      - secrets-pgadmin:/amane/secrets-pgadmin:ro
+{% else %}      - secrets:/amane/secrets:ro
+{% endif %}    depends_on: [amane-haproxy]
 
 volumes:
-  etcd-data:
+{% if maillage %}  maillage-prive:
+  maillage:
+{% endif %}  etcd-data:
   etcd-conf:
   secrets:
   haproxy:
   pg-data:
   node-data:
   pgadmin-data:
-{% if application.base %}  amane-bin:
+{% if durci %}  secrets-pgadmin:
+{% endif %}{% if application.base %}  amane-bin:
   secrets-application:
 {% endif %}{% for v in application.volumes %}  {{ v.cle }}:
 {% endfor %}{% endautoescape %}

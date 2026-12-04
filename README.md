@@ -101,7 +101,7 @@ L'image d'un SaaS externe est poussée dans le même registre, puis déclarée d
 
 ### Installer une PME
 
-La PME télécharge depuis son espace (`/bienvenue`) l'installeur Linux ou Windows de chaque **serveur**, et celui du **témoin**. Les serveurs suivants reçoivent la DEK par enrôlement : console du premier serveur, `/amane/admin/enrolement`, puis `ss-node enroler` sur le nouveau. Le détail des URL et des ports est dans [`ACCES-INTERFACES.md`](ACCES-INTERFACES.md).
+La PME télécharge depuis son espace (`/bienvenue`) l'installeur Linux ou Windows de chaque **serveur**, et celui du **témoin**. Les serveurs suivants reçoivent la DEK par enrôlement : console du premier serveur (`https://<serveur>:9002/amane/admin/enrolement`), puis la commande `ss-node enroler` qu'elle affiche, sur le nouveau. Le détail des URL et des ports est dans [`ACCES-INTERFACES.md`](ACCES-INTERFACES.md).
 
 ## 6. Tests
 

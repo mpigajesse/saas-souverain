@@ -29,7 +29,7 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { downloadInstallerUrl, getEspacePme, normalizeApiError, regenererMonJeton } from '../api/client'
-import { NODE_ROLE_LABELS, PLAN_LABELS, isDeviceOnline } from '../types/index'
+import { NODE_ROLE_LABELS, PLAN_LABELS, adressesNoeud, isDeviceOnline } from '../types/index'
 import type { Device, EspacePme } from '../types/index'
 import StatusBadge from '../components/StatusBadge'
 import EtatsNoeud from '../components/EtatsNoeud'
@@ -109,6 +109,7 @@ function MachineIcon({ os, size, color }: { os: string; size: number; color: str
 function DeviceCard({ device }: { device: Device }) {
   const online = isDeviceOnline(device)
   const roleLabel = NODE_ROLE_LABELS[device.node_role] ?? device.node_role
+  const adresses = adressesNoeud(device)
 
   return (
     <div
@@ -191,9 +192,9 @@ function DeviceCard({ device }: { device: Device }) {
       </div>
 
       <div style={{ marginTop: '4px' }}>
-        {device.web_addr ? (
+        {adresses ? (
           <a
-            href={`http://${device.web_addr}/`}
+            href={adresses.application}
             target="_blank"
             rel="noopener noreferrer"
             style={{
@@ -231,6 +232,16 @@ function DeviceCard({ device }: { device: Device }) {
           >
             {device.node_addr ? 'Démarrage en cours…' : 'En attente d\'enregistrement'}
           </span>
+        )}
+        {adresses?.certificat && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginTop: '10px', fontSize: '0.78rem' }}>
+            <a href={adresses.certificat} target="_blank" rel="noopener noreferrer">
+              Connexion chiffrée : préparer ce poste
+            </a>
+            <a href={adresses.console} target="_blank" rel="noopener noreferrer">
+              Console d'administration
+            </a>
+          </div>
         )}
       </div>
     </div>

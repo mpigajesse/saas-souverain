@@ -4,7 +4,7 @@
 //!
 //! 1. sur un serveur qui détient la DEK, un administrateur génère un code à
 //!    usage unique dans la console du nœud (`/amane/admin/enrolement`) ;
-//! 2. sur le nouveau serveur, il lance `ss-node enroler --depuis … --code …` ;
+//! 2. sur le nouveau serveur, il lance `ss-node enroler --depuis … --empreinte … --code …` ;
 //! 3. le premier scelle la DEK pour la clé publique du second
 //!    (`DevicePublicKey::seal_dek`) : seul le nouveau serveur peut l'ouvrir,
 //!    elle ne circule jamais en clair.

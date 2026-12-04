@@ -246,7 +246,7 @@ pub async fn sauvegarder(dek: &Dek, cible: &Cible, base: &str) -> Result<(String
     fichier.write_all(entete_bytes).await?;
 
     let mut enfant = Command::new("pg_dump")
-        .args(["--format=custom", "--no-owner", "--dbname", &url_base(cible, base)])
+        .args(["--format=custom", "--dbname", &url_base(cible, base)])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -351,6 +351,13 @@ impl Stream for FileStream {
     }
 }
 
+/// Options de `pg_restore`. Surtout pas `--no-owner` : exécutée par le
+/// superutilisateur, la restauration lui donnerait toutes les tables, et ni le
+/// nœud ni l'application hébergée n'auraient plus accès à leurs données
+/// (REST-01). L'archive porte les propriétaires d'origine, même celles faites
+/// avec `pg_dump --no-owner`, sans effet sur ce format.
+const OPTIONS_RESTAURATION: [&str; 2] = ["--clean", "--if-exists"];
+
 /// Récupère, vérifie, déchiffre et restaure une base depuis le relais.
 /// Renvoie la date de la sauvegarde restaurée.
 pub async fn restaurer(dek: &Dek, cible: &Cible, base: &str, jour: u32) -> Result<NaiveDate> {
@@ -367,7 +374,8 @@ pub async fn restaurer(dek: &Dek, cible: &Cible, base: &str, jour: u32) -> Resul
     let (date, export) = deballer(dek, &blob, cible.tenant_id, base, jour)?;
 
     let mut enfant = Command::new("pg_restore")
-        .args(["--clean", "--if-exists", "--no-owner", "--dbname", &url_base(cible, base)])
+        .args(OPTIONS_RESTAURATION)
+        .args(["--dbname", &url_base(cible, base)])
         .stdin(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -406,6 +414,14 @@ mod tests {
         assert_eq!(bases_pour(Some("application")), vec!["amane", "application"]);
         // Aucun autre nom : la variable ne choisit pas une base arbitraire.
         assert_eq!(bases_pour(Some("postgres")), vec!["amane"]);
+    }
+
+    #[test]
+    fn la_restauration_rend_les_tables_a_leur_proprietaire() {
+        // Preuve sur PostgreSQL : docs/tests/artifacts-securite/rest-01.txt.
+        for option in OPTIONS_RESTAURATION {
+            assert!(!["--no-owner", "-O", "--no-acl", "-x"].contains(&option), "{option}");
+        }
     }
 
     #[test]
