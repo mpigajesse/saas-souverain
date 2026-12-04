@@ -112,6 +112,10 @@ func TestHA02MutexForceRight(t *testing.T) {
 	if _, err := cli.Put(ctx, "/service/"+scope+"/leader", "primary-test"); err != nil {
 		t.Fatal(err)
 	}
+	// Seule une réplique inscrite ici par Patroni peut être promue (ADR-006).
+	if _, err := cli.Put(ctx, "/service/"+scope+"/sync", `{"leader":"primary-test","sync_standby":"standby-a,standby-b"}`); err != nil {
+		t.Fatal(err)
+	}
 
 	// Deux superviseurs, chacun agent local de son standby, voient le même
 	// primary mort. Le mutex force-right ne doit laisser qu'un seul agir.

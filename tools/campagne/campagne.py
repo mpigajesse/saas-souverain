@@ -435,6 +435,9 @@ def lancer(c, o):
     ratages = 0
     for i, nom in enumerate(suite, 1):
         essai = f"{nom}-{i:03d}"
+        # En base, le nom porte la date : deux campagnes sur le même cluster
+        # produiraient sinon les mêmes identifiants, refusés comme doublons.
+        marque = f"{racine.name}-{essai}"
         dossier, depuis = racine / essai, time.time()
         dossier.mkdir()
         # Un superviseur attend 30 s entre deux bascules forcées : une panne
@@ -445,14 +448,14 @@ def lancer(c, o):
             c.attendre_sain()
             c.preparer()
             try:
-                mesures = SCENARIOS[nom](c, essai, o)
+                mesures = SCENARIOS[nom](c, marque, o)
             except Echec as e:
                 mesures = {"echec": str(e)}
                 c.attendre_sain()
             time.sleep(5)
             mesures["fins"] = {m: c.heure(m) for m in c.serveurs}
             c.arreter_ecritures()
-            analyser(c, essai, mesures, dossier)
+            analyser(c, marque, mesures, dossier)
         except (Echec, subprocess.TimeoutExpired) as e:
             mesures.setdefault("echec", str(e))
             mesures["arret"] = True
