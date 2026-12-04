@@ -23,15 +23,13 @@ import (
 type fakePatroni struct {
 	mu         sync.Mutex
 	role       string
-	syncState  string
 	down       bool
 	failedOver chan map[string]any
 }
 
-func newFakePatroni(role, syncState string) *fakePatroni {
+func newFakePatroni(role string) *fakePatroni {
 	return &fakePatroni{
 		role:       role,
-		syncState:  syncState,
 		failedOver: make(chan map[string]any, 4),
 	}
 }
@@ -45,7 +43,7 @@ func (f *fakePatroni) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"role": f.role, "sync_state": f.syncState})
+		json.NewEncoder(w).Encode(map[string]string{"role": f.role})
 		return
 	}
 	if r.URL.Path == "/failover" && r.Method == http.MethodPost {
@@ -93,14 +91,17 @@ func TestSupervisorAgainstEtcd(t *testing.T) {
 	cli.Delete(ctx, supervisorKey, clientv3.WithPrefix())
 	cli.Delete(ctx, "/service/"+scope+"/", clientv3.WithPrefix())
 
-	primary := newFakePatroni("primary", "")
-	standby := newFakePatroni("replica", "sync")
+	primary := newFakePatroni("primary")
+	standby := newFakePatroni("replica")
 	srvP := httptest.NewServer(primary)
 	srvS := httptest.NewServer(standby)
 	defer srvP.Close()
 	defer srvS.Close()
 
 	if _, err := cli.Put(ctx, "/service/"+scope+"/leader", "primary-test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.Put(ctx, "/service/"+scope+"/sync", `{"leader":"primary-test","sync_standby":"standby-test"}`); err != nil {
 		t.Fatal(err)
 	}
 
@@ -192,14 +193,17 @@ func TestSupervisorPartitionGuardAgainstEtcd(t *testing.T) {
 	cli.Delete(ctx, supervisorKey, clientv3.WithPrefix())
 	cli.Delete(ctx, "/service/"+scope+"/", clientv3.WithPrefix())
 
-	primary := newFakePatroni("primary", "")
-	standby := newFakePatroni("replica", "sync")
+	primary := newFakePatroni("primary")
+	standby := newFakePatroni("replica")
 	srvP := httptest.NewServer(primary)
 	srvS := httptest.NewServer(standby)
 	defer srvP.Close()
 	defer srvS.Close()
 
 	if _, err := cli.Put(ctx, "/service/"+scope+"/leader", "primary-test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.Put(ctx, "/service/"+scope+"/sync", `{"leader":"primary-test","sync_standby":"standby-test"}`); err != nil {
 		t.Fatal(err)
 	}
 
@@ -294,4 +298,50 @@ func TestSupervisorPartitionGuardAgainstEtcd(t *testing.T) {
 	defer cclean()
 	cli.Delete(clean, supervisorKey, clientv3.WithPrefix())
 	cli.Delete(clean, "/service/"+scope+"/", clientv3.WithPrefix())
+}
+
+// TestVerrouConserveSiSynchronesChangent — intégration (etcd réel) : le verrou
+// n'est libéré que si la liste des répliques synchrones est celle qui a servi à
+// choisir le candidat. Sinon une réplique déjà écartée serait promue (V2).
+func TestVerrouConserveSiSynchronesChangent(t *testing.T) {
+	endpoints := os.Getenv("AMANE_TEST_ETCD")
+	if endpoints == "" {
+		t.Skip("AMANE_TEST_ETCD non défini — intégration etcd réelle ignorée")
+	}
+	cli, err := consensus.NewClient([]string{endpoints})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	ctx := context.Background()
+	s := New(Config{Scope: "amane-test-verrou"}, quietLogger())
+	s.cli = cli
+	prefixe := "/service/amane-test-verrou/"
+	cli.Delete(ctx, prefixe, clientv3.WithPrefix())
+	defer cli.Delete(ctx, prefixe, clientv3.WithPrefix())
+	poser := func(cle, v string) {
+		if _, err := cli.Put(ctx, prefixe+cle, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	poser("leader", "a")
+	poser("sync", `{"leader":"a","sync_standby":"b, c"}`)
+	noms, rev, err := s.repliquesSynchrones(ctx)
+	if err != nil || !noms["b"] || !noms["c"] || noms["a"] {
+		t.Fatalf("répliques synchrones : %v (%v)", noms, err)
+	}
+	poser("sync", `{"leader":"a","sync_standby":null}`)
+	if err := s.releasePatroniLock(ctx, "a", rev); err == nil {
+		t.Fatal("verrou libéré alors que la liste synchrone a changé")
+	}
+	if r, _ := cli.Get(ctx, prefixe+"leader"); r.Count != 1 {
+		t.Fatal("le verrou du primaire a disparu")
+	}
+	noms, rev, err = s.repliquesSynchrones(ctx)
+	if err != nil || len(noms) != 0 {
+		t.Fatalf("aucune réplique synchrone attendue : %v (%v)", noms, err)
+	}
+	if err := s.releasePatroniLock(ctx, "a", rev); err != nil {
+		t.Fatalf("libération refusée à tort : %v", err)
+	}
 }

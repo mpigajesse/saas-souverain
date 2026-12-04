@@ -2,9 +2,12 @@ package supervisor
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
@@ -50,6 +53,14 @@ type Supervisor struct {
 	forceMtx  *concurrency.Mutex
 	forceHeld bool
 	coolUntil time.Time
+
+	vusOK map[string]reponse // dernière réponse REST des nœuds dont on est l'agent
+}
+
+// reponse est une réponse REST réussie et son heure.
+type reponse struct {
+	st patroniStatus
+	a  time.Time
 }
 
 // New crée un superviseur (config values zero → défauts ; service non lancé).
@@ -64,6 +75,7 @@ func New(cfg Config, logger *slog.Logger) *Supervisor {
 		http:   &http.Client{},
 		nodeID: nodeIDFromEnv(),
 		det:    newDetector(&cfg),
+		vusOK:  make(map[string]reponse),
 	}
 }
 
@@ -130,23 +142,28 @@ func (s *Supervisor) tick(ctx context.Context) {
 		s.refreshNodes(ctx)
 	}
 
+	synchrones, revSync, err := s.repliquesSynchrones(ctx)
+	if err != nil {
+		s.det.reset()
+		s.logger.Warn("état synchrone illisible — pas de décision ce tick", "err", err)
+		return
+	}
+
 	now := time.Now()
 	snap := snapshot{now: now, leader: leader, nodes: make(map[string]nodeHealth, len(s.cfg.Nodes))}
 
 	for i := range s.cfg.Nodes {
 		n := &s.cfg.Nodes[i]
 		st, ok := s.probePatroni(ctx, n)
-		h := nodeHealth{restOK: ok, hbPrimary: false}
-		if ok {
-			h.role, h.sync = st.Role, st.SyncState
-		}
+		h := nodeHealth{restOK: ok, role: st.Role, sync: synchrones[n.Name]}
 		// Publication du heartbeat local : le superviseur n'est l'agent heartbeat
 		// QUE de son membre LOCAL (deployé sur le nœud), sinon il supprimerait le
 		// heartbeat du primary quand SON lien REST tombe — la garde anti-partition
 		// serait inopérante en déploiement 3 nœuds. LocalNode vide = mode mono-hôte
 		// (agent de tous les nœuds sondables, tests).
 		if s.cfg.LocalNode == "" || n.Name == s.cfg.LocalNode {
-			s.hb.publish(n.Name, st, ok, now)
+			stHB, vivant := s.battementLocal(ctx, n, st, ok, now)
+			s.hb.publish(n.Name, stHB, vivant, now)
 		}
 		if n.Name == leader && leader != "" {
 			h.hbPrimary = s.hb.leaderAlive(n.Name, s.cfg.HeartbeatTTL, now)
@@ -202,7 +219,7 @@ func (s *Supervisor) tick(ctx context.Context) {
 	// SAFE : l'agent heartbeat du nœud est confirmé stale — le nœud n'est plus
 	// en vie pour se battre — puis on déclenche /failover sans spécifier leader
 	// (faire = qui promouvrait via un switchover exigerait l'ancien joignable).
-	if err := s.releasePatroniLock(ctx, act.leader); err != nil {
+	if err := s.releasePatroniLock(ctx, act.leader, revSync); err != nil {
 		s.logger.Error("lock Patroni non libéré", "leader", act.leader, "err", err)
 		s.det.reset()
 		return
@@ -241,9 +258,57 @@ func (s *Supervisor) refreshNodes(ctx context.Context) {
 	s.cfg.Nodes = nodes
 }
 
+// battementLocal décide de ce que l'agent publie pour son nœud. Un Patroni qui
+// ne répond plus à temps mais dont le port accepte encore les connexions est
+// figé, pas mort (machine chargée, disque lent) : son dernier rôle reste publié
+// pendant RestGrace. Sans ce délai, un silence d'une seconde suffisait à faire
+// basculer un primaire sain (constaté sur de vrais PC le 2026-12-03). Port
+// refusé ou injoignable : le battement est retiré tout de suite.
+func (s *Supervisor) battementLocal(ctx context.Context, n *Node, st patroniStatus, ok bool, now time.Time) (patroniStatus, bool) {
+	if ok {
+		s.vusOK[n.Name] = reponse{st: st, a: now}
+		return st, true
+	}
+	vu, connu := s.vusOK[n.Name]
+	if !st.muet || !connu || now.Sub(vu.a) > s.cfg.RestGrace || !s.connexionAcceptee(ctx, n) {
+		return st, false
+	}
+	s.logger.Warn("API Patroni locale lente — battement maintenu", "node", n.Name, "silence_ms", now.Sub(vu.a).Milliseconds())
+	return vu.st, true
+}
+
+// repliquesSynchrones lit la clé /sync de Patroni : les répliques qui portent
+// toutes les écritures acquittées. La révision renvoyée (0 si la clé n'existe
+// pas) sert à vérifier que cette liste n'a pas changé au moment d'agir.
+func (s *Supervisor) repliquesSynchrones(ctx context.Context) (map[string]bool, int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, etcdWriteTimeout)
+	defer cancel()
+	resp, err := s.cli.Get(ctx, s.cleSync())
+	if err != nil || resp.Count == 0 {
+		return nil, 0, err
+	}
+	var v struct {
+		Synchrones string `json:"sync_standby"`
+	}
+	if err := json.Unmarshal(resp.Kvs[0].Value, &v); err != nil {
+		return nil, 0, err
+	}
+	noms := make(map[string]bool)
+	for _, nom := range strings.Split(v.Synchrones, ",") {
+		if nom = strings.TrimSpace(nom); nom != "" {
+			noms[nom] = true
+		}
+	}
+	return noms, resp.Kvs[0].ModRevision, nil
+}
+
+func (s *Supervisor) cleSync() string { return "/service/" + s.cfg.Scope + "/sync" }
+
 // releasePatroniLock supprime la clé leader de Patroni (le lock) dans etcd.
 // Patroni promeut dès que le cluster est déverrouillé, sans attendre la lease.
-func (s *Supervisor) releasePatroniLock(ctx context.Context, leader string) error {
+// La suppression est refusée si la liste des répliques synchrones a changé
+// depuis sa lecture : le candidat choisi pourrait ne plus être à jour.
+func (s *Supervisor) releasePatroniLock(ctx context.Context, leader string, revSync int64) error {
 	key := "/service/" + s.cfg.Scope + "/leader"
 	// Délai d'écriture etcd, et non de sonde REST : juste après une partition,
 	// le client etcd doit parfois changer de membre avant que la suppression
@@ -251,11 +316,17 @@ func (s *Supervisor) releasePatroniLock(ctx context.Context, leader string) erro
 	// bascule retombait sur le ttl de Patroni (~20 s) — constaté en laboratoire.
 	ctx, cancel := context.WithTimeout(ctx, etcdWriteTimeout)
 	defer cancel()
-	resp, err := s.cli.Delete(ctx, key)
+	resp, err := s.cli.Txn(ctx).
+		If(clientv3.Compare(clientv3.ModRevision(s.cleSync()), "=", revSync)).
+		Then(clientv3.OpDelete(key)).
+		Commit()
 	if err != nil {
 		return err
 	}
-	if resp.Deleted == 0 {
+	if !resp.Succeeded {
+		return errors.New("répliques synchrones modifiées entre-temps")
+	}
+	if resp.Responses[0].GetResponseDeleteRange().Deleted == 0 {
 		s.logger.Warn("lock Patroni déjà libéré par ailleurs", "leader", leader)
 	}
 	return nil

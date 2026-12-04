@@ -6,7 +6,7 @@ import "time"
 type nodeHealth struct {
 	restOK    bool
 	role      string // primary / replica (peut être vide si down)
-	sync      string // sync_state vu au REST (sync/async/potential)
+	sync      bool   // réplique synchrone selon la clé /sync de Patroni dans etcd
 	hbPrimary bool   // le heartbeat etcd du nœud le déclare primary (frais) ?
 }
 
@@ -44,22 +44,18 @@ func isReplicaSuitable(h nodeHealth) bool {
 	return h.restOK && h.role == "replica"
 }
 
-// pickCandidate choisit le candidat à promouvoir : un réplica en sync_state
-// sync (zéro perte garantie), sinon tout réplica joignable. "" si aucun.
+// pickCandidate choisit le candidat à promouvoir : une réplique joignable ET
+// synchrone selon Patroni. "" si aucune. Une réplique non synchrone n'est jamais
+// retenue : il peut lui manquer des écritures déjà acquittées, et Patroni admet
+// de la promouvoir sur un POST /failover. Mieux vaut un service arrêté qu'une
+// perte silencieuse ; l'humain garde `patronictl failover`.
 func pickCandidate(nodes map[string]nodeHealth, leader string) string {
-	best := ""
 	for name, h := range nodes {
-		if name == leader || !isReplicaSuitable(h) {
-			continue
-		}
-		if h.sync == "sync" {
+		if name != leader && isReplicaSuitable(h) && h.sync {
 			return name
 		}
-		if best == "" {
-			best = name
-		}
 	}
-	return best
+	return ""
 }
 
 // tick rend la décision du détecteur. Règles (garde-fous AGENTS.md) :
@@ -95,7 +91,7 @@ func (d *detector) tick(s snapshot) action {
 
 	candidate := pickCandidate(s.nodes, leader)
 	if candidate == "" {
-		act.reason = "leader suspecté mort mais aucun candidat joignable"
+		act.reason = "leader suspecté mort mais aucune réplique synchrone joignable"
 		return act
 	}
 	act.candidate = candidate

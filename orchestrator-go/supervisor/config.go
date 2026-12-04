@@ -22,6 +22,7 @@ type Config struct {
 	ProbeInterval time.Duration // cadence de sondage REST Patroni
 	ProbeTimeout  time.Duration // timeout d'un probe REST
 	HeartbeatTTL  time.Duration // staleness etcd (réécriture du nœud) au-delà de qui on suspecte un crash
+	RestGrace     time.Duration // silence toléré d'un Patroni local figé mais vivant (voir battementLocal)
 	StaleConfirm  int           // ticks consécutifs de suspicion avant de forcer (> 0)
 	LockTTL       time.Duration // lease du lock « droit de forcer » (élection du superviseur actif)
 	CoolDown      time.Duration // pause après un forçage
@@ -41,6 +42,9 @@ func (c *Config) Defaults() {
 	}
 	if c.HeartbeatTTL <= 0 {
 		c.HeartbeatTTL = 2 * time.Second
+	}
+	if c.RestGrace <= 0 {
+		c.RestGrace = 5 * time.Second
 	}
 	if c.StaleConfirm <= 0 {
 		c.StaleConfirm = 2

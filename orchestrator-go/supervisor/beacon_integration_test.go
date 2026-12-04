@@ -67,3 +67,33 @@ func TestHeartbeatSessionRecreatedAfterLeaseLoss(t *testing.T) {
 		t.Fatal("la session morte n'a pas été remplacée")
 	}
 }
+
+// TestFraicheurSansHorlogeCommune : un battement réécrit est frais même si
+// l'horloge de son auteur retarde de 10 min ; un battement figé ne l'est plus
+// après ttl, même si son auteur est en avance.
+func TestFraicheurSansHorlogeCommune(t *testing.T) {
+	endpoints := os.Getenv("AMANE_TEST_ETCD")
+	if endpoints == "" {
+		t.Skip("AMANE_TEST_ETCD non défini — intégration etcd réelle ignorée")
+	}
+	cli, err := consensus.NewClient([]string{endpoints})
+	if err != nil {
+		t.Fatalf("client etcd: %v", err)
+	}
+	defer cli.Close()
+	const name = "noeud-test-horloge"
+	const ttl = 2 * time.Second
+	w := newHBWriter(cli, quietLogger(), 30*time.Second)
+	defer w.close()
+	t0 := time.Now()
+	for i, decalage := range []time.Duration{-10 * time.Minute, 10 * time.Minute} {
+		lu := t0.Add(time.Duration(i) * time.Minute)
+		w.publish(name, patroniStatus{Role: "primary"}, true, lu.Add(decalage))
+		if !w.leaderAlive(name, ttl, lu) {
+			t.Fatalf("décalage %v : battement récent jugé périmé", decalage)
+		}
+		if w.leaderAlive(name, ttl, lu.Add(ttl+time.Second)) {
+			t.Fatalf("décalage %v : battement figé jugé frais", decalage)
+		}
+	}
+}
