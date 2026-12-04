@@ -90,7 +90,12 @@ V4 et V7 ont des corrections sur `correctifs-securite` : voir [`BILAN-ET-FUSION.
 
 ## 3. À remplir : le banc, une machine et un VPS
 
-Version testée : `________` · Machine : `________` (processeur, disque, mémoire) · VPS : `________` · Dates : `________`
+Version testée : `fd47914` · Machine : `PC 8 cœurs, 38 Go RAM, KVM ; VM sur /mnt/data` · VPS : `Debian partagé 4 vCPU / 7,6 Go (ports dédiés 10443) ` · Dates : `2026-12-04 →`
+
+Installation (voir les adaptations de `INSTALLATION.md`, § notes du banc) : **réussie**. Les 3 VM
+(amane-m1/.12 serveurs, amane-m3 témoin) et le VPS éditeur (pile isolée) sont installés ; le maillage
+WireGuard relie les 3 machines (etcd et Patroni passent par `amane-maillage`). `campagne.py controler` :
+« Inventaire correct, cluster sain, primaire : amane-m1 ».
 
 | Test | Passages | Pire valeur | Verdict | Preuve |
 |---|---|---|---|---|

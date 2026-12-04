@@ -194,3 +194,25 @@ commandes du moniteur QEMU : `system_reset` ou `quit` pour couper, `set_link n0 
 Cette procédure est écrite à partir du code et des installeurs. Les commandes du VPS, du tunnel et de `virt-install`
 n'ont **pas** été exécutées ensemble : le poste où elle a été rédigée n'a pas KVM. Corrige ce fichier au fur et à mesure,
 c'est le premier livrable.
+
+## Notes du banc 2026-12-04 (adaptations validées)
+
+Ce que l'exécution réelle a imposé, à reporter ici :
+
+1. **VPS partagé** : l'éditeur ne monopolise pas 443/8443 du VPS. Sur le VPS, la pile éditeur écoute en
+   `127.0.0.1:` sur des ports dédiés — 10443 (portail https), 18443 (relais tls), 15000 (registre http),
+   15001 (registre publication), 12000 (backend), 16000 (relais direct). Sans Prometheus/Grafana.
+2. **Tunnel** : les PME joignent l'éditeur en `192.168.122.1:443/:8443`. Un `docker run --net=host alpine/socat`
+   écoute ces deux ports et les renvoie vers un tunnel SSH (`ssh -F /dev/null -L 127.0.0.1:11043:127.0.0.1:10443`,
+   **jamais `-o ClearAllForwardings`** : il efface aussi les `-L`). Vérifier : `curl -sk https://192.168.122.1/api/auth/csrf/` → 200.
+3. **Caddy en conteneur, site sinon une IP** : caddy choisit le certificat selon l'IP de connexion (celle du
+   conteneur), pas celle du site → `tlsv1 alert internal error` avec les clients modernes. Correctif : ajouter
+   `default_sni 192.168.122.1` dans le bloc global du Caddyfile déployé.
+4. **Root-less** : `virt-install --cloud-init user-data=…` (pas de `cloud-localds`), disques qcow2 sur `/mnt/data`,
+   réseau libvirt `default` (virbr0 reste DOWN tant qu'aucune VM n'est attachée, l'IP 192.168.122.1 reste servie par l'hôte).
+5. **Pulls Docker dans la VM** : limiter la parallélisation (`/etc/docker/daemon.json` :
+   `{"max-concurrent-downloads": 2, "max-download-attempts": 6}`), sinon 64 connexions TLS simultanées étouffent le tunnel SSH.
+6. **Relais** : intégré au compose éditeur (caddy `reverse_proxy ss-relay:8080`), pas de `host.docker.internal`
+   (le relais n'est publié que sur 127.0.0.1).
+7. `MAILLAGE_WIREGUARD=True` au `MAILLAGE` : le code de cluster est créé par le premier serveur et saisi sur les
+   autres (`AMANE_CODE_CLUSTER` ou invite) ; le jeton d'enregistrement du tenant est embarqué dans l'installeur.
