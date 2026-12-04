@@ -1,0 +1,45 @@
+{
+ "machines": {
+  "amane-m1": {
+   "role": "serveur",
+   "acces": "ssh -i ~/.ssh/amane-campagne -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 root@192.168.122.11",
+   "etcd": "amane-etcd",
+   "membre": "amane-m1",
+   "pg": "amane-postgresql",
+   "orchestrateur": "amane-orchestrateur",
+   "cible": "amane-haproxy:5000",
+   "couper": "virsh -c qemu:///system destroy amane-m1",
+   "allumer": "virsh -c qemu:///system start amane-m1",
+   "isoler": "virsh -c qemu:///system domif-setlink amane-m1 52:54:00:77:00:11 down",
+   "reconnecter": "virsh -c qemu:///system domif-setlink amane-m1 52:54:00:77:00:11 up",
+   "figer": "virsh -c qemu:///system suspend amane-m1",
+   "reprendre": "virsh -c qemu:///system resume amane-m1"
+  },
+  "amane-m2": {
+   "role": "serveur",
+   "acces": "ssh -i ~/.ssh/amane-campagne -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 root@192.168.122.12",
+   "etcd": "amane-etcd",
+   "membre": "amane-m2",
+   "pg": "amane-postgresql",
+   "orchestrateur": "amane-orchestrateur",
+   "cible": "amane-haproxy:5000",
+   "couper": "virsh -c qemu:///system destroy amane-m2",
+   "allumer": "virsh -c qemu:///system start amane-m2",
+   "isoler": "virsh -c qemu:///system domif-setlink amane-m2 52:54:00:77:00:12 down",
+   "reconnecter": "virsh -c qemu:///system domif-setlink amane-m2 52:54:00:77:00:12 up",
+   "figer": "virsh -c qemu:///system suspend amane-m2",
+   "reprendre": "virsh -c qemu:///system resume amane-m2"
+  },
+  "amane-m3": {
+   "role": "temoin",
+   "acces": "ssh -i ~/.ssh/amane-campagne -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 root@192.168.122.13",
+   "etcd": "amane-etcd",
+   "couper": "virsh -c qemu:///system destroy amane-m3",
+   "allumer": "virsh -c qemu:///system start amane-m3",
+   "isoler": "virsh -c qemu:///system domif-setlink amane-m3 52:54:00:77:00:13 down",
+   "reconnecter": "virsh -c qemu:///system domif-setlink amane-m3 52:54:00:77:00:13 up",
+   "figer": "virsh -c qemu:///system suspend amane-m3",
+   "reprendre": "virsh -c qemu:///system resume amane-m3"
+  }
+ }
+}

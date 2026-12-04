@@ -97,3 +97,8 @@ AGENTS.md
 
 # Procédure de test du banc : contient mot de passe et jetons d'enregistrement
 PROCEDURE-TESTS.md
+
+# Campagne de viabilite : inventaire local et releves bruts (docs/tests/viabilite)
+tools/campagne/inventaire.json
+/resultats/
+tools/campagne/resultats/
