@@ -126,6 +126,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 
 // tick : une itération — sondage REST, publication du heartbeat local, évaluation.
 func (s *Supervisor) tick(ctx context.Context) {
+	s.rendreDroitDeForcer(time.Now())
 	// Garde : etcd doit être joignable pour toute décision.
 	leaderKey := "/service/" + s.cfg.Scope + "/leader"
 	lresp, err := s.cli.Get(ctx, leaderKey)
@@ -138,6 +139,7 @@ func (s *Supervisor) tick(ctx context.Context) {
 	if lresp.Count > 0 {
 		leader = string(lresp.Kvs[0].Value)
 	}
+	verrou := leader // détenteur du verrou Patroni, "" si la clé n'existe pas
 	if s.cfg.Discover {
 		s.refreshNodes(ctx)
 	}
@@ -219,7 +221,7 @@ func (s *Supervisor) tick(ctx context.Context) {
 	// SAFE : l'agent heartbeat du nœud est confirmé stale — le nœud n'est plus
 	// en vie pour se battre — puis on déclenche /failover sans spécifier leader
 	// (faire = qui promouvrait via un switchover exigerait l'ancien joignable).
-	if err := s.releasePatroniLock(ctx, act.leader, revSync); err != nil {
+	if err := s.releasePatroniLock(ctx, verrou, revSync); err != nil {
 		s.logger.Error("lock Patroni non libéré", "leader", act.leader, "err", err)
 		s.det.reset()
 		return
@@ -307,9 +309,15 @@ func (s *Supervisor) cleSync() string { return "/service/" + s.cfg.Scope + "/syn
 // releasePatroniLock supprime la clé leader de Patroni (le lock) dans etcd.
 // Patroni promeut dès que le cluster est déverrouillé, sans attendre la lease.
 // La suppression est refusée si la liste des répliques synchrones a changé
-// depuis sa lecture : le candidat choisi pourrait ne plus être à jour.
-func (s *Supervisor) releasePatroniLock(ctx context.Context, leader string, revSync int64) error {
+// depuis sa lecture : le candidat choisi pourrait ne plus être à jour. Elle l'est
+// aussi si le verrou a changé de mains : un autre superviseur a déjà agi, et
+// l'on effacerait le verrou du nouveau primaire.
+func (s *Supervisor) releasePatroniLock(ctx context.Context, verrou string, revSync int64) error {
 	key := "/service/" + s.cfg.Scope + "/leader"
+	inchange := clientv3.Compare(clientv3.Value(key), "=", verrou)
+	if verrou == "" {
+		inchange = clientv3.Compare(clientv3.CreateRevision(key), "=", 0)
+	}
 	// Délai d'écriture etcd, et non de sonde REST : juste après une partition,
 	// le client etcd doit parfois changer de membre avant que la suppression
 	// passe par Raft. Avec 300 ms, l'échec réarmait toute la détection et la
@@ -317,17 +325,17 @@ func (s *Supervisor) releasePatroniLock(ctx context.Context, leader string, revS
 	ctx, cancel := context.WithTimeout(ctx, etcdWriteTimeout)
 	defer cancel()
 	resp, err := s.cli.Txn(ctx).
-		If(clientv3.Compare(clientv3.ModRevision(s.cleSync()), "=", revSync)).
+		If(clientv3.Compare(clientv3.ModRevision(s.cleSync()), "=", revSync), inchange).
 		Then(clientv3.OpDelete(key)).
 		Commit()
 	if err != nil {
 		return err
 	}
 	if !resp.Succeeded {
-		return errors.New("répliques synchrones modifiées entre-temps")
+		return errors.New("verrou ou répliques synchrones modifiés entre-temps")
 	}
 	if resp.Responses[0].GetResponseDeleteRange().Deleted == 0 {
-		s.logger.Warn("lock Patroni déjà libéré par ailleurs", "leader", leader)
+		s.logger.Warn("lock Patroni déjà libéré par ailleurs")
 	}
 	return nil
 }
@@ -336,7 +344,12 @@ func (s *Supervisor) releasePatroniLock(ctx context.Context, leader string, revS
 // ce superviseur ne le détient pas encore. Retourne true si le droit est détenu.
 func (s *Supervisor) ensureForceRight(ctx context.Context) bool {
 	if s.forceHeld {
-		return true
+		select {
+		case <-s.forceSess.Done(): // lease expirée (machine isolée) : un autre a pu le prendre
+			s.releaseForceRight()
+		default:
+			return true
+		}
 	}
 	sess, err := concurrency.NewSession(s.cli, concurrency.WithTTL(int(s.cfg.LockTTL.Seconds())))
 	if err != nil {
@@ -356,6 +369,18 @@ func (s *Supervisor) ensureForceRight(ctx context.Context) bool {
 	s.forceHeld = true
 	s.logger.Info("droit de forcer acquis (élection superviseur)")
 	return true
+}
+
+// rendreDroitDeForcer rend le droit une fois la pause terminée. D'ici là, il
+// empêche un autre superviseur de forcer une seconde bascule. Gardé plus
+// longtemps, il restait au nom du nouveau primaire : si celui-ci tombait, le
+// survivant attendait l'expiration de sa lease (8 s d'interruption au lieu de
+// 5 à 6, laboratoire du 2026-12-04).
+func (s *Supervisor) rendreDroitDeForcer(now time.Time) {
+	if s.forceHeld && !now.Before(s.coolUntil) {
+		s.releaseForceRight()
+		s.logger.Info("droit de forcer rendu")
+	}
 }
 
 // releaseForceRight libère le lock « droit de forcer » (fermeture de la lease

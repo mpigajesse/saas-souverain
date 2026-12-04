@@ -341,7 +341,57 @@ func TestVerrouConserveSiSynchronesChangent(t *testing.T) {
 	if err != nil || len(noms) != 0 {
 		t.Fatalf("aucune réplique synchrone attendue : %v (%v)", noms, err)
 	}
+	for _, perime := range []string{"b", ""} {
+		if err := s.releasePatroniLock(ctx, perime, rev); err == nil {
+			t.Fatalf("verrou de « a » libéré sur une lecture périmée (%q)", perime)
+		}
+	}
 	if err := s.releasePatroniLock(ctx, "a", rev); err != nil {
 		t.Fatalf("libération refusée à tort : %v", err)
+	}
+	if err := s.releasePatroniLock(ctx, "", rev); err != nil {
+		t.Fatalf("verrou absent comme à la lecture, refusé à tort : %v", err)
+	}
+}
+
+// TestDroitDeForcerRendu — intégration (etcd réel) : le droit de forcer reste
+// tenu pendant la pause, puis passe à un autre superviseur sans attendre
+// l'expiration d'une lease. Une session expirée ne vaut plus détention.
+func TestDroitDeForcerRendu(t *testing.T) {
+	endpoints := os.Getenv("AMANE_TEST_ETCD")
+	if endpoints == "" {
+		t.Skip("AMANE_TEST_ETCD non défini — intégration etcd réelle ignorée")
+	}
+	cli, err := consensus.NewClient([]string{endpoints})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	ctx := context.Background()
+	cli.Delete(ctx, forceRightKey, clientv3.WithPrefix())
+	a, b := New(Config{LockTTL: 30 * time.Second}, quietLogger()), New(Config{LockTTL: 30 * time.Second}, quietLogger())
+	a.cli, b.cli = cli, cli
+	defer a.releaseForceRight()
+	defer b.releaseForceRight()
+
+	now := time.Now()
+	if !a.ensureForceRight(ctx) {
+		t.Fatal("droit libre non acquis")
+	}
+	a.coolUntil = now.Add(30 * time.Second)
+	a.rendreDroitDeForcer(now.Add(29 * time.Second))
+	if b.ensureForceRight(ctx) {
+		t.Fatal("second superviseur autorisé pendant la pause")
+	}
+	a.rendreDroitDeForcer(now.Add(30 * time.Second))
+	if !b.ensureForceRight(ctx) {
+		t.Fatal("droit non rendu à la fin de la pause")
+	}
+	b.forceSess.Close() // la lease disparaît sans que b l'ait décidé
+	if !a.ensureForceRight(ctx) {
+		t.Fatal("droit non repris après la perte de la lease")
+	}
+	if b.ensureForceRight(ctx) {
+		t.Fatal("deux détenteurs : la session expirée de b compte encore")
 	}
 }
