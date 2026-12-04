@@ -58,11 +58,11 @@ Dans `apres-tour1.txt`, le dernier échec « conteneur app introuvable » vient 
 | V8 Machine volée | dépend du chiffrement du disque ; la révocation ne change la clé que sur une machine | lu |
 | V9 Utiliser sans payer | expiration : devrait tenir ; **portail bloqué : aucun effet** | lu |
 | V10 Copier le logiciel | possible en moins d'une minute | mesuré |
-| V11 Télécharger sans être client | **possible** avec le digest | mesuré |
+| V11 Télécharger sans être client | possible avec le digest par le registre HTTP ; devrait être refusé avec `REGISTRE_TLS=True` et `REGISTRE_HTTP=127.0.0.1:5000` (`INSTALLATION.md`) | mesuré sans ces réglages, puis lu |
 | V13 Redémarrages | un témoin Linux n'est **pas** revenu seul après un redémarrage (etcd sans réseau) | mesuré, cause non prouvée |
 | V14 Charge | `ss-node` monte à environ 1 Go pour 20 envois de 50 Mo ; listmonk gelé par une centaine de demandes simultanées, `/health` répond toujours 200 | mesuré, sans cluster |
 
-V4, V7 et V11 ont des corrections, au moins partielles, sur `correctifs-securite` : voir la décision 6 du [README](README.md).
+V4 et V7 ont des corrections sur `correctifs-securite` : voir [`BILAN-ET-FUSION.md`](BILAN-ET-FUSION.md).
 
 ## 3. À remplir : le banc, une machine et un VPS
 

@@ -38,7 +38,7 @@ Depuis un autre réseau, `nc -zv <VPS> 443` doit échouer, pendant toute la camp
 
 ```bash
 git clone https://github.com/mpigajesse/saas-souverain.git && cd saas-souverain
-git checkout campagne/viabilite
+git checkout campagne/viabilite-securite     # ta branche de fusion, voir BILAN-ET-FUSION.md
 sudo bash relay-deploy/setup.sh      # installe Docker, construit et lance le relais
 ```
 

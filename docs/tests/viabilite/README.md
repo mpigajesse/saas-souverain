@@ -9,6 +9,7 @@ courant du primaire 50 fois dans une nuit et recompter chaque écriture confirm�
 
 | Fichier | Contenu |
 |---|---|
+| [`BILAN-ET-FUSION.md`](BILAN-ET-FUSION.md) | **À lire en premier** : réunir les deux branches, puis ton travail dans l'ordre |
 | [`INSTALLATION.md`](INSTALLATION.md) | Monter le banc : 3 VM (la PME) sur ta machine, l'éditeur sur le VPS |
 | [`PROCEDURES.md`](PROCEDURES.md) | Les 14 tests V1 à V14 : commandes, KPI, seuils |
 | [`RESULTATS.md`](RESULTATS.md) | Ce qui est déjà mesuré, et le tableau à remplir |
@@ -42,7 +43,7 @@ L'étape 3 passe avant l'étape 4 : un cluster qui bascule tout seul fausse tout
 ### Étape 1, en détail
 
 ```bash
-git clone https://github.com/mpigajesse/saas-souverain.git && cd saas-souverain && git checkout campagne/viabilite
+git clone https://github.com/mpigajesse/saas-souverain.git && cd saas-souverain && git checkout campagne/viabilite-securite   # ta branche de fusion
 docker build -t amane-orchestrator:lab orchestrator-go
 LAB_DECOUVRIR=true bash ha-lab/chaos.sh temoin replique_en_retard     # laisse le laboratoire allumé
 I=tools/campagne/inventaire.ha-lab.json
@@ -71,7 +72,7 @@ te surprend, ouvre `m1.jsonl` et `m2.jsonl` du passage avant de le recopier.
    valeurs sous `/amane/secrets/`. Le dépôt est **public**.
 4. Les manipulations de clés (récupération, parts papier) sont faites par un humain.
 5. Aucune donnée réelle : contacts en `.invalid` seulement.
-6. Travaille sur ta propre branche, depuis `campagne/viabilite`. Pas de fusion sans accord de l'équipe.
+6. Travaille sur ta propre branche, `campagne/viabilite-securite` (voir `BILAN-ET-FUSION.md`). Pas de fusion sans accord de l'équipe.
 7. Ne corrige pas un défaut au milieu d'une série : note-le, finis la série, corrige dans une branche, refais.
 
 ## Ce que tu rends
