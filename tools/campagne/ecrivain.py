@@ -27,14 +27,17 @@ limite = 0.0
 
 
 def attendre(conn):
-    """Remplace l'attente bloquante de psycopg2 : lève après `limite`."""
+    """Remplace l'attente bloquante de psycopg2 : lève après `limite`.
+
+    Ne pas fermer la connexion ici : psycopg2 tient déjà son verrou, l'écrivain
+    se bloquerait pour toujours. Il la ferme lui-même quand cette fonction lève.
+    """
     while True:
         etat = conn.poll()
         if etat == ext.POLL_OK:
             return
         reste = limite - time.monotonic()
         if reste <= 0:
-            conn.close()
             raise TimeoutError("sans réponse")
         lit = [conn.fileno()] if etat == ext.POLL_READ else []
         ecrit = [conn.fileno()] if etat == ext.POLL_WRITE else []

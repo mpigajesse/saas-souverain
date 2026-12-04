@@ -129,7 +129,7 @@ class Cluster:
             if souci is None:
                 sain_depuis = sain_depuis or time.monotonic()
                 if time.monotonic() - sain_depuis >= stable:
-                    return sain_depuis - debut
+                    return round(sain_depuis - debut, 1)
             else:
                 sain_depuis = None
             time.sleep(2)
@@ -198,7 +198,8 @@ def _bascule(c, essai, o, abimer, reparer, attente):
     nouveau = c.primaire([s])
     t1 = c.heure(s)
     c.geste(reparer, p)
-    mesures = {"primaire": p, "temoin": s, "t0": t0, "t1": t1, "nouveau": nouveau}
+    mesures = {"primaire": p, "temoin": s, "t0": t0, "t1": t1, "nouveau": nouveau,
+               "coupees": [p] if abimer == "couper" else []}
     mesures["retour_s"] = c.attendre_sain()
     if nouveau != s:
         raise Echec(f"{s} n'est pas devenu primaire en {attente} s (primaire vu : {nouveau})")
@@ -315,8 +316,13 @@ SCENARIOS = {f.__name__: f for f in (coupure_primaire, isolement_primaire, veill
 # ── Analyse ──────────────────────────────────────────────────────────────────
 
 def plus_long_trou(lignes, debut, fin):
-    """Plus longue durée entre deux confirmations, pour celles postérieures à `debut`."""
+    """Plus longue durée entre deux confirmations, pour celles postérieures à `debut`.
+
+    Des refus jusqu'à la fin du relevé comptent : l'interruption dure encore.
+    """
     oks = [x for x in lignes if x["ok"]]
+    if oks and not lignes[-1]["ok"]:
+        oks.append(lignes[-1])
     trous = [b["m"] - a["m"] for a, b in zip(oks, oks[1:])
              if b["t"] >= debut and (fin is None or a["t"] < fin)]
     return round(max(trous), 2) if trous else None
@@ -336,6 +342,9 @@ def analyser(c, essai, mesures, dossier):
     mesures.update(confirmees=len(confirmees), perdues=len(perdues),
                    timelines=sorted({x["tl"] for lignes in releves.values() for x in lignes if x["ok"]}))
     if mesures.get("temoin"):
+        # Un écrivain bloqué n'a vu aucune interruption : son silence n'est pas un succès.
+        mesures["muets"] = [m for m in c.serveurs if m not in mesures.get("coupees", [])
+                            and (not releves[m] or mesures["fins"][m] - releves[m][-1]["t"] > 5)]
         lignes = releves[mesures["temoin"]]
         mesures["interruption_s"] = plus_long_trou(lignes, mesures["t0"], mesures["t1"])
         if mesures["t1"]:
@@ -353,6 +362,8 @@ def juger(nom, m):
         return "NON PROUVÉ", f"seulement {m['confirmees']} écriture(s) confirmée(s)"
     if nom in SANS_BASCULE and len(m["timelines"]) > 1:
         return "FAIL", "bascule non demandée"
+    if m.get("muets"):
+        return "NON PROUVÉ", "écrivain arrêté avant la fin sur " + ", ".join(m["muets"])
     if nom in SEUILS:
         if m.get("interruption_s") is None:
             return "NON PROUVÉ", "interruption non mesurée"
@@ -439,6 +450,7 @@ def lancer(c, o):
                 mesures = {"echec": str(e)}
                 c.attendre_sain()
             time.sleep(5)
+            mesures["fins"] = {m: c.heure(m) for m in c.serveurs}
             c.arreter_ecritures()
             analyser(c, essai, mesures, dossier)
         except (Echec, subprocess.TimeoutExpired) as e:
