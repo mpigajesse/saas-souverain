@@ -1,0 +1,23 @@
+01:55:12  topologie temoin : démarrage…
+01:56:03  topologie temoin : saine (leader pg-m1)
+01:56:18  → Crash du PostgreSQL primaire (temoin) : OK — bascule pg-m1 → pg-m2 en 4437 ms (< 5 s), zéro perte, pg-m1 revenu en réplica
+01:56:18  attente de la fin du cooldown orchestrateur (22 s)
+01:56:59  → Panne de la machine du primaire (temoin) : OK — machine m2 perdue, bascule vers pg-m1 en 6881 ms (> 5 s), zéro perte
+01:56:59  attente de la fin du cooldown orchestrateur (21 s)
+01:57:42  → Isolement réseau du primaire (temoin) : OK — aucune écriture acquittée par le primaire isolé ; bascule vers pg-m2 en 9109 ms (> 5 s) ; pg-m1 n'accepte plus d'écriture après 9438 ms ; écriture non acquittée écartée au retour
+01:57:42  attente de la fin du cooldown orchestrateur (19 s)
+01:58:14  20 écritures acquittées par pg-m2 seul ; arrêt de m2, retour de m1 seule
+02:00:30  → Réplique en retard revenue seule (temoin) : OK — pg-m1 jamais promue ; 20 écritures acquittées, 0 perdue après le retour de pg-m2 (reprise sans réplique : 264 ms)
+02:00:44  passage 1 : pg-m2 toujours primaire
+02:00:59  passage 2 : pg-m2 toujours primaire
+02:01:13  passage 3 : pg-m2 toujours primaire
+02:01:13  → API REST figée 1,5 s sur un primaire sain (temoin) : OK — 3 pauses de 1,5 s, aucune bascule
+02:01:14  → Egress bloqué confinement (temoin) : ÉCHEC — conteneur app introuvable
+
+=== Bilan des scénarios ===
+Crash du PostgreSQL primaire (temoin)            OK     bascule pg-m1 → pg-m2 en 4437 ms (< 5 s), zéro perte, pg-m1 revenu en réplica
+Panne de la machine du primaire (temoin)         OK     machine m2 perdue, bascule vers pg-m1 en 6881 ms (> 5 s), zéro perte
+Isolement réseau du primaire (temoin)           OK     aucune écriture acquittée par le primaire isolé ; bascule vers pg-m2 en 9109 ms (> 5 s) ; pg-m1 n'accepte plus d'écriture après 9438 ms ; écriture non acquittée écartée au retour
+Réplique en retard revenue seule (temoin)       OK     pg-m1 jamais promue ; 20 écritures acquittées, 0 perdue après le retour de pg-m2 (reprise sans réplique : 264 ms)
+API REST figée 1,5 s sur un primaire sain (temoin) OK     3 pauses de 1,5 s, aucune bascule
+Egress bloqué confinement (temoin)              ÉCHEC conteneur app introuvable

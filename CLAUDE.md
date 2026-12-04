@@ -24,6 +24,7 @@ La langue du dépôt est le **français** : commentaires, messages de log, docum
 | **Nœud & relais PME (Rust)** | `spike/node/`, `spike/relay/` | Nœud `ss-node` (reverse proxy de l'application, console sous `/amane/`, enrôlement, sauvegardes chiffrées, garde de quorum) et relais zero-knowledge (axum **0.7**) |
 | **Contrat d'autorité** | `proto/amane/framework/v1/framework.proto` | Interface gRPC unique B ↔ C, source des bindings Go et Rust |
 | **Déploiement** | `docker-compose.yml` (dev complet), `relay-deploy/`, `scripts/publier-pile.sh` | Stack de développement, relais, publication des images de la pile par digest |
+| **Campagne de viabilité** | `tools/campagne/`, `docs/tests/viabilite/` | Pilote qui répète des pannes sur des VM ou sur `ha-lab` et recompte les écritures confirmées ; procédures V1 à V14 |
 | **Laboratoire HA** | `ha-lab/` | Trois machines simulées, scénarios de chaos (`chaos.sh`), application d'exemple |
 | **CI & mesures** | `.github/workflows/`, `.ci/`, `scripts/`, `tests/` | Build/couverture, chaos, contrats, benchmarks, mesures failover |
 
@@ -110,6 +111,7 @@ cd tests && go test ./contracts/ -run TestProtoContract -v
 ```bash
 bash ha-lab/chaos.sh            # les deux topologies (2 PG + témoin, 3 PG)
 bash ha-lab/chaos.sh temoin     # une seule
+python3 tools/campagne/campagne.py -i tools/campagne/inventaire.ha-lab.json lancer tout --passages 2   # labo déjà démarré
 ```
 
 ### Mesures HA (nécessitent la stack compose démarrée)

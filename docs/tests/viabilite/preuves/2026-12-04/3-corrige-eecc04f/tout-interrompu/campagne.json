@@ -1,0 +1,44 @@
+{
+ "version": "apres2",
+ "graine": 1,
+ "suite": [
+  "isolement_primaire",
+  "extinction_decalee",
+  "coupure_primaire",
+  "rest_fige",
+  "replique_en_retard",
+  "veille_primaire",
+  "isolement_primaire",
+  "extinction_generale",
+  "replique_en_retard",
+  "extinction_decalee",
+  "rest_fige",
+  "coupure_primaire",
+  "redemarrage_temoin",
+  "redemarrage_temoin",
+  "extinction_generale",
+  "veille_primaire"
+ ],
+ "seuils": {
+  "coupure_primaire": 5.0,
+  "isolement_primaire": 8.0,
+  "veille_primaire": 8.0,
+  "redemarrage_temoin": 2.0,
+  "rest_fige": 2.0,
+  "calme": 2.0
+ },
+ "arguments": [
+  "-i",
+  "/c/inventaire.ha-lab.json",
+  "lancer",
+  "tout",
+  "--passages",
+  "2",
+  "--attente",
+  "25",
+  "--observation",
+  "90",
+  "--version",
+  "apres2"
+ ]
+}

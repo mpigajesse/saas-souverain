@@ -1,0 +1,6 @@
+01:49:37  topologie temoin : démarrage…
+01:50:28  topologie temoin : saine (leader pg-m1)
+01:50:43  → API REST figée 1,5 s sur un primaire sain (temoin) : ÉCHEC — bascule non demandée au passage 1 sur 4 : pg-m1 → pg-m2
+
+=== Bilan des scénarios ===
+API REST figée 1,5 s sur un primaire sain (temoin) ÉCHEC bascule non demandée au passage 1 sur 4 : pg-m1 → pg-m2
