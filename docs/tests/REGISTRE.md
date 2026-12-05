@@ -34,6 +34,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | M — acceptation E2E | M | 3 | 3 | 0 | 0 | 0 | 0 |
 | L — charge | L | 12 | 9 | 0 | 0 | 2 | 0 |
 | A — campagne | A | 14 | 13 | 0 | 0 | 1 | 0 |
+| V — viabilité (banc) | V | 26 | 15 | 5 | 4 | 2 | 0 |
 
 ## Registre
 
@@ -114,14 +115,51 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 |---|---|---|---|---:|---|
 | 1 | État du système, sécurité, SaaS, souveraineté, charge, réplication, chaos | 10 | 0 / 6 | 2026-11-25 | `docs/tests/` |
 | 2 | Tests fonctionnels P0 du plan exhaustif (C, N, R, D, HA) | 0 | 0 / 6 | à venir | — |
+| 3 | Viabilité sur banc 3 VM + VPS éditeur : V1–V14 (perte, secret, licence, charge, reprise) | 14 tests | — | 2026-12-04 → 06 | `docs/tests/viabilite/RESULTATS.md` |
+
+### Campagne 3 — viabilité, banc `v3-banc-2` (2026-12-04 → 06)
+
+Une ligne par test du plan V1–V14. Détail, chiffres et liens : `docs/tests/viabilite/RESULTATS.md` ;
+défauts : `docs/tests/viabilite/DEFAUTS.md`. Les preuves V1–V3, V12, V13 sont sous
+`docs/tests/viabilite/preuves/2026-12-05/` ; V5–V11 et V14 sont des rapports `.md` du même dossier.
+
+| Code | Intitulé | Groupe | Résultat | Preuve | Date | Tâche |
+|---|---|---|---|---|---|---|
+| V1 | Courant coupé sur le primaire (×50) | V | FAIL | docs/tests/viabilite/preuves/2026-12-05/porte2/v1-coupure | 2026-12-05 | campagne |
+| V2 | Réplique en retard (×20) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/porte2/v2-replique-en-retard | 2026-12-05 | campagne |
+| V3a | Isolement du primaire (×30) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/porte2/v3-isolement | 2026-12-05 | campagne |
+| V3b | Veille du primaire (×30) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/porte2/v3-veille | 2026-12-05 | campagne |
+| V4 | Perte totale des deux serveurs | V | BLOQUE | — (récupération par mains humaines ; option B approuvée, à exécuter en dernier) | 2026-12-06 | campagne |
+| V5 | Canari invisible chez l'éditeur | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v5-v8.md | 2026-12-05 | campagne |
+| V6a | Application malveillante, côté serveur | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v5-v8.md | 2026-12-05 | campagne |
+| V6b | Application malveillante, par le navigateur | V | FAIL | docs/tests/viabilite/preuves/2026-12-05/v5-v8.md (limite : pas de CSP) | 2026-12-05 | campagne |
+| V7 | Voisin de réseau (etcd, ports) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v5-v8.md | 2026-12-05 | campagne |
+| V8 | Machine volée (disque non chiffré) | V | FAIL | docs/tests/viabilite/preuves/2026-12-05/v5-v8.md (décision 7) | 2026-12-05 | campagne |
+| V9a | Licence expirée, portail joignable | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v9-v11.md | 2026-12-05 | campagne |
+| V9b | Licence expirée, portail coupé | V | FAIL | docs/tests/viabilite/preuves/2026-12-05/v9-v11.md (état Inconnu, aucun effet) | 2026-12-05 | campagne |
+| V9c | Machine en trop (licence 2 postes) | V | FAIL | docs/tests/viabilite/preuves/2026-12-05/v9-v11.md (doute 2, etcd 3→4) | 2026-12-05 | campagne |
+| V10 | Copie du logiciel | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v9-v11.md (0,6 s, 0 secret ; limite d'offre) | 2026-12-05 | campagne |
+| V11 | Téléchargement sans être client | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v9-v11.md (401/401/200) | 2026-12-05 | campagne |
+| V12a | API Patroni figée 1,5 s (×50) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v12-rest-fige | 2026-12-05 | campagne |
+| V12b | Calme 1 h | V | PASS | docs/tests/viabilite/preuves/2026-12-05/20261205-000007 | 2026-12-05 | campagne |
+| V12c | Calme 24 h, primaire m1 | V | BLOQUE | resultats/banc/v12-calme-24h (en cours, fin 2026-12-06 ~14:42) | 2026-12-06 | campagne |
+| V13a | Témoin redémarré (×20) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v13/redemarrage-temoin | 2026-12-05 | campagne |
+| V13b | Extinction générale (×20) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v13/extinction-generale | 2026-12-05 | campagne |
+| V13c | Extinction décalée (×5) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v13/extinction-decalee | 2026-12-05 | campagne |
+| V14a | C0a — 10 000 contacts | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v14.md | 2026-12-05 | campagne |
+| V14b | C1a — 100 req/s, 10 min | V | NON TENU | docs/tests/viabilite/preuves/2026-12-05/v14.md (intégrité PASS, p95 non tenus) | 2026-12-05 | campagne |
+| V14c | C2a — 50→500 simultanés | V | NON TENU | docs/tests/viabilite/preuves/2026-12-05/v14.md (intégrité PASS, p95 non tenus) | 2026-12-05 | campagne |
+| V14d | C5a — gros envois | V | BLOQUE | reporté après le calme 24 h | 2026-12-06 | campagne |
+| V14e | C9a — gel listmonk | V | BLOQUE | reporté après le calme 24 h (échec connu, en dernier) | 2026-12-06 | campagne |
 
 ## Ce que ce registre ne dit pas encore
 
-La campagne 1 couvre **l'état du système**, pas les **invariants du plan**. Les
-groupes C, N, R, D, HA, E, M et L restent à zéro : ce n'est pas un oubli de
-saisie, c'est du travail non fait. Le premier groupe qui compte pour la mise en
-production est **C** (intégrité cryptographique), puis **N** (fencing, quorum),
-puis **HA**.
+Les groupes C, N, R, D, HA, E, M et L ont été renseignés depuis la campagne 1
+(campagnes SEC, HA, E, L) : leurs lignes figurent ci-dessus. La campagne 3 ajoute
+le groupe **V** (viabilité sur banc réel). Ce qui reste ouvert n'est pas une case
+vide mais un **défaut** ou une **limite** documentés dans
+`docs/tests/viabilite/DEFAUTS.md` : V1 (seuil de 5 s), V6b (CSP), V8 (disque non
+chiffré), V9b (portail coupé), V9c (licence/maillage), V14 (charge applicative).
 
 ## Historique des campagnes
 

@@ -99,6 +99,9 @@ AGENTS.md
 PROCEDURE-TESTS.md
 
 # Campagne de viabilite : inventaire local et releves bruts (docs/tests/viabilite)
-tools/campagne/inventaire.json
+tools/campagne/inventaire*.json
 /resultats/
 tools/campagne/resultats/
+
+# V14 : sorties brutes k6 (acquittements), volumineuses et rejouables
+tools/campagne/charge/*-ack.txt

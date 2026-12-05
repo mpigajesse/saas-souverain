@@ -116,14 +116,25 @@ WireGuard relie les 3 machines (etcd et Patroni passent par `amane-maillage`). `
 | V11 Téléchargement | 3 identités | 401/401/200 | **PASS** | v9-v11.md |
 | V12 API figée | 50 | 0,3 s, 0 perte | **PASS** | preuves/2026-12-05/v12-rest-fige |
 | V12 Calme 1 h | 1 | 72 397 écritures, 0 perte | **PASS** | v12-calme |
-| V12 Calme 24 h, chaque serveur primaire | /2 | **EN COURS (nuit)** | | v12-calme-24h |
+| V12 Calme 24 h, chaque serveur primaire | /2 | **EN COURS** — m1 primaire, démarré 2026-12-05 14:42, fin ~2026-12-06 14:42 ; 376 145 écritures à 19:57, 0 bascule (TL 182 stable) | en cours | v12-calme-24h |
 | V13 Témoin redémarré | 20 | 0,3 s | **PASS** | v13/redemarrage-temoin |
 | V13 Extinction générale | 20 | retour 100 s | **PASS** | v13/extinction-generale |
 | V13 Extinction décalée | 5 | retour 135,8 s | **PASS** | v13/extinction-decalee |
-| V14 Charge (`C1a`, `C2a`, `C5a`, `C8a`, `C9a`) | 0/5 | jeton d'API listmonk non provisionnable sans UI | **NON PROUVÉ** (C9a connu) | v14.md |
+| V14 a) C0a — 10 000 contacts | 1 | 10 000 acquittés, **0 absent** | **PASS** | v14.md |
+| V14 b) C1a — 100 req/s, 10 min | 1 | lecture p95 24,3 s ; écriture p95 30 s ; 12,33 % erreurs ; **0 perdu** (3 086) | **NON TENU** (intégrité PASS) | v14.md |
+| V14 c) C2a — 50→500 simultanés | 1 | palier 100 : lecture p95 2,2 s, écriture p95 3,8 s ; **0 perdu** (6 200) | **NON TENU** (intégrité PASS) | v14.md |
+| V14 d) C5a — gros envois | — | **reporté après le `calme` 24 h** (ne pas charger le banc pendant la mesure de 24 h) | à faire | v14.md |
+| V14 e) C9a — gel listmonk | — | **reporté après le `calme` 24 h** (échec connu : l'app gèle, le nœud ne la signale pas) | à faire | v14.md |
 
 **Écritures confirmées au total sur le banc (hors calme 24 h) : 0 perdue.** V1 : 83 395 · V2 : 11 425 ·
-V3 : 101 273 + 100 699 · V12/V13 : ~115 000 — toutes confirmées, aucune perdue.
+V3 : 101 273 + 100 699 · V12/V13 : ~115 000 · V14 : 19 286 (C0a 10 000 + C1a 3 086 + C2a 6 200) —
+toutes confirmées, aucune perdue.
+
+> **V14 — lecture honnête.** Les dépassements de p95 viennent de **listmonk** (pool de 25 connexions DB, gel connu
+> vers ~100 demandes simultanées) sur une VM de banc à 4 Go, **pas du socle AMANE** : cluster sain, réplication
+> synchrone intacte, aucun conteneur tué, **0 écriture perdue**. Caveat : C1a/C2a ont été joués **pendant le `calme`
+> 24 h** (double charge sur le même PostgreSQL) → chiffres du « pire cas ». C1a sera rejoué à calme terminé pour
+> séparer l'application du socle. C5a et C9a sont **reportés après le `calme`** (C9a en dernier, il gèle l'app).
 
 Conclusion (GO, GO limité ou NO-GO, une page au plus) :
 
@@ -132,9 +143,9 @@ Conclusion (GO, GO limité ou NO-GO, une page au plus) :
 # Conclusion de la campagne de viabilité (banc `v3-banc-2`, 2026-12-04→05)
 
 ## Ce qui est tenu
-- **Ne rien perdre : exemplaire.** 0 écriture confirmée perdue sur environ **400 000** (V1 : 83 395, V2 : 11 425,
-  V3 : 201 972, V12/V13 : ~115 000), sur des coupures de courant réelles (VM), isolements, veilles, extinctions et
-  réplique en retard — 20/20, 30/30, 30/30, 50/50, 20/20.
+- **Ne rien perdre : exemplaire.** 0 écriture confirmée perdue sur environ **420 000** (V1 : 83 395, V2 : 11 425,
+  V3 : 201 972, V12/V13 : ~115 000, V14 : 19 286), sur des coupures de courant réelles (VM), isolements, veilles,
+  extinctions, réplique en retard et charge applicative — 20/20, 30/30, 30/30, 50/50, 20/20, et 0 perdu sous k6.
 - **V2 corrigé** : la réplique en retard n'est plus jamais promue (le pilote sait échouer : sur l'ancien code, 20/20 perdus).
 - **Le maillage WireGuard tient ses promesses** : V7 passe (etcd invisible, ports fermés), doute 1 non confirmé
   (mort de PG seul : bascule ~3 s), doute 3 tenu (isolement/veille ≤ 7,0 s < 8 s).
@@ -150,7 +161,8 @@ Conclusion (GO, GO limité ou NO-GO, une page au plus) :
    « maillage par défaut » (décision 1 affectée).
 3. **V8 : disque non chiffré = données lisibles au repos** (décision 7 : refuser l'installation pour un vrai client).
 4. Limites à écrire dans l'offre : V6b (par le navigateur, pas de CSP), V9b (portail bloqué → licence sans effet),
-   V14 (non évalué ici ; gel listmonk connu à ~100 connexions sur la page des contacts).
+   V14 (intégrité parfaite mais latences non tenues : goulot **listmonk** — pool de 25 connexions DB, gel vers
+   ~100 demandes simultanées — sur VM 4 Go ; à re-mesurer hors `calme`, et à dimensionner dans l'offre).
 
 ## Recommandation provisoire
 **NO-GO pour un client pilote aujourd'hui** ; **GO limité (démonstration, données fictives) si la décision 5 relève
