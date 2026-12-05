@@ -30,27 +30,28 @@ avant/après, commit.
 
 ---
 
-## 0. Synthèse au 2026-12-02
+## 0. Synthèse au 2026-12-03
 
 | État | Nombre | Points |
 |---|---:|---|
-| 🟢 Corrigé | 23 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé), ED-01, REP-01 |
-| 🟡 Corrigé en partie | 7 | F2 (liaison `NODE_IP`, pare-feu Windows), F3 (fichiers, jeton du relais), F4 (application), F1b (orchestrateur prêt), S3 (HTTPS disponible, bascule S3c au banc), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
-| 🔴 Ouvert | 3 | Lot 4 : F2b (WireGuard) ; bascule des images : F3b ; F4b (cluster en non-root) |
+| 🟢 Corrigé | 24 | F1, D-01, D-02, D-03, D-05, D-06, S1, S2 (a + b), S5, C-02, C-05, C-06, N-01 (équipe), N-03, F5, CI-01, CI-02, VULN-01, VULN-02, D-02b/c, R-01 (plan amendé), ED-01, REP-01, REST-01 |
+| 🟡 Corrigé en partie | 11 | APP-01 (console sur son port : actif après publication des images et réinstallation), F2 (liaison `NODE_IP`, pare-feu Windows), F2b (maillage WireGuard prêt et prouvé, désactivé par défaut), F3 (fichiers, jeton du relais), F4 (application), F1b, F3b et F4b (faits, actifs à la publication des images), S3 (bascule prête : `HTTPS_SEUL` ; nœud : HTTPS, import et « HTTPS seul » faits, à publier), REG-01 et S4 (registre : écriture fermée, accès par tenant en HTTPS prêt, bascule avec S3c) |
+| 🔴 Ouvert | 0 | — |
 | ⚪ Tranché sans code / à tester | 3 | A-09 (contrat), F6 (avertissement conservé), L-12 (disque chiffré, banc) |
 
 **Registre de la campagne** : groupes **C 6/6**, **N 6/6**, **D 6/6**, HA 6/6
-en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **218 tests** (SQLite ; 196
-rejoués aussi sur PostgreSQL), `orchestrator-go` **14 paquets**, Rust `spike` (5 paquets) et
+en PASS (R : 2/3, R-01 à arbitrer). Suites : Django **247 tests** (SQLite ; 196
+rejoués aussi sur PostgreSQL), `orchestrator-go` **15 paquets**, Rust `spike` (5 paquets) et
 `core-rust` verts.
 
 **Ce qui reste demande une décision ou le banc, pas seulement du code** :
-1. **Lot 4** : F2b (maillage WireGuard, décidé) ; bascule HTTPS S3c au banc,
-   avec `REGISTRE_TLS` (REG-01, S4) ; certificat de la console `ss-node` ;
-2. **Bascule des images** (F3b, F1b) : republier l'image de l'orchestrateur,
-   puis appliquer au gabarit les modifications listées dans « Bascule à la
-   prochaine publication des images » ;
-3. **Banc** : F4b (services du cluster en non-root), L-12 (LUKS), mesure RSS
+1. **Lot 4** : F2b, activer le maillage (`MAILLAGE_WIREGUARD`) après
+   publication des images et réinstaller les clusters du banc ; bascule HTTPS au
+   banc, dans l'ordre donné par `.env.example` (S3c, REG-01, S4) ; certificat de la console `ss-node` ;
+2. **Publication des images** (`scripts/publier-pile.sh`) : elle active seule
+   F1b, F3b et F4b, et corrige REST-01 (image du nœud à reconstruire avant) ;
+   relancer ensuite les installeurs des PME ;
+3. **Banc** : L-12 (LUKS), mesure RSS
    de N-04, rejeu de l'audit A-05 ;
 4. **Arbitrages** : **tous tranchés le 2026-12-01** par formulaire (section 5).
 
@@ -67,12 +68,12 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | ID | Domaine | Problème (résumé) | Gravité | Lot | Statut |
 |---|---|---|---|---|---|
 | F1 | Exposition réseau | pgadmin ouvert sur toutes les interfaces, sans connexion (mode bureau), avec tous les mots de passe PostgreSQL dans son environnement | Critique | 2 | 🟢 Corrigé (`bd0ba02`) |
-| F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🟡 Orchestrateur prêt (`a10d11e`) ; gabarit à basculer avec F3b |
+| F1b | Secrets | Le volume `secrets` reste monté dans pgAdmin : le fichier des mots de passe du cluster y est lisible (mode 0644) par son processus | Moyenne | 2 | 🟡 Fait et prouvé ; actif dès la publication des images (`pile.json` au niveau 2) |
 | F2 | Exposition réseau | etcd, PostgreSQL, Patroni sur `0.0.0.0` ; pare-feu ouvert à tout le LAN par les installeurs ; `ALLOW_NOSSL` | Critique | 2 (+4) | 🟡 Liaison à `NODE_IP` et pare-feu Windows corrigés (`de18341`) ; filtrage Linux : F2b ; authentification et TLS : lot 4 |
-| F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🔴 Ouvert — traité par le maillage WireGuard (décision du 2026-12-01) |
+| F2b | Exposition réseau | Linux : ufw et firewalld ne filtrent pas les ports publiés par Docker ; aucune restriction de source n'est effective | Élevée | 4 | 🟡 Maillage WireGuard prêt, désactivé par défaut ; prouvé sur trois machines simulées. Reste : publier, activer, réinstaller les clusters |
 | D-01 | Contrôle d'accès | Une machine d'un tenant peut être réécrite avec le jeton d'un autre tenant | Élevée | 1 | 🟢 Corrigé (`3baef99`) |
 | S1 | Authentification | Aucune limite de tentatives sur le portail (login, inscription, routes à jeton) | Élevée | 1 | 🟢 Corrigé (`c06eb75`) |
-| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 S3a et S3b faits : HTTPS disponible (Caddy, CA interne), CA distribuée par les installeurs ; bascule (S3c) à suivre |
+| S3 | Transport | Pas de TLS : portail, console `ss-node`, relais en HTTP ; cookies non `Secure` | Élevée | 4 | 🟡 Portail, registre et relais : S3a, S3b et S3c faits, un seul réglage à activer (`HTTPS_SEUL`) après réinstallation des PME. Nœud (S3d) : console en HTTPS, import sur les postes, « HTTPS seul » ; liens du portail suivant l'état de chaque serveur ; restent la publication et les vraies machines |
 | C-02 | Cryptographie | X25519 : clé publique de petit ordre acceptée, DEK scellée avec un secret nul | Élevée | 3 | 🟢 Corrigé (`4563934`) |
 | S2 | Secrets | Jeton d'enregistrement dans l'URL, non révocable ; il donne le compose, donc le jeton du relais | Élevée | 2 | 🟢 Corrigé : S2a en-tête (`91725ff`), S2b rotation (`d134c53`) ; le compose ne donne plus le jeton du relais depuis F3 |
 | D-02 | Contrôle d'accès | Licence expirée acceptée | Élevée | 1 | 🟢 Corrigé (`fa273f1`) |
@@ -85,15 +86,17 @@ R-01 : 401 conservé ; CI-02 : référence `main3`.
 | VULN-01 | Dépendances | `golang.org/x/net` 0.55.0 : six vulnérabilités HTTP/2 atteignables par le serveur gRPC de l'orchestrateur (GO-2026-6617, 6612, 6611, 6610, 6603, 5026) | Élevée | 3 | 🟢 Corrigé : 0.60.0 |
 | VULN-02 | Dépendances | `google.golang.org/grpc` 1.82.1 : GO-2026-6348 et GO-2026-6443 (crash du serveur gRPC sur en-tête `authority`/`Host` manquant), atteignables depuis `grpc.Server.Serve` | Élevée | 3 | 🟢 Corrigé : 1.83.2 |
 | F3 | Secrets | Jetons lisibles par tout compte local : `.env` et compose en 644 (Linux) ou hérités de `ProgramData` (Windows) ; jeton du relais dans le compose ; jeton d'enregistrement en argument de ligne de commande | Élevée | 2 | 🟡 Fichiers et compose corrigés (`c3242ef`) ; argument : F3b |
-| F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🔴 Ouvert — l'orchestrateur lit déjà `AMANE_JETON` ; bascule du gabarit après republication de son image |
-| F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (`14035c8`) ; services du cluster : F4b |
-| F4b | Confinement | `ss-node`, etcd, Spilo, orchestrateur : root, sans `no-new-privileges` ni retrait de capacités | Moyenne | 2 | 🔴 Ouvert — exige de reconstruire les images et un essai sur le banc |
+| F3b | Secrets | Jeton d'enregistrement passé en argument (`-jeton=`) à `amane-init` et `amane-temoin` : visible par `ps` pour tout utilisateur de l'hôte Linux | Moyenne | 2 | 🟡 Fait et prouvé ; actif dès la publication des images (`pile.json` au niveau 2) |
+| F4 | Confinement | `ss-node`, application, etcd, PostgreSQL en root, sans `cap_drop` | Moyenne | 2 | 🟡 Application durcie (`14035c8`) ; services du cluster faits (F4b) |
+| F4b | Confinement | `ss-node`, etcd, Spilo, orchestrateur : root, sans `no-new-privileges` ni retrait de capacités | Moyenne | 2 | 🟡 Fait et prouvé sur trois machines simulées ; actif dès la publication des images. L'application tierce garde le compte de son image (décision) |
 | D-05 | Confinement | Validateur de manifeste trop permissif (chemins système, schémas d'URL) | Moyenne | 1 | 🟢 Corrigé (`78d4749`) ; commande non filtrée (décision D-05c) |
 | D-06 | SSRF / robustesse | Vérification d'image : redirections suivies ; 401/403/500 lus comme « image absente » | Moyenne | 1 | 🟢 Corrigé (`280aa0f`) |
 | S4 | Chaîne d'approvisionnement | Registre en HTTP (`insecure-registries`) | Moyenne | 4 | 🟡 HTTPS prêt (`REGISTRE_TLS`), prouvé sous Linux ; bascule avec S3c, Windows à valider au banc |
 | REG-01 | Contrôle d'accès | Registre sans authentification, publié sur `0.0.0.0:5000` avec suppression activée : toute machine du réseau lit les images de **tous** les éditeurs tiers, en envoie et en supprime | Élevée | 4 | 🟡 Envoi, suppression et liste fermés au réseau ; accès par tenant prêt en HTTPS ; lecture HTTP par digest jusqu'à S3c |
 | ED-01 | Exposition réseau | Pile de l'éditeur : etcd et Patroni sans authentification, PostgreSQL du portail (`postgres`/`postgres`), Grafana (`admin`/`admin`) et Prometheus publiés sur toutes les interfaces | Critique | 4 | 🟢 Corrigé : liés à `127.0.0.1` |
 | REP-01 | Fiabilité | Réplication multi-site : une opération locale survenue pendant un envoi sort de la file sans avoir été transmise (accusé comparé à une position au lieu d'une séquence) | Moyenne | 3 | 🟢 Corrigé |
+| REST-01 | Fiabilité | Après une restauration, toutes les tables appartiennent à `postgres` : ni le nœud ni l'application hébergée n'ont plus accès à leurs données | Élevée | 3 | 🟢 Corrigé ; image du nœud à republier |
+| APP-01 | Confinement | L'application hébergée et la console du nœud avaient la même origine (`<serveur>:9001`) : un script de l'application, dans le navigateur d'un administrateur connecté à la console, y émettait et **lisait un code d'enrôlement**, donc obtenait la DEK (attaque rejouée dans Chromium) | Élevée | 4 | 🟡 Console sur son port (9002), attaque bloquée ; actif après publication de l'image du nœud et réinstallation des PME |
 | S5 | Exposition | Portail servi par `runserver` (serveur de développement Django), API publiée sur `0.0.0.0:8000` | Moyenne | 4 | 🟢 Corrigé : gunicorn, cache partagé des limites, 8000 sur 127.0.0.1 |
 | F6 | Secrets | AK du nœud en clair dans `node-data/config.toml` | Moyenne | — | ⚪ Risque accepté (décision du 2026-12-01 : avertissement conservé) |
 | R-01 | Conformité | Relais : 401 au lieu de 403 pour le jeton d'un autre tenant (isolation tenue) | Faible | 3 | 🟢 Conforme : 401 conservé, plan amendé (décision du 2026-12-01) |
@@ -1400,6 +1403,9 @@ laboratoires doivent tourner depuis la même configuration.
 
 ### Bascule à la prochaine publication des images (F3b, F1b)
 
+> **Remplacé le 2026-12-02** (voir F4b) : le gabarit suit le niveau de l'image
+> publiée, il n'y a plus rien à modifier à la main. Conservé pour mémoire.
+
 À faire **dans cet ordre** : 1) reconstruire et publier l'image de
 l'orchestrateur (`scripts/publier-pile.sh`), qui contient `AMANE_JETON` (F3),
 `-secrets-pgadmin` et `-dossier-secrets-pgadmin` (F1b) ; 2) seulement ensuite,
@@ -1925,6 +1931,297 @@ script exact** de l'étape du workflow.
 - **Preuve** : `TestRelayOperationPendantLEnvoiJamaisPerdue` — avant : échec au
   tour 2 (« à envoyer = [] ») ; après : OK, accusés ancien et maximal compris.
 
+### 2026-12-02 — F2b — Maillage WireGuard entre les machines d'une PME
+
+- **Constat avant** (banc, pile générée telle quelle) : depuis n'importe quelle
+  machine du réseau local, `etcdctl --endpoints <IP>:2379 get --prefix /amane`
+  rend, **sans aucun identifiant**, les mots de passe du superutilisateur
+  PostgreSQL, de la réplication, du rôle `amane` et de pgAdmin. etcd et l'API
+  Patroni circulent en clair ; la réplication PostgreSQL était déjà en TLS.
+- **Correctif** (ADR-015) : `orchestrator-go/maillage`, conteneur
+  `amane-maillage`. WireGuard officiel en espace utilisateur : ni module noyau,
+  ni `NET_ADMIN`, ni interface sur l'hôte ; `cap_drop: ALL`, système de fichiers
+  en lecture seule. La pile ne publie plus que **51820/udp** (et l'interface du
+  nœud) ; etcd, PostgreSQL et Patroni annoncent des adresses du tunnel.
+- **Qui peut entrer** (décision de l'utilisateur, 2026-12-02) : un **code de
+  cluster** de 120 bits, créé par la première machine et saisi sur les autres.
+  Les clés publiques passent par le portail (`/api/devices/maillage/`), qui ne
+  connaît pas le code : il ne peut ni ajouter une machine, ni en modifier une, ni
+  faire créer un second cluster à une machine qui a reçu le code.
+- **Preuve après**, sur trois machines simulées (vrai portail, vrais installeurs
+  Linux, deux serveurs et un témoin) :
+  - 2379, 2380, 5432 et 8008 fermés sur toutes les machines ; une capture ne
+    montre entre elles que de l'UDP 51820 (et l'ARP), aucune clé etcd ;
+  - sans code, code mal recopié, code d'un autre cluster : refus avec le motif ;
+  - perte brutale de la machine du primaire, huit fois en alternant : écritures
+    reprises en **4,5 à 6,6 s**, aucune ligne validée perdue (mode LAN, même banc,
+    trois fois : 4,9 à 7,2 s) ; machine revenue et synchrone en 13 à 21 s (LAN :
+    11 s) ;
+  - portail arrêté : une machine redémarre et se resynchronise (9 s) ;
+  - conteneur du tunnel recréé à une autre adresse, pile arrêtée puis relancée,
+    installeur relancé : cluster synchrone, aucune question posée ;
+  - Docker Desktop : deux tunnels reliés par le relais UDP de l'hôte, après 100 s
+    de repos et après redémarrage de chacun ;
+  - installeur Windows : fragments rendus exécutés par `cmd.exe` avec un faux
+    `docker` (première machine, code faux puis ressaisi, caractères spéciaux,
+    machine enrôlée) ; l'installeur entier n'a pas été exécuté sous Windows ;
+  - sortie brute : `docs/tests/artifacts-securite/f2b-maillage.txt` (registre, A-10).
+- **Deux défauts trouvés par le banc, pas par les tests unitaires**, corrigés :
+  - HAProxy ne gardait qu'un serveur : tous les membres ont l'adresse du tunnel
+    local et ne diffèrent que par le port (`resolve-opts allow-dup-ip`) ;
+  - bascule en 22 à 25 s : le tunnel local répond toujours, donc une machine
+    éteinte paraissait connectée mais muette. Il interroge désormais ses pairs
+    chaque seconde et, après 3 s de silence, coupe et refuse leurs connexions.
+- **Compatibilité** : mode par tenant (`Tenant.maillage`), choisi à la création
+  d'après `MAILLAGE_WIREGUARD` (`False` par défaut) ; les tenants existants gardent
+  le leur et leur pile est inchangée. Le mode est figé tant que des machines sont
+  actives, et `init` refuse un etcd créé sur une autre adresse.
+- **Reste** :
+  - publier l'image de l'orchestrateur, **puis** activer `MAILLAGE_WIREGUARD` ;
+  - un cluster déjà installé ne passe pas au tunnel : il se réinstalle ;
+  - retirer une machine volée du maillage n'est pas prévu : elle connaît le code
+    et garde sa clé. Aujourd'hui, réinstaller le cluster avec un code neuf ;
+  - essai sur de vraies machines, dont Docker Desktop sous Windows et Tailscale ;
+  - `orchestrator-go/mesh` et `cmd/wgmesh`, première ébauche jamais déployée
+    (découverte par etcd, qui doit lui-même passer dans le tunnel), sont
+    remplacés par `maillage` : supprimés le 2026-12-03.
+
+### 2026-12-02 — REST-01 — Une base restaurée était inaccessible à son application
+
+- **Constat**, en vérifiant la sauvegarde d'un nœud sans root (F4b) :
+  `ss-node restaurer` répond « Base restaurée », mais le compte `amane` reçoit
+  ensuite `permission denied` sur ses propres tables. Les épreuves précédentes
+  relisaient les données en superutilisateur et ne pouvaient pas le voir.
+- **Cause** : `pg_restore --no-owner`, exécuté par le superutilisateur, lui
+  attribue tous les objets.
+- **Correctif** : option retirée (`spike/node/src/sauvegarde.rs`). L'archive porte
+  les propriétaires d'origine : **les sauvegardes déjà déposées restent bonnes**,
+  et restaurer de nouveau répare une base restaurée avant ce correctif.
+- **Preuve** (`docs/tests/artifacts-securite/rest-01.txt`, Spilo 17, outils de
+  l'image du nœud, cluster neuf puis restauration par-dessus) : avant, lecture,
+  écriture et migration refusées à l'application ; après, les trois passent. Le
+  nœud : 49 tests.
+- **Reste** : reconstruire et publier l'image du nœud. D'ici là, après une
+  restauration : `docker exec amane-postgresql psql -U postgres -d <base>` puis
+  rendre chaque table à son compte (`ALTER TABLE … OWNER TO …`).
+
+### 2026-12-02 — F4b, F3b, F1b — Pile PME sans root, jeton et secrets séparés
+
+- **Constat avant** (image publiée en novembre, installée par les vrais
+  installeurs) : etcd, PostgreSQL et `ss-node` en root avec les 14 capacités par
+  défaut ; jeton d'enregistrement lisible par `ps` sur le témoin ; pgAdmin lit les
+  quatre mots de passe du cluster, dont celui du superutilisateur.
+- **Correctif** (ADR-013) :
+  - comptes dédiés : etcd 10003, nœud 10002, PostgreSQL 101 (compte `postgres` de
+    Spilo, qui sait fonctionner sans root) ; `cap_drop: ALL` et
+    `no-new-privileges` partout ; système de fichiers en lecture seule pour etcd,
+    l'orchestrateur, HAProxy et le témoin. Une seule exception durable : pgAdmin
+    garde `NET_BIND_SERVICE`, sans quoi son binaire Python ne s'exécute pas ;
+  - `amane-init` reste root **le temps de l'amorçage**, avec trois capacités, pour
+    remettre à ces comptes les volumes écrits en root (`init -proprietaire`). Il ne
+    suit aucun lien hors du volume (`os.Root`) ;
+  - F3b : jeton par `AMANE_JETON`. F1b : pgAdmin ne voit que son mot de passe ;
+  - **bascule automatique** : l'image de l'orchestrateur porte son niveau, recopié
+    dans `pile.json` à la publication. Au-dessous de 2, la pile générée est
+    identique à la précédente (comparée octet par octet), car une option inconnue
+    arrêterait l'amorçage. Le maillage (F2b) est refusé (503) sans ce niveau ;
+  - les installeurs arrêtent d'abord une pile encore en root : elle aurait pu écrire
+    des fichiers de root pendant le changement de propriétaire.
+- **Preuve après** (`docs/tests/artifacts-securite/f4b-moindre-privilege.txt`) :
+  - trois machines **mises à jour sur place** : 1000 lignes, compteur de
+    l'application et identité des nœuds intacts ; plus un conteneur durable du
+    cluster en root, capacités à zéro, aucun redémarrage en boucle ;
+  - bascule par perte de machine, même image : 6,9 à 10,0 s en root (12 mesures,
+    médiane 7,2 s), 4,7 à 7,9 s sans root (6 mesures, médiane 6,8 s) : **pas de
+    ralentissement**. La série a été interrompue, le poste manquant de mémoire ;
+  - connexion à pgAdmin avec son mot de passe ; sauvegarde chiffrée puis
+    restauration par le nœud sans root (REST-01 trouvé à cette occasion) ;
+  - installeur Windows : le fragment ajouté, exécuté par `cmd.exe` avec un faux
+    `docker` (pile en root, déjà sans root, première installation, image
+    antérieure).
+- **Reste** :
+  - publier les images, puis relancer les installeurs des PME ;
+  - pile sans root **et** maillage ensemble : vérifiés le 2026-12-03 sur trois
+    machines simulées (voir cette date) ;
+  - l'interruption vue par les utilisateurs pendant la mise à jour n'a pas été
+    mesurée : mettre à jour un serveur à la fois, le secondaire d'abord.
+
+### 2026-12-02 — S3c — HTTPS seul, en un réglage
+
+- **Constat** : la bascule touchait sept réglages indépendants. En oublier un
+  laissait un jeton, une session ou une sauvegarde passer en clair, sans signe.
+- **Correctif** :
+  - `HTTPS_SEUL=True` : le HTTP est renvoyé vers le proxy TLS, les cookies sont
+    réservés au HTTPS, le registre passe en TLS et les limites de tentatives
+    tiennent compte du proxy ;
+  - `config/verifications.py` : avec `HTTPS_SEUL`, le portail **refuse de
+    démarrer** (étape `migrate`) tant qu'un réglage du `.env` contredit la bascule,
+    en disant lequel ;
+  - `CONSOLE_HTTP` ferme le port 5173 au réseau, comme `REGISTRE_HTTP` pour 5000 ;
+  - le niveau de `pile.json` est celui de la plus ancienne des deux images AMANE
+    (orchestrateur et nœud) ; une pile demandée en HTTPS est refusée (503) si ces
+    images ignorent l'autorité de l'éditeur : leurs conteneurs n'auraient joint ni le
+    portail ni le relais ;
+  - l'ordre des opérations est dans `.env.example` ; le lien « Admin Django » de la
+    console ne pointe plus sur `localhost:8000`.
+- **Preuve** (`docs/tests/artifacts-securite/s3c-https-seul.txt`) : vrai
+  `Caddyfile`, vrai `nginx.conf`, gunicorn. HTTP direct sur la console et le
+  portail : 301 vers l'adresse HTTPS ; API, administration, pile par jeton, registre
+  (401 sans identifiants, 200 avec, 403 hors de la pile) et relais : servis en
+  HTTPS ; connexion acceptée depuis la bonne origine, 403 depuis l'ancienne adresse
+  HTTP et depuis un site tiers ; cookies `Secure`.
+- **Reste** :
+  - à activer sur le poste de l'éditeur, **après** avoir réinstallé les PME : une PME
+    restée en HTTP garde son cluster mais ne joint plus le portail ;
+  - la console du nœud et l'application hébergée (`http://<poste>:9001`) restent en
+    HTTP sur le réseau de la PME : le choix du certificat est à trancher (section 5) ;
+  - Docker Desktop sous Windows avec `certs.d` : toujours à vérifier au banc (S4).
+
+### 2026-12-03 — S3d, étape 1 — HTTPS du nœud par une autorité propre à la PME
+
+- **Constat** : le port 9001 ne parlait que HTTP. Outre les données de
+  l'application et les mots de passe, deux pages de la console y livraient la
+  DEK à qui écoute le réseau : le **code d'enrôlement** (utilisé avant le vrai
+  serveur, il donne la DEK) et la **récupération** (passphrase du gérant et trois
+  parts dans le même échange).
+- **Correctif** (ADR-014) :
+  - `autorite.rs` : autorité créée par un serveur enrôlé, clé privée chiffrée par
+    la DEK et liée à l'empreinte du certificat, rangée dans la base `amane` ;
+    limitée aux adresses privées et aux noms locaux (contrainte critique) ;
+    certificat de serveur de 90 jours, en mémoire seulement, renouvelé seul ;
+  - `ecoute.rs` : HTTP et HTTPS sur le même port. L'application reste servie dans
+    les deux ; la **console entière** passe en HTTPS dès que l'autorité existe, et
+    non les seules pages sensibles : un mot de passe lu en clair aurait suffi à
+    ouvrir ensuite une session chiffrée. Sans certificat, la console est refusée
+    (503), jamais servie en clair ;
+  - sessions : cookie `Secure` au nom distinct, et une session ouverte en clair ne
+    vaut rien en HTTPS ; formulaire venant d'une autre origine refusé ;
+  - application : `X-Forwarded-Proto` dit le vrai schéma, et le **cookie de session
+    de la console n'est plus relayé** à l'application tierce, qui le recevait
+    jusqu'ici à chaque requête d'un administrateur connecté ;
+  - `ss-node autorite [--recreer]` : empreinte, et remplacement volontaire.
+- **Preuve** (`docs/tests/artifacts-securite/s3d-https-noeud.txt`) : 63 tests du
+  nœud (14 nouveaux) ; vraie image, deux serveurs : même autorité après enrôlement,
+  connexion refusée sans elle, session en clair rejouée en HTTPS refusée, base
+  antérieure mise à jour, PostgreSQL suspendu, autorité illisible puis recréée.
+- **Reste** :
+  - étape 2 : page d'import sur les postes, empreinte dans la commande d'enrôlement,
+    bouton « HTTPS seul ». **D'ici là, l'API d'enrôlement accepte encore HTTP** : le
+    code y circule en clair ;
+  - étape 3 : liens du portail (faite le même jour, voir plus bas), essai sur plusieurs machines ;
+  - respect de la contrainte de noms par les navigateurs : vérifié avec rustls
+    seulement ;
+  - le nom nu d'une machine (`https://pc-compta:9001`) n'est pas certifiable :
+    utiliser l'adresse IP ou `pc-compta.local` ;
+  - **APP-01**, découvert pendant ce travail : corrigé à l'étape 2.
+
+### 2026-12-03 — S3d, étape 2, et APP-01 — Import sur les postes, « HTTPS seul », console sur son port
+
+- **APP-01, constat rejoué** : dans un vrai Chromium, un administrateur connecté à la
+  console ouvre l'application hébergée ; un script de celle-ci demande un code
+  d'enrôlement à la console et le **lit**. Avec ce code, l'éditeur tiers reçoit la DEK.
+- **Correctif APP-01** :
+  - la console a son port, `CONSOLE_PORT` (9002) : une autre origine pour le
+    navigateur. Le port de l'application ne fait plus que renvoyer `/amane` ;
+  - un formulaire venant d'une autre origine est refusé (403) : les cookies, eux, ne
+    sont pas séparés par port. La console refuse aussi d'être affichée dans un cadre ;
+  - sans `CONSOLE_PORT` (pile pas encore régénérée), la console reste sur le port de
+    l'application plutôt que de devenir injoignable : **APP-01 y reste ouvert** jusqu'à
+    la réinstallation.
+- **Enrôlement** : la commande affichée porte l'adresse et l'**empreinte de l'autorité**.
+  Le nouveau serveur vérifie l'empreinte, puis n'envoie le code qu'à un serveur
+  certifié par cette autorité, en HTTPS seulement. Un faux serveur qui recopie le
+  certificat public n'obtient pas le code.
+- **Postes** : page publique `/amane/certificat` (téléchargement, vérification de
+  l'empreinte, installation par système).
+- **« HTTPS seul »** : page « HTTPS » de la console, réglage du cluster dans la base,
+  suivi par les autres serveurs en une minute au plus ; un serveur non enrôlé n'affiche
+  que « Serveur à enrôler ». Réglage pas encore lu au démarrage : rien n'est servi en
+  clair.
+- **Défaut de l'étape 1 corrigé** : la table de l'autorité n'était créée qu'au
+  démarrage ; primaire absent à cet instant, la console restait refusée jusqu'au
+  redémarrage du nœud. La création est maintenant réessayée.
+- **Preuve** (`docs/tests/artifacts-securite/s3d-navigateur.txt`) : attaque réussie sur
+  l'ancien montage, bloquée sur le nouveau ; alerte avant import, aucune après ;
+  bouton « HTTPS seul » ; commande d'enrôlement jouée telle qu'affichée. Autorité
+  volée : Chromium accepte `pc-compta.local` et refuse `banque.example.com`.
+- **Reste** :
+  - étape 3 : lien « ouvrir » du portail (`http://` aujourd'hui ; fait à l'étape 3) ;
+  - essai sur plusieurs vraies machines, dont Windows ;
+  - publier l'image du nœud, puis relancer les installeurs (port 9002 au pare-feu) ;
+  - Firefox, Edge, Safari et mobiles : instructions d'import écrites, non essayées ;
+  - pendant la transition, l'application en HTTP reste lisible et modifiable sur le
+    réseau, jusqu'à « HTTPS seul ».
+
+### 2026-12-03 — S3d, étape 3 — Les liens du portail suivent le HTTPS de chaque serveur
+
+- **Constat** : « Lancer le logiciel » ouvrait toujours `http://`, même sous « HTTPS
+  seul » : la première requête partait en clair avant d'être renvoyée.
+- **Correctif** :
+  - le nœud annonce `etat_https` (`transition`, `seul`, `a_enroler`, `erreur`) et
+    `console_port` à chaque battement de cœur ; le portail les enregistre
+    (`devices/0012`) et refuse toute autre valeur ;
+  - « Mon espace » : lien en `https://` sous « HTTPS seul » seulement (avant, un poste
+    sans certificat verrait une alerte) ; liens « préparer ce poste » et « Console
+    d'administration » ; pastille d'état, aussi sur la page des machines de l'éditeur ;
+  - **ni le certificat de l'autorité ni son empreinte ne passent par le portail** :
+    l'éditeur ne doit pas pouvoir en faire accepter une autre aux postes ;
+  - nœud ancien ou témoin : rien d'annoncé, le lien reste en `http://`.
+- **Défaut trouvé par l'essai et corrigé** : le nœud répondait 404 à `/amane/` (barre
+  finale), adresse pourtant donnée par la documentation et par le renvoi du port 9001.
+- **Preuve** (`docs/tests/artifacts-securite/s3d-portail.txt`) : vrai portail, deux
+  nœuds, Chromium ; liens cliqués avant et après l'import, puis « HTTPS seul » activé
+  sur un serveur et suivi par l'autre ; serveur 1 arrêté, le serveur 2 sert toujours
+  l'application en HTTPS.
+- **Reste pour S3d** : publier l'image du nœud, reconstruire le portail (une migration),
+  relancer les installeurs ; essai sur de vraies machines, dont Windows ; autres
+  navigateurs.
+
+### 2026-12-03 — F2b (suite) — Ancien tunnel `mesh` et `wgmesh` supprimés
+
+- `orchestrator-go/mesh` et `cmd/wgmesh` (742 lignes) : première ébauche, jamais
+  déployée, remplacée par `maillage` (ADR-015). Seul `wgmesh` utilisait `mesh`, et rien
+  n'utilisait `wgmesh`, absent de l'image de l'orchestrateur.
+- CI : `maillage` remplace `mesh` dans les planchers de couverture ; il n'en avait pas.
+- **Vérifié** (Go 1.26.5, etcd 3.5.5 réel) : `go build`, `go vet`, 14 paquets réussis,
+  contrats réussis, `go.mod` inchangé ; couverture 76,9 % avant, 77,7 % après.
+
+### 2026-12-03 — F2b et F4b — Pile sans root et maillage, ensemble
+
+Trois machines simulées, vrais installeurs Linux, images de la branche. Preuve :
+`docs/tests/artifacts-securite/c-sans-root-maillage.txt`.
+
+- **Défauts trouvés et corrigés** :
+  - **perte d'une réplique : écritures bloquées 18 à 20 s** à travers le tunnel. Il ne
+    coupait que les connexions ouvertes *vers* la machine perdue, pas celles *venues*
+    d'elle ; PostgreSQL attendait donc une réplique synchrone disparue. Il coupe
+    maintenant les deux (`maillage/tunnel.go`) : **3,7 à 4,7 s** (4 essais). Test
+    `TestMachinePerdueCoupeSesConnexionsEntrantes`, en échec avant le correctif ;
+  - **code de cluster absent ou faux** : relancer l'installeur avec le bon code échouait
+    encore, le tunnel refusé redémarrant en boucle. Il est retiré avant la saisie (Linux
+    et Windows) ;
+  - **installeur Linux** arrêté à l'étape 3 si `/etc/docker` n'existe pas.
+- **Vérifié** :
+  - aucun conteneur de la pile en root, aucune capacité effective,
+    `no-new-privileges` ; l'application tierce garde le compte de son image (F4) ;
+  - entre les machines, 8 269 paquets capturés : rien hors 51820/udp et ARP, aucune
+    donnée ni aucun mot de passe en clair ; ports TCP ouverts : 9001 et 9002 seulement ;
+  - six pertes brutales du primaire : écriture reprise en 5,6 à 7,6 s, aucune ligne
+    perdue, application servie en HTTPS par le survivant ;
+  - témoin perdu sans effet sur les écritures ; machine redémarrée sans portail,
+    registre ni relais ; installeur relancé sans redemander le code ;
+  - enrôlement par empreinte, « HTTPS seul » sur les deux serveurs, pgAdmin, sauvegarde
+    chiffrée puis restauration lancées depuis la réplique.
+- **Reste** :
+  - **sans tunnel (mode par défaut), une réplique débranchée du réseau bloque les
+    écritures 19 à 20 s** : même attente, que le tunnel ne peut pas couper. Essai avec
+    `wal_sender_timeout` à 5 s au lieu de 60 s : 4,6 à 4,7 s. Réglage **non appliqué**,
+    à décider (§ 5). Une machine arrêtée proprement vue du réseau ne bloque que 0,3 s ;
+  - sans tunnel, la première réplique a mis 226 s à devenir synchrone, contre 35 s avec
+    le tunnel ; mesuré une seule fois, cause non cherchée ;
+  - correctif Windows non exécuté sur une vraie machine ; rien n'a été essayé sur de
+    vraies machines ; images à publier.
+
 ---
 
 ## 5. Points à arbitrer
@@ -1944,6 +2241,9 @@ script exact** de l'étape du workflow.
 | CI-02 | Quelle référence pour `buf breaking` sur `main3` ? | Son propre historique (`.git#branch=main3`) ou un tag de version V3 ; puis étendre `build-go`, `proto-contract`, `security-scan` et `integration-tests` à `main3` | **Tranché (formulaire du 2026-12-01)** : comparer à l'historique de `main3` (`.git#branch=main3`), puis étendre les quatre workflows |
 | F3b | Quand basculer le gabarit de `-jeton=` vers `AMANE_JETON` ? | À la prochaine publication des images de la pile (`scripts/publier-pile.sh`), dans le même mouvement que la mise à jour du portail : image d'abord, portail ensuite | **Tranché (formulaire du 2026-12-01)** : à la prochaine publication de la pile (image d'abord, puis gabarit et portail) |
 | F2b | Filtrage par source sous Linux (ports publiés par Docker) | Règles dans la chaîne `DOCKER-USER` (seule chaîne que Docker laisse à l'administrateur), posées par l'installeur et rejouées au démarrage par le service `amane-pme` : ports 2379, 2380, 5432, 8008 acceptés depuis le sous-réseau de `NODE_IP` (et `100.64.0.0/10`), refusés sinon. À valider sur une machine Linux du banc avant diffusion. Alternative : attendre le maillage WireGuard du lot 4 et ne publier ces ports que sur l'interface WireGuard | **Option 2 validée le 2026-12-01** : pas de règles iptables ; le lot 4 commence par le maillage WireGuard, et les ports du cluster ne seront publiés que sur l'interface WireGuard |
+| F2b | Sans tunnel, réplique débranchée : écritures bloquées 19 à 20 s | `wal_sender_timeout: 5s` dans la configuration Patroni (4,7 s mesurés). Risque : sur une liaison lente ou instable, la réplique serait déconnectée plus souvent ; clusters installés : `patronictl edit-config` |
+| S3-nœud | Quel certificat pour la console du nœud et l'application hébergée, jointes par les employés en `http://<poste>:9001` ? | Autorité propre à la PME, créée par son premier serveur et transmise aux autres, à importer une fois sur chaque poste. Un certificat auto-signé afficherait une alerte à chaque employé et l'habituerait à l'ignorer ; l'autorité de l'éditeur lui donnerait le pouvoir de se faire passer pour le serveur de la PME | **Tranché le 2026-12-03** : autorité propre à la PME ; « HTTPS seul » activé par l'administrateur de la PME ; un serveur non enrôlé n'affiche alors que « serveur à enrôler » |
+| APP-01 | Comment séparer la console du nœud de l'application hébergée, servies sur la même origine ? | Console sur son propre port : une autre origine pour le navigateur, donc plus de lecture ni d'action possible depuis l'application. Coût : un port de plus à ouvrir et de nouvelles adresses pour `/amane/` | **Tranché le 2026-12-03** : console sur son propre port (9002) |
 
 ### Note A-09 — Protection du code de l'éditeur tiers
 

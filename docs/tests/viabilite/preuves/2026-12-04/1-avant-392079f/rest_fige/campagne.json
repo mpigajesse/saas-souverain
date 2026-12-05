@@ -1,0 +1,28 @@
+{
+ "version": "avant",
+ "graine": 1,
+ "suite": [
+  "rest_fige",
+  "rest_fige"
+ ],
+ "seuils": {
+  "coupure_primaire": 5.0,
+  "isolement_primaire": 8.0,
+  "veille_primaire": 8.0,
+  "redemarrage_temoin": 2.0,
+  "rest_fige": 2.0,
+  "calme": 2.0
+ },
+ "arguments": [
+  "-i",
+  "/c/inventaire.ha-lab.json",
+  "lancer",
+  "rest_fige",
+  "--passages",
+  "2",
+  "--attente",
+  "25",
+  "--version",
+  "avant"
+ ]
+}

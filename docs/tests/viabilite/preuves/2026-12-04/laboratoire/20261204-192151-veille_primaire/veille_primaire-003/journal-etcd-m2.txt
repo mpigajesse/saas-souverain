@@ -1,0 +1,5 @@
+WARNING: 2026/12/04 19:25:50 [core] grpc: Server.processUnaryRPC failed to write status: connection error: desc = "transport is closing"
+WARNING: 2026/12/04 19:25:50 [core] grpc: Server.processUnaryRPC failed to write status connection error: desc = "transport is closing"
+{"level":"warn","ts":"2026-12-04T19:25:50.252Z","caller":"etcdserver/util.go:123","msg":"failed to apply request","took":"377.429µs","request":"header:<ID:13912923555370533255 > lease_revoke:<id:7314a2427f2c8c75>","response":"size:29","error":"lease not found"}
+{"level":"warn","ts":"2026-12-04T19:25:50.257Z","caller":"etcdserver/util.go:123","msg":"failed to apply request","took":"50.051µs","request":"header:<ID:13912923555370533482 > lease_revoke:<id:7314a2427f2c8a04>","response":"size:29","error":"lease not found"}
+{"level":"warn","ts":"2026-12-04T19:28:18.232Z","caller":"etcdserver/util.go:123","msg":"failed to apply request","took":"15.626µs","request":"header:<ID:13912923555370534352 > lease_revoke:<id:31b0a2427e2fb89d>","response":"size:29","error":"lease not found"}

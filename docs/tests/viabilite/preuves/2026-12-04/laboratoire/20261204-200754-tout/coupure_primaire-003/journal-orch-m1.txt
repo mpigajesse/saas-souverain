@@ -1,0 +1,15 @@
+{"time":"2026-12-04T20:12:41.215080746Z","level":"WARN","msg":"TLS désactivé — usage DEV uniquement, jamais en prod"}
+{"time":"2026-12-04T20:12:41.215639868Z","level":"INFO","msg":"serveur gRPC démarré","addr":":50051"}
+{"time":"2026-12-04T20:12:41.215709855Z","level":"INFO","msg":"superviseur démarré","node_id":"pg-m1","scope":"amane-lab","heartbeat_ttl_ms":2000,"stale_confirm":2,"probe_interval_ms":500,"nodes":2}
+{"time":"2026-12-04T20:12:41.718010856Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-04T20:12:44.218145352Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-04T20:12:47.019205323Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m1","silence_ms":499}
+{"time":"2026-12-04T20:14:21.528414857Z","level":"WARN","msg":"garde anti partition","leader":"pg-m2","reason":"partition suspecte : heartbeat primary frais mais REST down — pas de forçage"}
+{"time":"2026-12-04T20:14:22.028670122Z","level":"WARN","msg":"garde anti partition","leader":"pg-m2","reason":"partition suspecte : heartbeat primary frais mais REST down — pas de forçage"}
+{"time":"2026-12-04T20:14:22.530827211Z","level":"WARN","msg":"garde anti partition","leader":"pg-m2","reason":"partition suspecte : heartbeat primary frais mais REST down — pas de forçage"}
+{"time":"2026-12-04T20:14:23.526820165Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-04T20:14:26.586869534Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"pg-m2","candidate":"pg-m1","detection_ms":809,"total_ms":3060,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-04T20:14:41.219425976Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-04T20:14:42.658423003Z","level":"INFO","msg":"leadership acquis","node_id":"pg-m1","leader":"pg-m1","acquisition_ms":121442}
+{"time":"2026-12-04T20:14:50.216992143Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-04T20:14:56.717910008Z","level":"INFO","msg":"droit de forcer rendu"}

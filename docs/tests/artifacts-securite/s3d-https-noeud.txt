@@ -1,0 +1,75 @@
+# S3d, étape 1 — HTTPS du nœud par une autorité propre à la PME (2026-12-03)
+# Banc jetable : vraie image du nœud (compte 10002, cap_drop ALL), deux serveurs
+# (172.29.77.11 premier serveur, 172.29.77.12), PostgreSQL 17, application
+# factice qui affiche les en-têtes reçus. Clients : curl et openssl (Alpine).
+# Non essayé : navigateurs, Windows, vraies machines.
+
+1. autorité :
+subject=CN=AMANE - PME
+notAfter=Nov 30 13:20:30 2036 GMT
+X509v3 Key Usage: critical
+ Certificate Sign
+X509v3 Extended Key Usage: 
+ TLS Web Server Authentication
+X509v3 Name Constraints: critical
+ Permitted:
+ IP:10.0.0.0/255.0.0.0
+ IP:172.16.0.0/255.240.0.0
+ IP:192.168.0.0/255.255.0.0
+ IP:100.64.0.0/255.192.0.0
+ IP:169.254.0.0/255.255.0.0
+ IP:127.0.0.0/255.0.0.0
+ IP:FC00:0:0:0:0:0:0:0/FE00:0:0:0:0:0:0:0
+ IP:FE80:0:0:0:0:0:0:0/FFC0:0:0:0:0:0:0:0
+ IP:0:0:0:0:0:0:0:1/FFFF:FFFF:FFFF:FFFF:FFFF:FFFF:FFFF:FFFF
+ DNS:local
+ DNS:lan
+ DNS:internal
+ DNS:home.arpa
+ DNS:localhost
+X509v3 Basic Constraints: critical
+ CA:TRUE, pathlen:0
+2. app http  : APP proto=http hote=172.29.77.11:9001 cookie=a=1
+   app https : APP proto=https hote=172.29.77.11:9001 cookie=a=1
+   sans CA   : code curl 60 (60 = autorité inconnue)
+   nom       : APP proto=https hote=s3d-n1.local:9001 cookie=None
+3. console en clair       : 303 https://172.29.77.11:9001/amane/login
+   login POST en clair    : 303 https://172.29.77.11:9001/amane/login
+   login HTTPS            : 303 https://172.29.77.11:9001/amane/admin/recuperation
+set-cookie: __Secure-ss_session=<id>; Path=/amane; HttpOnly; SameSite=Strict; Max-Age=28800; Secure
+   admin avec session     : 200
+   session HTTP rejouée en HTTPS : 303 https://172.29.77.11:9001/amane/login
+   POST d'une page http://: 403
+4. serveur non enrôlé, console : Ce serveur n'est pas encore enrôlé : il ne peut pas servir la console de façon chiffrée [503] 
+   serveur non enrôlé, app     : APP proto=http hote=172.29.77.12:9001 cookie=None
+   code d'enrôlement obtenu : oui
+
+=== enrôlement du serveur 2, puis redémarrage
+  HTTPS    : certificat jusqu'au 2027-03-03 pour 172.29.77.12, s3d-n2.local, 127.0.0.1, localhost
+  HTTPS    : même empreinte d'autorité que le serveur 1 (8B:15:9B:37:...)
+APP proto=https hote=172.29.77.12:9001 cookie=None
+console serveur 2 : 200
+
+=== cas limites
+5. base d'avant S3d (colonne et table absentes), puis mise à jour du nœud
+   colonne : chiffree ; autorités : 1 ; propriétaire : amane
+6. PostgreSQL arrêté : le certificat en mémoire suffit
+   app https : APP proto=https hote=172.29.77.11:9001 cookie=None
+7. clé privée de l'autorité illisible par cette DEK (cas d'une récupération)
+      2   HTTPS    : certificat impossible — la DEK de cette machine n'ouvre pas l'autorité de la PME
+      1   Web      : interface disponible sur le port 9001 (HTTP et HTTPS)
+   console en clair : 503 ; app en clair : 200
+Empreinte SHA-256 : 36:66:7D:46:06:C0:C5:55:48:CB:9A:06:CF:64:77:7D:56:B3:E8:9E:A7:66:64:FD:7B:35:09:65:07:08:10:B6
+Utilisable par cette machine : NON — la DEK de cette machine n'ouvre pas l'autorité de la PME
+Après une récupération, restaurez d'abord la base : ss-node restaurer --base amane --jour <1..7>.
+Si elle reste inutilisable : ss-node autorite --recreer.
+   --- ss-node autorite --recreer
+Autorité remplacée. Les serveurs l'adoptent en une minute ; chaque poste doit importer la nouvelle.
+Empreinte SHA-256 : AC:BB:D6:95:A6:AE:15:2B:42:99:55:DB:C1:02:85:08:F3:95:FA:77:ED:72:A8:2C:7E:C3:D9:F8:B4:59:F7:DD
+Utilisable par cette machine : oui
+   console en clair : 303
+   serveur 2, qui tournait :   HTTPS    : empreinte de l'autorité de la PME AC:BB:D6:95:A6:AE:15:2B:42:99:55:DB:C1:02:85:08:F3:95:FA:77:ED:72:A8:2C:7E:C3:D9:F8:B4:59:F7:DD
+
+=== suites de tests (AMANE_TEST_PG vers PostgreSQL 17)
+cargo test --workspace --locked : node 63, relay 7, ss-consensus 21, ss-crypto 36, ss-journal 4 — 0 échec
+cargo test -p node, 40 passages de suite : 40 x 63 réussis

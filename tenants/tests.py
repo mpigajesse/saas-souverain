@@ -9,14 +9,17 @@ Ces tests verrouillent les promesses de ce que le portail sert à une PME :
 - installeurs Windows et Linux qui déroulent les mêmes étapes, sans question
   sur le primaire.
 """
+import base64
 import json
 import re
 import tempfile
+import uuid
 from datetime import date
 from pathlib import Path
 
 import yaml
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from rest_framework import status
 
@@ -31,6 +34,9 @@ MANIFESTE = {
     'publie_le': '2026-10-29T00:00:00',
     'images': {nom: f'amane/{nom}@{DIGEST}' for nom in IMAGES_PILE},
 }
+# Orchestrateur publié avec les options du moindre privilège (F1b, F3b, F4b) et
+# du maillage (F2b) ; MANIFESTE décrit une publication antérieure.
+MANIFESTE_2 = {**MANIFESTE, 'niveau': 2}
 REGLAGES = dict(ALLOWED_HOSTS=[HOTE], REGISTRY_PORT='5000')
 
 
@@ -214,7 +220,7 @@ class ComposeTemoinTests(BasePile):
 class InstalleursTests(BasePile):
     """Windows et Linux déroulent les mêmes étapes (V3)."""
 
-    CLES_ENV = ('NODE_IP', 'NODE_HOSTNAME', 'NODE_MODE', 'WEB_PORT', 'SAAS_URL',
+    CLES_ENV = ('NODE_IP', 'NODE_HOSTNAME', 'NODE_MODE', 'WEB_PORT', 'CONSOLE_PORT', 'SAAS_URL',
                 'RELAY_URL', 'REGISTRATION_TOKEN', 'TENANT_ID', 'PGADMIN_EMAIL')
 
     def textes(self, type_machine='serveur'):
@@ -247,9 +253,26 @@ class InstalleursTests(BasePile):
 
     def test_pare_feu(self):
         serveur = self.textes('serveur')
-        self.assertIn('2379 2380 5432 8008', serveur['linux'][0])
+        self.assertIn('2379/tcp 2380/tcp 5432/tcp 8008/tcp', serveur['linux'][0])
         self.assertIn('-LocalPort 2379,2380', serveur['windows'][0])
         self.assertIn('-LocalPort 5432,8008', serveur['windows'][0])
+
+    def test_console_sur_son_propre_port(self):
+        """APP-01 : publié, transmis au nœud et ouvert au pare-feu, serveur seulement."""
+        noeud = yaml.safe_load(corps(self.compose()))['services']['ss-node']
+        self.assertEqual(noeud['environment']['CONSOLE_PORT'], '${CONSOLE_PORT:-9002}')
+        self.assertIn('${CONSOLE_PORT:-9002}:${CONSOLE_PORT:-9002}', noeud['ports'])
+        for maillage in (False, True):
+            Tenant.objects.filter(pk=self.tenant.pk).update(maillage=maillage)
+            self.tenant.refresh_from_db()
+            textes = self.textes('serveur')
+            ports = [l for l in textes['linux'][0].splitlines() if 'PORTS=' in l and '${WEB_PORT}/tcp' in l]
+            self.assertTrue(ports)
+            for ligne in ports:
+                self.assertIn('${WEB_PORT}/tcp ${CONSOLE_PORT}/tcp', ligne)
+            self.assertIn('-LocalPort !WEB_PORT!,!CONSOLE_PORT! -RemoteAddress LocalSubnet', textes['windows'][0])
+            for texte, _ in textes.values():
+                self.assertIn('/amane/certificat', texte)
 
     def test_ancienne_pile_arretee_sans_perdre_ses_volumes(self):
         for os_type, (texte, _) in self.textes().items():
@@ -725,6 +748,36 @@ class RecuperationTests(BasePile):
         Device.objects.create(tenant=self.tenant, installation_id='eeeeeeee-0000-4000-8000-000000000007',
                               node_kind='temoin', recuperation='non_configuree')
         self.assertEqual(self.client.get('/api/tenants/me/', HTTP_HOST=HOTE).json()['etat_recuperation'], 'configuree')
+
+
+# ── S3d : HTTPS du nœud (ADR-014) ───────────────────────────────────────────
+
+class EtatHttpsTests(BasePile):
+    """Le portail apprend du nœud quel lien proposer."""
+
+    IID = 'eeeeeeee-0000-4000-8000-000000000010'
+    annoncer = RecuperationTests.annoncer
+
+    def machine(self):
+        return self.client.get('/api/tenants/me/', HTTP_HOST=HOTE).json()['devices'][0]
+
+    def test_etat_enregistre_mis_a_jour_et_conserve(self):
+        self.assertEqual(self.annoncer(self.IID, etat_https='transition', console_port=9002).status_code, 201)
+        self.assertEqual((self.machine()['etat_https'], self.machine()['console_port']), ('transition', 9002))
+        self.annoncer(self.IID, etat_https='seul', console_port=9003)
+        # Une annonce sans ces champs (démarrage) ne les efface pas.
+        self.annoncer(self.IID)
+        self.assertEqual((self.machine()['etat_https'], self.machine()['console_port']), ('seul', 9003))
+
+    def test_noeud_ancien(self):
+        self.assertEqual(self.annoncer(self.IID).status_code, 201)
+        self.assertEqual((self.machine()['etat_https'], self.machine()['console_port']), ('', None))
+
+    def test_valeurs_invalides_refusees(self):
+        for champs in ({'etat_https': 'oui'}, {'etat_https': ['seul']}, {'console_port': 0}, {'console_port': 65536},
+                       {'console_port': True}, {'console_port': '9002/../x'}):
+            self.assertEqual(self.annoncer(self.IID, **champs).status_code, 400, champs)
+        self.assertFalse(Device.objects.filter(installation_id=self.IID).exists())
 
 
 # ── Étape 5 : application rattachée à la licence ────────────────────────────
@@ -1427,3 +1480,311 @@ class PortsDeLEditeurTests(TestCase):
                 if str(port).startswith('127.0.0.1:'):
                     continue
                 self.assertIn(str(port).rsplit(':', 1)[1], self.OUVERTS.get(nom, set()), f'{nom} : {port}')
+
+
+@override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.dummy.DummyCache'}})
+class MaillageTests(BasePile):
+    """F2b — machines reliées par WireGuard : aucun port TCP du cluster publié,
+    clé et code hors de portée du portail et des autres conteneurs."""
+
+    textes = InstalleursTests.textes
+
+    def setUp(self):
+        super().setUp()
+        ecrire_manifeste(self.media.name, MANIFESTE_2)
+        Tenant.objects.filter(pk=self.tenant.pk).update(maillage=True)
+        self.tenant.refresh_from_db()
+
+    def test_refuse_tant_que_l_image_ne_le_connait_pas(self):
+        ecrire_manifeste(self.media.name, MANIFESTE)
+        for type_machine in ('serveur', 'temoin'):
+            self.assertEqual(self.compose(type_machine).status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    def pile(self, type_machine):
+        return yaml.safe_load(corps(self.compose(type_machine)))
+
+    def test_seul_le_tunnel_est_publie(self):
+        for type_machine, attendus in (
+            ('serveur', {'amane-maillage': ['${NODE_IP:?NODE_IP absent du .env}:51820:51820/udp'],
+                         'ss-node': ['${WEB_PORT:-9001}:${WEB_PORT:-9001}',
+                                     '${CONSOLE_PORT:-9002}:${CONSOLE_PORT:-9002}'],
+                         'pgadmin': ['127.0.0.1:5050:80']}),
+            ('temoin', {'amane-maillage': ['${NODE_IP:?NODE_IP absent du .env}:51820:51820/udp']}),
+        ):
+            services = self.pile(type_machine)['services']
+            self.assertEqual({n: s['ports'] for n, s in services.items() if s.get('ports')}, attendus)
+
+    def test_tunnel_sans_privilege_et_secrets_isoles(self):
+        for type_machine in ('serveur', 'temoin'):
+            services = self.pile(type_machine)['services']
+            tunnel = services['amane-maillage']
+            self.assertEqual(tunnel['cap_drop'], ['ALL'])
+            self.assertNotIn('cap_add', tunnel)
+            self.assertTrue(tunnel['read_only'])
+            montes = [n for n, s in services.items()
+                      if any(str(v).startswith('maillage-prive:') for v in s.get('volumes', []))]
+            self.assertEqual(montes, ['amane-maillage'])
+            for nom, s in services.items():
+                for v in s.get('volumes', []):
+                    if v.startswith('maillage:') and nom != 'amane-maillage':
+                        self.assertTrue(v.endswith(':ro'), (nom, v))
+
+    def test_adresses_annoncees_dans_le_tunnel(self):
+        services = self.pile('serveur')['services']
+        pg = services['amane-postgresql']
+        self.assertNotIn('RESTAPI_CONNECT_ADDRESS', pg['environment'])
+        self.assertNotIn('PG_CONNECT_ADDRESS', pg['environment'])
+        self.assertIn('. /amane/maillage/maillage.env; exec /bin/sh /launch.sh init', pg['command'][-1])
+        for type_machine in ('serveur', 'temoin'):
+            init = self.pile(type_machine)['services']['amane-init']
+            self.assertIn('-maillage=/amane/maillage', init['command'])
+            self.assertEqual(init['depends_on'], {'amane-maillage': {'condition': 'service_healthy'}})
+        self.assertNotIn('-postgresql=amane-postgresql', self.pile('temoin')['services']['amane-maillage']['command'])
+
+    def test_application_hebergee_hors_du_tunnel(self):
+        self.assertEqual(self.pile('serveur')['services']['amane-maillage']['networks'], ['amane'])
+
+    def test_installeurs(self):
+        for type_machine in ('serveur', 'temoin'):
+            textes = self.textes(type_machine)
+            linux, windows = textes['linux'][0], textes['windows'][0]
+            self.assertIn('PORTS="51820/udp"', linux)
+            self.assertNotRegex(linux, r'PORTS="[^"]*(2379|5432|8008)')
+            self.assertIn('-Protocol UDP -LocalPort 51820 -RemoteAddress LocalSubnet,100.64.0.0/10', windows)
+            self.assertNotRegex(windows, r'-LocalPort (2379|5432)')
+            windows.encode('ascii')
+            self.assertLess(linux.index('mkdir -p /etc/docker'), linux.index('-f "$DAEMON_JSON"'))
+            for texte in (linux, windows):
+                self.assertIn('-enregistrer-code', texte)
+                # Un tunnel refusé redémarre en boucle : retiré avant la saisie,
+                # sinon relancer l'installeur avec le bon code échouait encore.
+                self.assertLess(texte.index('docker rm -f amane-maillage'), texte.index('-enregistrer-code'))
+                self.assertIn('-afficher-code', texte)
+                self.assertNotIn('{%', texte)
+
+    def test_sans_maillage_la_pile_est_inchangee(self):
+        Tenant.objects.filter(pk=self.tenant.pk).update(maillage=False)
+        for type_machine in ('serveur', 'temoin'):
+            textes = [corps(self.compose(type_machine))] + [t[0] for t in self.textes(type_machine).values()]
+            for texte in textes:
+                self.assertNotIn('51820', texte)
+                self.assertNotIn('amane-maillage', texte)
+
+    def test_mode_choisi_a_la_creation(self):
+        def creer(email):
+            return Tenant.objects.create(name='X', email=email, employee_count=1).maillage
+        self.assertFalse(creer('a@x.fr'))
+        with override_settings(MAILLAGE_WIREGUARD=True):
+            self.assertTrue(creer('b@x.fr'))
+
+    def test_mode_fige_avec_des_machines_actives(self):
+        self.tenant.maillage = False
+        self.tenant.clean()
+        machine = Device.objects.create(tenant=self.tenant, installation_id=uuid.uuid4())
+        with self.assertRaises(ValidationError):
+            self.tenant.clean()
+        Device.objects.filter(pk=machine.pk).update(is_active=False)
+        self.tenant.clean()
+
+
+@override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.dummy.DummyCache'}})
+class BoiteMaillageTests(TestCase):
+    """F2b — le portail range des annonces opaques, dans l'ordre où elles
+    changent, et chaque tenant ne voit que les siennes."""
+
+    URL = '/api/devices/maillage/'
+
+    def setUp(self):
+        self.a = Tenant.objects.create(name='A', email='a@a.fr', employee_count=1)
+        self.b = Tenant.objects.create(name='B', email='b@b.fr', employee_count=1)
+
+    @staticmethod
+    def cle(n):
+        return base64.b64encode(bytes([n]) * 32).decode()
+
+    @staticmethod
+    def annonce(texte):
+        return f'{texte}.' + 'S' * 43
+
+    def lire(self, tenant):
+        return self.client.get(self.URL, HTTP_AUTHORIZATION=f'Bearer {tenant.registration_token}').json()['annonces']
+
+    def publier(self, tenant, cle, annonce, **extra):
+        return self.client.post(self.URL, {'cle': cle, 'annonce': annonce}, content_type='application/json',
+                                HTTP_AUTHORIZATION=f'Bearer {tenant.registration_token}', **extra)
+
+    def test_ordre_des_modifications(self):
+        un, deux, trois = (self.annonce(x) for x in ('un', 'deux', 'trois'))
+        self.publier(self.a, self.cle(1), un)
+        r = self.publier(self.a, self.cle(2), deux)
+        self.assertEqual((r.status_code, r.json()['annonces']), (200, [un, deux]))
+        # Identique : garde sa place. Modifiée : passe en dernier.
+        self.assertEqual(self.publier(self.a, self.cle(1), un).json()['annonces'], [un, deux])
+        self.assertEqual(self.publier(self.a, self.cle(1), trois).json()['annonces'], [deux, trois])
+
+    def test_cloisonnement_des_tenants(self):
+        self.publier(self.a, self.cle(1), self.annonce('a'))
+        self.publier(self.b, self.cle(1), self.annonce('b'))
+        self.assertEqual(self.lire(self.a), [self.annonce('a')])
+        self.assertEqual(self.lire(self.b), [self.annonce('b')])
+
+    def test_jeton_exige_dans_l_en_tete(self):
+        self.assertEqual(self.client.get(self.URL).status_code, 400)
+        self.assertEqual(self.client.get(self.URL, {'token': str(self.a.registration_token)}).status_code, 400)
+        self.assertEqual(self.client.get(self.URL, HTTP_AUTHORIZATION='Bearer pas-un-uuid').status_code, 400)
+        self.assertEqual(self.client.get(self.URL, HTTP_AUTHORIZATION=f'Bearer {uuid.uuid4()}').status_code, 403)
+        Tenant.objects.filter(pk=self.a.pk).update(is_active=False)
+        self.assertEqual(self.client.get(self.URL, HTTP_AUTHORIZATION=f'Bearer {self.a.registration_token}').status_code, 403)
+
+    def test_corps_invalide(self):
+        bonne = self.annonce('x')
+        for cle, annonce in (
+            ('', bonne), ('abc', bonne), (None, bonne), (['x'], bonne), ('é' * 44, bonne), ('A' * 44, bonne),
+            (self.cle(1), ''), (self.cle(1), 'sans-sceau'), (self.cle(1), 'a' * 2000 + '.' + 'S' * 43),
+            (self.cle(1), '<script>.' + 'S' * 43), (self.cle(1), bonne + '\n'), (self.cle(1), None), (self.cle(1), {}),
+        ):
+            with self.subTest(cle=cle, annonce=str(annonce)[:20]):
+                self.assertEqual(self.publier(self.a, cle, annonce).status_code, 400)
+        self.assertEqual(self.lire(self.a), [])
+
+    def test_nombre_borne(self):
+        with mock.patch('devices.api_maillage.ANNONCES_MAX', 2):
+            for n in (1, 2):
+                self.assertEqual(self.publier(self.a, self.cle(n), self.annonce('x')).status_code, 200)
+            self.assertEqual(self.publier(self.a, self.cle(3), self.annonce('x')).status_code, 409)
+            # Une machine déjà annoncée peut toujours se mettre à jour.
+            self.assertEqual(self.publier(self.a, self.cle(1), self.annonce('y')).status_code, 200)
+            self.assertEqual(self.publier(self.b, self.cle(3), self.annonce('x')).status_code, 200)
+
+
+@override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.dummy.DummyCache'}})
+class MoindrePrivilegeTests(BasePile):
+    """F4b, F3b, F1b — aucun conteneur durable en root, aucune capacité, jeton
+    hors des arguments, pgAdmin sans les secrets du cluster."""
+
+    textes = InstalleursTests.textes
+
+    def setUp(self):
+        super().setUp()
+        ecrire_manifeste(self.media.name, MANIFESTE_2)
+
+    def piles(self):
+        for maillage in (False, True):
+            Tenant.objects.filter(pk=self.tenant.pk).update(maillage=maillage)
+            for type_machine in ('serveur', 'temoin'):
+                with self.subTest(maillage=maillage, machine=type_machine):
+                    yield type_machine, yaml.safe_load(corps(self.compose(type_machine)))
+
+    def test_sans_root_ni_capacite(self):
+        # Images qui déclarent elles-mêmes un compte non root.
+        par_image = {'amane-orchestrateur', 'amane-temoin', 'amane-maillage', 'amane-haproxy', 'pgadmin'}
+        ajouts = {'pgadmin': ['NET_BIND_SERVICE'], 'amane-init': ['CHOWN', 'DAC_OVERRIDE', 'FOWNER']}
+        for _, pile in self.piles():
+            for nom, service in pile['services'].items():
+                self.assertEqual(service['security_opt'], ['no-new-privileges:true'], nom)
+                self.assertEqual(service['cap_drop'], ['ALL'], nom)
+                self.assertEqual(service.get('cap_add', []), ajouts.get(nom, []), nom)
+                if nom == 'amane-init':
+                    self.assertEqual((service['user'], service['restart']), ('0', 'no'))
+                elif nom in par_image:
+                    self.assertNotIn('user', service, nom)
+                else:
+                    self.assertRegex(service['user'], r'^[1-9][0-9]*:[1-9][0-9]*$', nom)
+
+    def test_volumes_remis_au_compte_qui_s_en_sert(self):
+        for type_machine, pile in self.piles():
+            services = pile['services']
+            init = services['amane-init']
+            chemins = dict(v.split(':')[:2] for v in init['volumes'])
+            remis = dict(a.removeprefix('-proprietaire=').split('=') for a in init['command']
+                         if a.startswith('-proprietaire='))
+            attendus = {'etcd-data': 'amane-etcd'}
+            if type_machine == 'serveur':
+                attendus.update({'node-data': 'ss-node', 'pg-data': 'amane-postgresql'})
+            self.assertEqual({v: remis[chemins[v]] for v in attendus},
+                             {v: services[s]['user'] for v, s in attendus.items()})
+            self.assertEqual(len(remis), len(attendus))
+
+    def test_jeton_hors_des_arguments(self):
+        for type_machine, pile in self.piles():
+            for nom, service in pile['services'].items():
+                self.assertNotIn('REGISTRATION_TOKEN', str(service.get('command')), nom)
+            for nom in ('amane-init',) + (('amane-temoin',) if type_machine == 'temoin' else ()):
+                self.assertEqual(pile['services'][nom]['environment']['AMANE_JETON'], '${REGISTRATION_TOKEN}')
+
+    def test_pgadmin_sans_les_secrets_du_cluster(self):
+        for type_machine, pile in self.piles():
+            if type_machine == 'temoin':
+                continue
+            services = pile['services']
+            self.assertEqual(services['pgadmin']['volumes'],
+                             ['pgadmin-data:/var/lib/pgadmin', 'secrets-pgadmin:/amane/secrets-pgadmin:ro'])
+            self.assertNotIn('/amane/secrets/', ' '.join(services['pgadmin']['entrypoint']))
+            self.assertIn('-secrets-pgadmin=/amane/secrets-pgadmin/pgadmin.env', services['amane-orchestrateur']['command'])
+            self.assertIn('-dossier-secrets-pgadmin=/amane/secrets-pgadmin', services['amane-init']['command'])
+            for nom in ('amane-init', 'amane-orchestrateur'):
+                self.assertIn('secrets-pgadmin:/amane/secrets-pgadmin', services[nom]['volumes'])
+            self.assertIn('secrets-pgadmin', pile['volumes'])
+
+    def test_image_anterieure_options_inconnues_absentes(self):
+        """Un drapeau inconnu arrête l'amorçage, donc toute la pile."""
+        for niveau in (None, 1, '2', True):
+            ecrire_manifeste(self.media.name, MANIFESTE if niveau is None else {**MANIFESTE, 'niveau': niveau})
+            for type_machine in ('serveur', 'temoin'):
+                texte = corps(self.compose(type_machine))
+                for option in ('-proprietaire', 'secrets-pgadmin', 'AMANE_JETON', 'cap_add', '10003'):
+                    self.assertNotIn(option, texte, (niveau, type_machine))
+                self.assertIn('-jeton=${REGISTRATION_TOKEN}', texte)
+
+    def test_installeurs_arretent_une_pile_encore_en_root(self):
+        for type_machine in ('serveur', 'temoin'):
+            for systeme, textes in self.textes(type_machine).items():
+                texte = textes[0]
+                self.assertIn('u={{.Config.User}}', texte, systeme)
+                self.assertLess(texte.index('docker compose stop'), texte.index('docker compose up -d'), systeme)
+
+
+class BasculeHttpsTests(BasePile):
+    """S3c — HTTPS seul : redirection, cookies, et refus d'une bascule à moitié
+    faite."""
+
+    COMPLET = dict(HTTPS_SEUL=True, RELAY_URL='https://192.168.7.7:8443', SECURE_SSL_HOST='192.168.7.7',
+                   REGISTRE_TLS=True, SESSION_COOKIE_SECURE=True, CSRF_COOKIE_SECURE=True, PROXYS_AMONT=1)
+
+    def erreurs(self, **reglages):
+        from config.verifications import https_complet
+        with override_settings(**{**self.COMPLET, **reglages}):
+            return [e.msg for e in https_complet(None)]
+
+    def test_configuration_complete_ou_refusee(self):
+        self.assertEqual(self.erreurs(), [])
+        for reglage, valeur in (('RELAY_URL', 'http://192.168.7.7:8080'), ('SECURE_SSL_HOST', None),
+                                ('REGISTRE_TLS', False), ('SESSION_COOKIE_SECURE', False),
+                                ('CSRF_COOKIE_SECURE', False), ('PROXYS_AMONT', 0)):
+            with self.subTest(reglage=reglage):
+                self.assertEqual(len(self.erreurs(**{reglage: valeur})), 1)
+        self.assertEqual(self.erreurs(HTTPS_SEUL=False, RELAY_URL='http://x'), [])
+
+    def test_verification_enregistree_au_demarrage(self):
+        from django.core.checks import run_checks
+        with override_settings(**{**self.COMPLET, 'RELAY_URL': 'http://x'}):
+            self.assertIn('amane.E001', [e.id for e in run_checks()])
+
+    def test_http_renvoye_vers_le_proxy_tls(self):
+        url = '/api/tenants/me/download/installer/linux/?type=serveur'
+        with override_settings(SECURE_SSL_REDIRECT=True, SECURE_SSL_HOST='192.168.7.7'):
+            r = self.client.get(url, HTTP_HOST=HOTE + ':5173')
+            self.assertEqual((r.status_code, r['Location']), (301, f'https://192.168.7.7{url}'))
+            r = self.client.get(url, HTTP_HOST=HOTE, HTTP_X_FORWARDED_PROTO='https')
+            self.assertEqual(r.status_code, 200)
+
+    def test_images_qui_ignorent_l_autorite_refusees_en_https(self):
+        """Leurs conteneurs ne joindraient ni le portail ni le relais."""
+        ca = CaEditeurTests.CA_TEST
+        with override_settings(AMANE_CA_RACINE=str(ca)):
+            def compose(**entetes):
+                return self.client.get('/api/tenants/me/download/compose/', HTTP_HOST=HOTE, **entetes).status_code
+            self.assertEqual(compose(), 200)
+            self.assertEqual(compose(HTTP_X_FORWARDED_PROTO='https'), 503)
+            ecrire_manifeste(self.media.name, MANIFESTE_2)
+            self.assertEqual(compose(HTTP_X_FORWARDED_PROTO='https'), 200)

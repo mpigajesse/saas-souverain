@@ -1,0 +1,31 @@
+{
+ "version": "apres2",
+ "graine": 1,
+ "suite": [
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire"
+ ],
+ "seuils": {
+  "coupure_primaire": 5.0,
+  "isolement_primaire": 8.0,
+  "veille_primaire": 8.0,
+  "redemarrage_temoin": 2.0,
+  "rest_fige": 2.0,
+  "calme": 2.0
+ },
+ "arguments": [
+  "-i",
+  "/c/inventaire.ha-lab.json",
+  "lancer",
+  "coupure_primaire",
+  "--passages",
+  "5",
+  "--attente",
+  "25",
+  "--version",
+  "apres2"
+ ]
+}

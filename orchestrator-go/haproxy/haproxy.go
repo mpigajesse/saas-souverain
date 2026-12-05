@@ -63,6 +63,19 @@ defaults
     option redispatch
 
 `)
+	// Avec le maillage (F2b), les membres sont des noms (amane-maillage:2300N).
+	// HAProxy ne les résout qu'à son démarrage : sans le résolveur de Docker, il
+	// garderait l'adresse d'un conteneur recréé depuis. Tous ont la même adresse
+	// (le tunnel local) et se distinguent par le port : sans allow-dup-ip, seul
+	// le premier serveur serait retenu.
+	options := ""
+	for _, m := range membres {
+		if h, _, err := net.SplitHostPort(m.HotePG); err == nil && net.ParseIP(h) == nil {
+			options = " resolvers docker resolve-opts allow-dup-ip resolve-prefer ipv4 init-addr last,libc,none"
+			b.WriteString("resolvers docker\n    nameserver dns 127.0.0.11:53\n    hold valid 5s\n\n")
+			break
+		}
+	}
 	fmt.Fprintf(&b, "listen primaire\n    bind *:%d\n", port)
 	b.WriteString(`    option httpchk GET /primary
     http-check expect status 200
@@ -75,7 +88,7 @@ defaults
 		if u, err := url.Parse(m.URLAPI); err == nil && u.Port() != "" {
 			portAPI = u.Port()
 		}
-		fmt.Fprintf(&b, "    server %s %s check port %s\n", nomInvalide.ReplaceAllString(m.Nom, "_"), m.HotePG, portAPI)
+		fmt.Fprintf(&b, "    server %s %s check port %s%s\n", nomInvalide.ReplaceAllString(m.Nom, "_"), m.HotePG, portAPI, options)
 	}
 	return b.String()
 }

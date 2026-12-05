@@ -200,7 +200,7 @@ sudo docker logs ss-node 2>&1 | grep "Application"         # « Application : di
 ```
 
 - **listmonk** : `http://100.64.0.4:9001/` dans un navigateur. À la première visite, listmonk demande de **créer le compte administrateur** (nom d'utilisateur, courriel, mot de passe) : le créer et le noter. C'est le compte de l'application, distinct de celui de la console AMANE.
-- Console du nœud AMANE : `http://100.64.0.4:9001/amane`. Se connecter en `admin` avec le mot de passe affiché dans les journaux de `ss-node`. La console redirige vers **la page de récupération** : choisir **« Plus tard »** pour l'instant (§ 7.3).
+- Console du nœud AMANE : `https://100.64.0.4:9002/amane` (alerte du navigateur tant que le certificat n'est pas importé : `http://100.64.0.4:9002/amane/certificat`). Se connecter en `admin` avec le mot de passe affiché dans les journaux de `ss-node`. La console redirige vers **la page de récupération** : choisir **« Plus tard »** pour l'instant (§ 7.3).
 
 **Attendre que listmonk réponde sur jose avant d'installer enorah** : c'est le premier démarrage qui crée les tables.
 
@@ -222,11 +222,11 @@ sudo docker logs ss-node 2>&1 | grep "Application"         # « Application : di
 
 enorah n'a pas encore la DEK du cluster (elle ne peut ni sauvegarder ni ouvrir le journal).
 
-- Sur la console de jose : `http://100.64.0.4:9001/amane/admin/enrolement` : **générer un code** (usage unique, durée limitée).
+- Sur la console de jose : `https://100.64.0.4:9002/amane/admin/enrolement` : **générer un code** (usage unique, durée limitée), et copier la commande affichée.
 - Sur enorah :
 
   ```powershell
-  docker exec ss-node ss-node enroler --depuis http://100.64.0.4:9001 --code <CODE>
+  docker exec ss-node ss-node enroler --depuis https://100.64.0.4:9002 --empreinte <EMPREINTE> --code <CODE>
   docker restart ss-node
   docker logs ss-node 2>&1 | Select-String "Journal|Application"
   ```
@@ -257,7 +257,7 @@ Console éditeur (`http://localhost:5173/devices`) : 2 serveurs et 1 témoin act
 Depuis n'importe quelle machine du réseau Tailscale (y compris siradiou), dans un navigateur :
 
 - `http://100.64.0.4:9001/` (jose) et `http://100.64.0.7:9001/` (enorah) : **même listmonk**, même compte administrateur.
-- `http://<serveur>:9001/amane` : console AMANE du nœud, séparée de l'application.
+- `https://<serveur>:9002/amane` : console AMANE du nœud, séparée de l'application.
 - nael (témoin) ne sert pas l'application : `http://100.64.0.2:9001/` ne répond pas, c'est normal.
 
 ### 6.2 Les données sont partagées
@@ -310,7 +310,7 @@ sudo docker exec ss-node ss-node sauvegarder
 
 ### 7.3 Récupération de la DEK (facultatif dans cette séance)
 
-Console de jose : `http://100.64.0.4:9001/amane/admin/recuperation` : passphrase du gérant (12 caractères au moins, saisie deux fois), puis **imprimer les trois feuilles** (une part chacune). Le test de perte totale (`ss-node recuperer`) est décrit dans l'annexe du journal (point 17) ; il demande de réinstaller les deux serveurs à neuf et se fera dans une séance dédiée.
+Console de jose : `https://100.64.0.4:9002/amane/admin/recuperation` : passphrase du gérant (12 caractères au moins, saisie deux fois), puis **imprimer les trois feuilles** (une part chacune). Le test de perte totale (`ss-node recuperer`) est décrit dans l'annexe du journal (point 17) ; il demande de réinstaller les deux serveurs à neuf et se fera dans une séance dédiée.
 
 ---
 

@@ -1,0 +1,37 @@
+# S3d, étape 3 — liens du portail suivis dans un vrai navigateur (2026-12-03)
+# Vrai portail (images de Dockerfile et frontend/Dockerfile, PostgreSQL 17), vraie image
+# du nœud en deux exemplaires (conteneurs du même poste), Chromium piloté par Selenium.
+# Chaque « -> » est l'adresse atteinte après un clic dans « Mon espace ».
+# « Privacy error » : page d'alerte de Chromium, le site n'est pas affiché.
+# Le compte administrateur du portail et la bascule PostgreSQL ne sont pas dans l'essai :
+# un seul PostgreSQL, partagé par les deux nœuds.
+# Non essayé : vraies machines, Windows, Firefox, Edge, Safari, mobiles.
+
+SaaS     : appareil enregistré — tenant : PME Essai
+  SaaS     : battement de cœur toutes les 10 s
+  SaaS     : appareil enregistré — tenant : PME Essai
+  SaaS     : appareil enregistré — tenant : PME Essai
+1. Serveur 1 enrôlé, serveur 2 non enrôlé
+   s3d-n1 : ['Application disponible', 'Récupération non configurée', 'HTTP encore accepté']  {'Lancer le logiciel': 'http://172.29.77.11:9001/', 'Connexion chiffrée : préparer ce poste': 'http://172.29.77.11:9002/amane/certificat', "Console d'administration": 'https://172.29.77.11:9002/amane'}
+   s3d-n2 : ['Application disponible', 'Récupération non configurée', 'Serveur à enrôler']  {'Lancer le logiciel': 'http://172.29.77.12:9001/'}
+   « préparer ce poste » : Connexion chiffrée — PME Essai -> http://172.29.77.11:9002/amane/certificat
+   console, avant import : Privacy error -> https://172.29.77.11:9002/amane
+   logiciel              : App http -> http://172.29.77.11:9001/
+2. Certificat importé
+   console               : Connexion — PME Essai -> https://172.29.77.11:9002/amane/login
+   enrôlement du serveur 2 : DEK du cluster reçue et enregistrée. Redémarrez le nœud : docker restart ss-node
+3. Serveur 2 enrôlé, « HTTPS seul » activé sur le serveur 1
+   s3d-n1 : ['Application disponible', 'Récupération non configurée', 'HTTPS seul']  {'Lancer le logiciel': 'https://172.29.77.11:9001/', 'Connexion chiffrée : préparer ce poste': 'http://172.29.77.11:9002/amane/certificat', "Console d'administration": 'https://172.29.77.11:9002/amane'}
+   s3d-n2 : ['Application disponible', 'Récupération non configurée', 'HTTPS seul']  {'Lancer le logiciel': 'https://172.29.77.12:9001/', 'Connexion chiffrée : préparer ce poste': 'http://172.29.77.12:9002/amane/certificat', "Console d'administration": 'https://172.29.77.12:9002/amane'}
+   logiciel s3d-n1       : App https -> https://172.29.77.11:9001/
+   logiciel s3d-n2       : App https -> https://172.29.77.12:9001/
+4. Serveur 1 arrêté
+   logiciel s3d-n2       : App https -> https://172.29.77.12:9001/
+
+=== premier passage, avant correction (nœud de l'étape 2)
+   console, certificat importé : page vide -> https://172.29.77.11:9002/amane/   (404)
+
+=== suites de tests
+cargo test --workspace --locked (PostgreSQL 17) : node 72, relay 7, ss-consensus 21, ss-crypto 36, ss-journal 4 — 0 échec
+manage.py test (SQLite) : 247 — 0 échec
+frontend : npm run build et npm run lint — 0 erreur

@@ -33,6 +33,23 @@ func TestRendreDeuxMembres(t *testing.T) {
 	}
 }
 
+func TestRendreMembresDuMaillage(t *testing.T) {
+	cfg := Rendre([]dcs.Membre{
+		{Nom: "pg-m1", HotePG: "amane-maillage:23001", URLAPI: "http://amane-maillage:24001"},
+	}, 5000)
+	for _, attendu := range []string{
+		"nameserver dns 127.0.0.11:53",
+		"server pg-m1 amane-maillage:23001 check port 24001 resolvers docker resolve-opts allow-dup-ip",
+	} {
+		if !strings.Contains(cfg, attendu) {
+			t.Errorf("ligne absente : %q\n%s", attendu, cfg)
+		}
+	}
+	if ip := Rendre([]dcs.Membre{{Nom: "a", HotePG: "10.0.0.1:5432", URLAPI: "http://10.0.0.1:8008"}}, 5000); strings.Contains(ip, "resolvers") {
+		t.Error("configuration d'une pile sans maillage modifiée")
+	}
+}
+
 func TestRendreSansMembreEtNomAssaini(t *testing.T) {
 	vide := Rendre(nil, 5000)
 	if strings.Contains(vide, "\n    server ") {

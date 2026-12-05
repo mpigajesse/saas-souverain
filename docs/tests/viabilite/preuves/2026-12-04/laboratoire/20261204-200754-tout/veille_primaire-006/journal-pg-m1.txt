@@ -1,0 +1,1028 @@
+2026-12-04 20:20:29,419 - bootstrapping - INFO - Figuring out my environment (Google? AWS? Openstack? Local?)
+2026-12-04 20:20:31,423 - bootstrapping - INFO - Could not connect to 169.254.169.254, assuming local Docker setup
+2026-12-04 20:20:31,424 - bootstrapping - INFO - No meta-data available for this provider
+2026-12-04 20:20:31,425 - bootstrapping - INFO - Looks like you are running local
+2026-12-04 20:20:31,464 - bootstrapping - INFO - Configuring pgqd
+2026-12-04 20:20:31,464 - bootstrapping - INFO - Configuring wal-e
+2026-12-04 20:20:31,464 - bootstrapping - INFO - Configuring certificate
+2026-12-04 20:20:31,464 - bootstrapping - WARNING - Private key already exists, not overwriting. (Use option --force if necessary)
+2026-12-04 20:20:31,464 - bootstrapping - INFO - Configuring pam-oauth2
+2026-12-04 20:20:31,464 - bootstrapping - INFO - No PAM_OAUTH2 configuration was specified, skipping
+2026-12-04 20:20:31,464 - bootstrapping - INFO - Configuring patroni
+2026-12-04 20:20:31,473 - bootstrapping - WARNING - File /run/postgres.yml already exists, not overwriting. (Use option --force if necessary)
+2026-12-04 20:20:31,473 - bootstrapping - INFO - Configuring log
+2026-12-04 20:20:31,473 - bootstrapping - INFO - Configuring bootstrap
+2026-12-04 20:20:31,473 - bootstrapping - INFO - Configuring standby-cluster
+2026-12-04 20:20:31,473 - bootstrapping - INFO - Configuring pgbouncer
+2026-12-04 20:20:31,473 - bootstrapping - INFO - No PGBOUNCER_CONFIGURATION was specified, skipping
+2026-12-04 20:20:31,473 - bootstrapping - INFO - Configuring crontab
+2026-12-04 20:20:31,473 - bootstrapping - INFO - Skipping creation of renice cron job due to lack of SYS_NICE capability
+2026-12-04 20:20:32,025 INFO: Selected new etcd server http://10.77.0.31:2379
+2026-12-04 20:20:32,041 INFO: No PostgreSQL configuration items changed, nothing to reload.
+2026-12-04 20:20:32,090 WARNING: Postgresql is not running.
+2026-12-04 20:20:32,090 INFO: Lock owner: None; I am pg-m1
+2026-12-04 20:20:32,091 INFO: pg_controldata:
+  pg_control version number: 1700
+  Catalog version number: 202406281
+  Database system identifier: 7715530368785748035
+  Database cluster state: in production
+  pg_control last modified: Fri Dec  4 20:14:27 2026
+  Latest checkpoint location: 0/6D9E838
+  Latest checkpoint's REDO location: 0/6D9E7E0
+  Latest checkpoint's REDO WAL file: 000000140000000000000006
+  Latest checkpoint's TimeLineID: 20
+  Latest checkpoint's PrevTimeLineID: 20
+  Latest checkpoint's full_page_writes: on
+  Latest checkpoint's NextXID: 0:23512
+  Latest checkpoint's NextOID: 180224
+  Latest checkpoint's NextMultiXactId: 1
+  Latest checkpoint's NextMultiOffset: 0
+  Latest checkpoint's oldestXID: 731
+  Latest checkpoint's oldestXID's DB: 1
+  Latest checkpoint's oldestActiveXID: 23512
+  Latest checkpoint's oldestMultiXid: 1
+  Latest checkpoint's oldestMulti's DB: 1
+  Latest checkpoint's oldestCommitTsXid: 0
+  Latest checkpoint's newestCommitTsXid: 0
+  Time of latest checkpoint: Fri Dec  4 20:14:26 2026
+  Fake LSN counter for unlogged rels: 0/3E8
+  Minimum recovery ending location: 0/0
+  Min recovery ending loc's timeline: 0
+  Backup start location: 0/0
+  Backup end location: 0/0
+  End-of-backup record required: no
+  wal_level setting: replica
+  wal_log_hints setting: on
+  max_connections setting: 1000
+  max_worker_processes setting: 8
+  max_wal_senders setting: 5
+  max_prepared_xacts setting: 0
+  max_locks_per_xact setting: 64
+  track_commit_timestamp setting: off
+  Maximum data alignment: 8
+  Database block size: 8192
+  Blocks per segment of large relation: 131072
+  WAL block size: 8192
+  Bytes per WAL segment: 16777216
+  Maximum length of identifiers: 64
+  Maximum columns in an index: 32
+  Maximum size of a TOAST chunk: 1996
+  Size of a large-object chunk: 2048
+  Date/time type storage: 64-bit integers
+  Float8 argument passing: by value
+  Data page checksum version: 1
+  Mock authentication nonce: 50cbb87c122099e7099d15730d6d269eb406083ccd24bf7295a8392e25f45251
+
+2026-12-04 20:20:32,135 INFO: doing crash recovery in a single user mode
+2026-12-04 20:20:32,501 WARNING: Postgresql is not running.
+2026-12-04 20:20:32,501 INFO: Lock owner: None; I am pg-m1
+2026-12-04 20:20:32,502 INFO: pg_controldata:
+  pg_control version number: 1700
+  Catalog version number: 202406281
+  Database system identifier: 7715530368785748035
+  Database cluster state: shut down
+  pg_control last modified: Fri Dec  4 20:20:32 2026
+  Latest checkpoint location: 0/7000028
+  Latest checkpoint's REDO location: 0/7000028
+  Latest checkpoint's REDO WAL file: 000000140000000000000007
+  Latest checkpoint's TimeLineID: 20
+  Latest checkpoint's PrevTimeLineID: 20
+  Latest checkpoint's full_page_writes: on
+  Latest checkpoint's NextXID: 0:25589
+  Latest checkpoint's NextOID: 180224
+  Latest checkpoint's NextMultiXactId: 1
+  Latest checkpoint's NextMultiOffset: 0
+  Latest checkpoint's oldestXID: 731
+  Latest checkpoint's oldestXID's DB: 1
+  Latest checkpoint's oldestActiveXID: 0
+  Latest checkpoint's oldestMultiXid: 1
+  Latest checkpoint's oldestMulti's DB: 1
+  Latest checkpoint's oldestCommitTsXid: 0
+  Latest checkpoint's newestCommitTsXid: 0
+  Time of latest checkpoint: Fri Dec  4 20:20:32 2026
+  Fake LSN counter for unlogged rels: 0/3E8
+  Minimum recovery ending location: 0/0
+  Min recovery ending loc's timeline: 0
+  Backup start location: 0/0
+  Backup end location: 0/0
+  End-of-backup record required: no
+  wal_level setting: replica
+  wal_log_hints setting: on
+  max_connections setting: 1000
+  max_worker_processes setting: 8
+  max_wal_senders setting: 5
+  max_prepared_xacts setting: 0
+  max_locks_per_xact setting: 64
+  track_commit_timestamp setting: off
+  Maximum data alignment: 8
+  Database block size: 8192
+  Blocks per segment of large relation: 131072
+  WAL block size: 8192
+  Bytes per WAL segment: 16777216
+  Maximum length of identifiers: 64
+  Maximum columns in an index: 32
+  Maximum size of a TOAST chunk: 1996
+  Size of a large-object chunk: 2048
+  Date/time type storage: 64-bit integers
+  Float8 argument passing: by value
+  Data page checksum version: 1
+  Mock authentication nonce: 50cbb87c122099e7099d15730d6d269eb406083ccd24bf7295a8392e25f45251
+
+2026-12-04 20:20:32,508 INFO: Lock owner: None; I am pg-m1
+2026-12-04 20:20:32,508 INFO: starting as a secondary
+2026-12-04 20:20:32,585 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:20:32,849 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:20:32 UTC [73]: [1-1] 6b132090.49 0     LOG:  Auto detecting pg_stat_kcache.linux_hz parameter...
+2026-12-04 20:20:32 UTC [73]: [2-1] 6b132090.49 0     LOG:  pg_stat_kcache.linux_hz is set to 1000000
+2026-12-04 20:20:32,967 INFO: postmaster pid=73
+/var/run/postgresql:5432 - no response
+2026-12-04 20:20:33,085 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:20:33 UTC [73]: [3-1] 6b132090.49 0     LOG:  redirecting log output to logging collector process
+2026-12-04 20:20:33 UTC [73]: [4-1] 6b132090.49 0     HINT:  Future log output will appear in directory "../pg_log".
+2026-12-04 20:20:33,350 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:20:33,356 INFO: establishing a new patroni restapi connection to postgres
+2026-12-04 20:20:33,502 INFO: Lock owner: None; I am pg-m1
+2026-12-04 20:20:33,502 INFO: not healthy enough for leader race
+2026-12-04 20:20:33,590 INFO: restarting after failure in progress
+2026-12-04 20:20:33,740 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:52674
+2026-12-04 20:20:33,741 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 20:20:33,894 WARNING: Exception happened during processing of request from ::ffff:10.77.0.13:33350
+2026-12-04 20:20:33,897 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+/var/run/postgresql:5432 - accepting connections
+/var/run/postgresql:5432 - accepting connections
+2026-12-04 20:20:34,055 WARNING: Could not activate Linux watchdog device: Can't open watchdog device: [Errno 2] No such file or directory: '/dev/watchdog'
+2026-12-04 20:20:34,145 INFO: promoted self to leader by acquiring session lock
+server promoting
+DO
+NOTICE:  role "admin" has already been granted membership in role "cron_admin" by role "postgres"
+GRANT ROLE
+DO
+DO
+NOTICE:  extension "pg_auth_mon" already exists, skipping
+CREATE EXTENSION
+NOTICE:  version "1.1" of extension "pg_auth_mon" is already installed
+ALTER EXTENSION
+GRANT
+NOTICE:  extension "pg_cron" already exists, skipping
+CREATE EXTENSION
+DO
+NOTICE:  version "1.6" of extension "pg_cron" is already installed
+ALTER EXTENSION
+ALTER POLICY
+REVOKE
+GRANT
+REVOKE
+GRANT
+ALTER POLICY
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+REVOKE
+GRANT
+NOTICE:  extension "file_fdw" already exists, skipping
+CREATE EXTENSION
+DO
+NOTICE:  relation "postgres_log" already exists, skipping
+CREATE TABLE
+GRANT
+NOTICE:  column "backend_type" of relation "postgres_log" already exists, skipping
+ALTER TABLE
+NOTICE:  column "leader_pid" of relation "postgres_log" already exists, skipping
+ALTER TABLE
+NOTICE:  column "query_id" of relation "postgres_log" already exists, skipping
+ALTER TABLE
+DO
+NOTICE:  relation "postgres_log_0" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_1" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_2" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_3" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_4" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_5" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_6" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_7" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+RESET
+SET
+NOTICE:  drop cascades to 7 other objects
+DETAIL:  drop cascades to type zmon_utils.system_information
+drop cascades to function zmon_utils.get_database_cluster_information()
+drop cascades to function zmon_utils.get_database_cluster_system_information()
+drop cascades to function zmon_utils.get_last_status_active_cronjobs()
+drop cascades to view zmon_utils.last_status_active_cronjobs
+drop cascades to function zmon_utils.get_replay_lag()
+drop cascades to view zmon_utils.replay_lag
+DROP SCHEMA
+NOTICE:  extension "plpython3u" already exists, skipping
+DO
+NOTICE:  language "plpythonu" does not exist, skipping
+DROP LANGUAGE
+NOTICE:  function plpython_call_handler() does not exist, skipping
+DROP FUNCTION
+NOTICE:  function plpython_inline_handler(internal) does not exist, skipping
+DROP FUNCTION
+NOTICE:  function plpython_validator(oid) does not exist, skipping
+DROP FUNCTION
+CREATE SCHEMA
+GRANT
+SET
+CREATE TYPE
+CREATE FUNCTION
+2026-12-04 20:20:34,378 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:52686
+2026-12-04 20:20:34,378 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+CREATE VIEW
+REVOKE
+GRANT
+CREATE FUNCTION
+CREATE VIEW
+REVOKE
+REVOKE
+GRANT
+GRANT
+You are now connected to database "postgres" as user "postgres".
+NOTICE:  schema "user_management" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+GRANT
+RESET
+NOTICE:  extension "pg_stat_statements" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "pg_stat_kcache" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "set_user" already exists, skipping
+CREATE EXTENSION
+NOTICE:  version "4.1.0" of extension "set_user" is already installed
+ALTER EXTENSION
+GRANT
+GRANT
+GRANT
+NOTICE:  schema "metric_helpers" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+REVOKE
+GRANT
+REVOKE
+GRANT
+RESET
+You are now connected to database "template1" as user "postgres".
+NOTICE:  schema "user_management" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+GRANT
+RESET
+NOTICE:  extension "pg_stat_statements" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "pg_stat_kcache" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "set_user" already exists, skipping
+CREATE EXTENSION
+NOTICE:  version "4.1.0" of extension "set_user" is already installed
+ALTER EXTENSION
+GRANT
+GRANT
+GRANT
+NOTICE:  schema "metric_helpers" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+REVOKE
+GRANT
+REVOKE
+GRANT
+RESET
+2026-12-04 20:20:35,004 INFO: Lock owner: pg-m1; I am pg-m1
+2026-12-04 20:20:35,093 INFO: updated leader lock during promote
+2026-12-04 20:20:36,005 INFO: Lock owner: pg-m1; I am pg-m1
+2026-12-04 20:20:36,095 INFO: Assigning synchronous standby status to ['pg-m2']
+server signaled
+2026-12-04 20:20:38,249 INFO: Synchronous standby status assigned to ['pg-m2']
+2026-12-04 20:20:38,338 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:38,339 WARNING: Loop time exceeded, rescheduling immediately.
+2026-12-04 20:20:38,431 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:39,383 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:40,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:41,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:42,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:43,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:44,384 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:45,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:46,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:47,384 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:48,474 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:49,383 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:50,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:51,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:52,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:53,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:54,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:55,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:56,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:57,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:58,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:20:59,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:00,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:01,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:02,384 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:03,383 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:04,386 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:05,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:06,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:07,384 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:08,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:09,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:10,383 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:11,386 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:12,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:13,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:14,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:15,387 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:16,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:17,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:18,383 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:19,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:20,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:21,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:22,383 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:23,386 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:24,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:25,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:26,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:27,386 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:28,387 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:29,384 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:30,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:31,387 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:31.521 UTC [30] LOG Starting pgqd 3.5
+2026-12-04 20:21:31.521 UTC [30] LOG auto-detecting dbs ...
+2026-12-04 20:21:32,387 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:33,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:34,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:35,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:36,472 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:37,383 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:38,387 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:39,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:40,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:41,384 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:42,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:43,386 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:44,386 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:45,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:46,383 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:47,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:48,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:49,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:50,385 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:51,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:52,382 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:53,467 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:54,473 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:55,470 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:56,469 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:57,469 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:58,473 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:21:59,472 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:22:00,472 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:22:01,469 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:22:01.551 UTC [30] LOG {ticks: 0, maint: 0, retry: 0}
+2026-12-04 20:22:02,474 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:22:03,475 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:22:04,474 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:22:05,468 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:22:06,471 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:22:07,474 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:22:08,469 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:23:06.435 UTC [30] LOG {ticks: 0, maint: 0, retry: 0}
+2026-12-04 20:23:06,446 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:33928
+2026-12-04 20:23:06,448 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 20:23:06,454 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:33942
+2026-12-04 20:23:06,455 WARNING: Exception happened during processing of request from ::ffff:10.77.0.22:36812
+2026-12-04 20:23:06,457 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 20:23:06,457 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:44556
+2026-12-04 20:23:06,458 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 20:23:06,459 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 20:23:06,460 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:44558
+2026-12-04 20:23:06,461 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 20:23:06,467 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:44564
+2026-12-04 20:23:06,467 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 20:23:06,438 INFO: Lock owner: pg-m1; I am pg-m1
+2026-12-04 20:23:06,578 ERROR: failed to update leader lock
+2026-12-04 20:23:06,578 INFO: Demoting self (immediate-nolock)
+2026-12-04 20:23:06,680 INFO: demoted self because failed to update leader lock in DCS
+2026-12-04 20:23:06,681 INFO: closed patroni connections to postgres
+2026-12-04 20:23:06,682 WARNING: Loop time exceeded, rescheduling immediately.
+2026-12-04 20:23:06,682 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:06,726 INFO: starting after demotion in progress
+2026-12-04 20:23:06,726 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:06,726 INFO: starting after demotion in progress
+2026-12-04 20:23:06,805 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:06,805 INFO: starting after demotion in progress
+2026-12-04 20:23:06,849 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:23:07,085 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:23:07 UTC [955]: [1-1] 6b13212b.3bb 0     LOG:  Auto detecting pg_stat_kcache.linux_hz parameter...
+2026-12-04 20:23:07 UTC [955]: [2-1] 6b13212b.3bb 0     LOG:  pg_stat_kcache.linux_hz is set to 1000000
+2026-12-04 20:23:07,137 INFO: postmaster pid=955
+/var/run/postgresql:5432 - no response
+2026-12-04 20:23:07 UTC [955]: [3-1] 6b13212b.3bb 0     LOG:  redirecting log output to logging collector process
+2026-12-04 20:23:07 UTC [955]: [4-1] 6b13212b.3bb 0     HINT:  Future log output will appear in directory "../pg_log".
+2026-12-04 20:23:07,349 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:23:07,356 INFO: establishing a new patroni restapi connection to postgres
+2026-12-04 20:23:07,805 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:07,846 INFO: starting after demotion in progress
+2026-12-04 20:23:07,847 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:07,847 INFO: starting after demotion in progress
+2026-12-04 20:23:07,914 WARNING: Exception happened during processing of request from ::ffff:10.77.0.13:51904
+2026-12-04 20:23:07,914 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+/var/run/postgresql:5432 - accepting connections
+/var/run/postgresql:5432 - accepting connections
+2026-12-04 20:23:08,161 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:08,165 INFO: Local timeline=21 lsn=0/7111C40
+2026-12-04 20:23:08,206 INFO: primary_timeline=22
+2026-12-04 20:23:08,206 INFO: primary: history=18	0/6B83208	no recovery target specified
+19	0/6CB71D0	no recovery target specified
+20	0/70000A0	no recovery target specified
+21	0/71119C8	no recovery target specified
+2026-12-04 20:23:08,254 INFO: running pg_rewind from pg-m2
+2026-12-04 20:23:08,351 INFO: running pg_rewind from dbname=postgres user=postgres host=10.77.0.22 port=5432 target_session_attrs=read-write
+2026-12-04 20:23:08,406 WARNING: Retry got exception: connection problems
+2026-12-04 20:23:08,406 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:36886
+2026-12-04 20:23:08,407 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 20:23:08,804 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:08,847 INFO: running pg_rewind from pg-m2 in progress
+2026-12-04 20:23:09,804 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:09,846 INFO: running pg_rewind from pg-m2 in progress
+2026-12-04 20:23:09,846 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:09,846 INFO: running pg_rewind from pg-m2 in progress
+2026-12-04 20:23:10,629 INFO: pg_rewind exit code=0
+2026-12-04 20:23:10,629 INFO:  stdout=
+2026-12-04 20:23:10,629 INFO:  stderr=pg_rewind: servers diverged at WAL location 0/71119C8 on timeline 21
+pg_rewind: rewinding from last common checkpoint at 0/7000130 on timeline 21
+pg_rewind: Done!
+
+2026-12-04 20:23:10,630 WARNING: Postgresql is not running.
+2026-12-04 20:23:10,630 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:10,632 INFO: pg_controldata:
+  pg_control version number: 1700
+  Catalog version number: 202406281
+  Database system identifier: 7715530368785748035
+  Database cluster state: in archive recovery
+  pg_control last modified: Fri Dec  4 20:23:10 2026
+  Latest checkpoint location: 0/7200388
+  Latest checkpoint's REDO location: 0/7200330
+  Latest checkpoint's REDO WAL file: 000000160000000000000007
+  Latest checkpoint's TimeLineID: 22
+  Latest checkpoint's PrevTimeLineID: 22
+  Latest checkpoint's full_page_writes: on
+  Latest checkpoint's NextXID: 0:26423
+  Latest checkpoint's NextOID: 196608
+  Latest checkpoint's NextMultiXactId: 1
+  Latest checkpoint's NextMultiOffset: 0
+  Latest checkpoint's oldestXID: 731
+  Latest checkpoint's oldestXID's DB: 1
+  Latest checkpoint's oldestActiveXID: 26423
+  Latest checkpoint's oldestMultiXid: 1
+  Latest checkpoint's oldestMulti's DB: 1
+  Latest checkpoint's oldestCommitTsXid: 0
+  Latest checkpoint's newestCommitTsXid: 0
+  Time of latest checkpoint: Fri Dec  4 20:22:23 2026
+  Fake LSN counter for unlogged rels: 0/3E8
+  Minimum recovery ending location: 0/722DCE0
+  Min recovery ending loc's timeline: 22
+  Backup start location: 0/0
+  Backup end location: 0/0
+  End-of-backup record required: no
+  wal_level setting: replica
+  wal_log_hints setting: on
+  max_connections setting: 1000
+  max_worker_processes setting: 8
+  max_wal_senders setting: 5
+  max_prepared_xacts setting: 0
+  max_locks_per_xact setting: 64
+  track_commit_timestamp setting: off
+  Maximum data alignment: 8
+  Database block size: 8192
+  Blocks per segment of large relation: 131072
+  WAL block size: 8192
+  Bytes per WAL segment: 16777216
+  Maximum length of identifiers: 64
+  Maximum columns in an index: 32
+  Maximum size of a TOAST chunk: 1996
+  Size of a large-object chunk: 2048
+  Date/time type storage: 64-bit integers
+  Float8 argument passing: by value
+  Data page checksum version: 1
+  Mock authentication nonce: 50cbb87c122099e7099d15730d6d269eb406083ccd24bf7295a8392e25f45251
+
+2026-12-04 20:23:10,632 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:10,632 INFO: starting as a secondary
+2026-12-04 20:23:10,633 INFO: closed patroni connections to postgres
+2026-12-04 20:23:10,805 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:10,848 INFO: restarting after failure in progress
+2026-12-04 20:23:10,850 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:23:11 UTC [1048]: [1-1] 6b13212f.418 0     LOG:  Auto detecting pg_stat_kcache.linux_hz parameter...
+2026-12-04 20:23:11 UTC [1048]: [2-1] 6b13212f.418 0     LOG:  pg_stat_kcache.linux_hz is set to 1000000
+2026-12-04 20:23:11,079 INFO: postmaster pid=1048
+/var/run/postgresql:5432 - no response
+2026-12-04 20:23:11,085 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:23:11 UTC [1048]: [3-1] 6b13212f.418 0     LOG:  redirecting log output to logging collector process
+2026-12-04 20:23:11 UTC [1048]: [4-1] 6b13212f.418 0     HINT:  Future log output will appear in directory "../pg_log".
+2026-12-04 20:23:11,350 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:23:11,357 INFO: establishing a new patroni restapi connection to postgres
+2026-12-04 20:23:11,805 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:11,848 INFO: restarting after failure in progress
+2026-12-04 20:23:11,848 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:23:11,848 INFO: restarting after failure in progress
+2026-12-04 20:23:11,952 WARNING: Exception happened during processing of request from ::ffff:10.77.0.13:51948
+2026-12-04 20:23:11,952 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+/var/run/postgresql:5432 - accepting connections
+/var/run/postgresql:5432 - accepting connections
+2026-12-04 20:23:12,153 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:12,448 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:36954
+2026-12-04 20:23:12,448 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 20:23:12,859 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:14,398 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:15,186 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:16,235 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:17,190 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:18,228 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:19,190 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:20,233 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:21,185 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:22,236 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:23,188 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:24,228 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:25,189 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:26,236 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:27,185 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:28,233 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:29,189 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:30,233 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:31,191 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:32,233 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:23:33,186 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)

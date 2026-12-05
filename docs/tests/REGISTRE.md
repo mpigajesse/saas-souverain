@@ -33,7 +33,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | E — chaos | E | 5 | 4 | 0 | 1 | 0 | 0 |
 | M — acceptation E2E | M | 3 | 3 | 0 | 0 | 0 | 0 |
 | L — charge | L | 12 | 9 | 0 | 0 | 2 | 0 |
-| A — campagne | A | 10 | 9 | 0 | 0 | 1 | 0 |
+| A — campagne | A | 14 | 13 | 0 | 0 | 1 | 0 |
 
 ## Registre
 
@@ -83,6 +83,14 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | A-07 | Réplication PostgreSQL et réplicabilité | A | PASS | docs/tests/REPLICATION.md | 2026-11-25 | A-07 |
 | A-08 | Extinction de machine, quorum et bascule | A | PASS | docs/tests/QUORUM.md | 2026-11-25 | A-08 |
 | A-09 | Souveraineté, protection du logiciel, installation | A | PASS | docs/tests/SOUVERAINETE.md | 2026-11-25 | A-09 |
+| A-10 | Maillage WireGuard (F2b) : ports du cluster fermés, bascule par perte de machine sans ligne perdue | A | PASS | docs/tests/artifacts-securite/f2b-maillage.txt | 2026-12-02 | F2b |
+| A-11 | Restauration : lecture, écriture et migration par le compte de l'application (REST-01) | A | PASS | docs/tests/artifacts-securite/rest-01.txt | 2026-12-02 | REST-01 |
+| A-12 | Pile sans root ni capacité (F4b, F3b, F1b) : mise à jour sur place, données intactes, bascule | A | PASS | docs/tests/artifacts-securite/f4b-moindre-privilege.txt | 2026-12-02 | F4b |
+| A-13 | HTTPS seul (S3c) : redirections, cookies, registre, relais et connexion par le vrai proxy | A | PASS | docs/tests/artifacts-securite/s3c-https-seul.txt | 2026-12-02 | S3c |
+| A-14 | HTTPS du nœud (S3d, étape 1) : autorité de la PME, console chiffrée, sessions séparées, enrôlement | A | PASS | docs/tests/artifacts-securite/s3d-https-noeud.txt | 2026-12-03 | S3d |
+| A-15 | Console isolée de l'application (APP-01), import de l'autorité, « HTTPS seul », enrôlement par empreinte (S3d, étape 2), dans Chromium | A | PASS | docs/tests/artifacts-securite/s3d-navigateur.txt | 2026-12-03 | S3d, APP-01 |
+| A-16 | Liens du portail selon le HTTPS de chaque serveur (S3d, étape 3) : deux nœuds, un arrêté, dans Chromium | A | PASS | docs/tests/artifacts-securite/s3d-portail.txt | 2026-12-03 | S3d |
+| A-17 | Pile sans root et maillage WireGuard ensemble, trois machines simulées : privilèges, trafic, enrôlement, HTTPS seul, pertes de machines, sauvegarde | A | PASS | docs/tests/artifacts-securite/c-sans-root-maillage.txt | 2026-12-03 | F2b, F4b |
 | L-02 | Charge relais zero-knowledge (débit, latence) | L | PASS | docs/tests/L-02-12.md | 2026-11-26 | L-02 |
 | L-03 | Charge nœud Rust (ss-node) | L | PASS | docs/tests/L-02-12.md | 2026-11-26 | L-02 |
 | L-04 | Réplication synchrone sous charge | L | PASS | docs/tests/L-02-12.md | 2026-11-26 | L-02 |

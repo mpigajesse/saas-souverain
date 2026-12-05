@@ -1,0 +1,8 @@
+01:37:43  topologie temoin : démarrage…
+01:38:35  topologie temoin : saine (leader pg-m1)
+01:38:47  20 écritures acquittées par pg-m1 seul ; arrêt de m1, retour de m2 seule
+01:38:55  pg-m2 promue après 5227 ms : 20 écriture(s) acquittée(s) absente(s)
+01:39:05  → Réplique en retard revenue seule (temoin) : ÉCHEC — pg-m2 promue après 5227 ms ; 20 écriture(s) acquittée(s) perdue(s) sur 20
+
+=== Bilan des scénarios ===
+Réplique en retard revenue seule (temoin)       ÉCHEC pg-m2 promue après 5227 ms ; 20 écriture(s) acquittée(s) perdue(s) sur 20

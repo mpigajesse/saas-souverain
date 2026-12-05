@@ -1,0 +1,1 @@
+{"echec": "m2, en retard, a été promue après 8.5 s ; écritures faites sans elle : 306", "fins": {"m1": 1796357422.9477384, "m2": 1796357423.0471253}, "confirmees": 408, "perdues": 306, "timelines": [12], "scenario": "replique_en_retard", "essai": "replique_en_retard-001", "verdict": "FAIL", "raison": "306 écriture(s) confirmée(s) perdue(s)"}

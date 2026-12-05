@@ -43,6 +43,8 @@ def enregistrer_polices():
         ("C:/Windows/Fonts", "arial.ttf", "arialbd.ttf", "ariali.ttf", "consola.ttf"),
         ("/usr/share/fonts/truetype/dejavu", "DejaVuSans.ttf", "DejaVuSans-Bold.ttf",
          "DejaVuSans-Oblique.ttf", "DejaVuSansMono.ttf"),
+        ("/usr/share/fonts/TTF", "DejaVuSans.ttf", "DejaVuSans-Bold.ttf",
+         "DejaVuSans-Oblique.ttf", "DejaVuSansMono.ttf"),
         ("/Library/Fonts", "Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf", "Courier New.ttf"),
     ]
     for dossier, normal, gras, italique, mono in candidats:

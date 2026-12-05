@@ -1,0 +1,122 @@
+# Résultats de la campagne de viabilité
+
+Deux parties : ce que le laboratoire a déjà montré, puis le tableau à remplir sur le banc (une machine et un VPS).
+
+## 1. Laboratoire `ha-lab`, 2026-12-04
+
+Un seul PC Windows, Docker Desktop, trois machines **simulées par des conteneurs** (2 PostgreSQL et un témoin).
+Ni vrai disque, ni vrai réseau, ni vraie coupure d'alimentation : ces chiffres disent si le code est juste,
+pas ce que vivra une PME. Preuves : [`preuves/2026-12-04/`](preuves/2026-12-04/).
+
+| Scénario | Mesure | Avant (`392079f`) | Corrigé (`eecc04f`) | Seuil |
+|---|---|---|---|---|
+| `replique_en_retard` (V2) | Écritures confirmées perdues | **306 sur 408** (1 passage) | **0 sur 1 209** (3 passages) | 0 |
+| `rest_fige` (V12) | Bascules non demandées | 1 en 2 passages | 0 en 5 passages | 0 |
+| `coupure_primaire` (V1) | Interruption, médiane et pire | 5,9 s et 8,1 s (5 passages) | **5,2 s et 5,2 s** (5 passages) | 5 s |
+| `isolement_primaire` (V3) | Interruption, médiane et pire | 5,0 s et 5,7 s (5 passages) | 6,3 s et 7,2 s (5 passages) | 8 s |
+
+Sur le code corrigé : 0 écriture perdue sur 18 114, en 19 passages. C'est peu : cela ne prouve pas que la perte est impossible.
+
+### Rejoué le 2026-12-04 sur la branche fusionnée `campagne/viabilite-securite` (`fd47914`)
+
+Toute la série du pilote a été rejouée sur la branche fusionnée (2 PostgreSQL + témoin, `LAB_DECOUVRIR=true`).
+Preuves : [`preuves/2026-12-04/laboratoire/`](preuves/2026-12-04/laboratoire/).
+
+| Scénario | Passages | Verdict | Mesure | Retour | Confirmées | Perdues |
+|---|---|---|---|---|---|---|
+| `replique_en_retard` (V2) | 2 | PASS | jamais promue | 11,9 s | 1 193 | 0 |
+| `rest_fige` (V12) | 2 | PASS | 0 bascule non demandée | 0,9 s | 1 984 | 0 |
+| `coupure_primaire` (V1) | 2 | **FAIL** (seuil 5 s) | interruption 5,15 et 5,18 s | 11,8 s | 1 613 | 0 |
+| `isolement_primaire` (V3) | 2 | PASS | 4,9–5,6 s (pire) | 11,9 s | 2 674 | 0 |
+| `veille_primaire` (V3 veille) | 7 | **FAIL** (seuil 8 s) | 14,1 s médiane, 14,2 s pire | 9,2 s | 6 142 | 0 |
+| `redemarrage_temoin` (V13) | 7 | PASS | 0,1 s | 1,0 s | 5 334 | 0 |
+| `extinction_generale` (V13) | 7 | PASS | aucune écriture en cours | 15,0 s | 2 001 | 0 |
+| `extinction_decalee` (V13) | 7 | PASS | aucune écriture en cours | 14,4 s | 2 001 | 0 |
+
+Au total sur la branche fusionnée : **0 écriture perdue sur 29 227 confirmées, en 37 passages** (55 en comptant avant).
+
+- `veille_primaire` est un **`docker pause`** de toute la machine : etcd est gelé aussi, ce qui n'est pas une vraie veille de
+  portable (le disque et l'horloge continuent). L'interruption de ~14 s n'engage donc pas le banc : V3 « Veille » se jouera sur VM.
+- `isolement_primaire` s'améliore (pire 5,6 s contre 7,2 s au 02-12) : la machine est disponible, la variance est moindre. PASS.
+- `coupure_primaire` échoue le seuil de 5 s d'un cheveu (5,15–5,18 s), comme attendu (0,2 s de Patroni) : c'est la décision 5 du [README](README.md).
+
+**Le pilote sait échouer.** Avec l'orchestrateur de la branche `integration-v3` (`392079f`), `replique_en_retard` rend
+ÉCHEC : la réplique en retard est promue et **20 écritures acquittées sur 20 disparaissent**. Avec le code fusionné, PASS,
+0 perte. Les verdicts du pilote sont eux-mêmes testés (6 tests `unittest`).
+
+### Ce qu'il faut en retenir
+
+1. **V2 est corrigé.** Une réplique revenue seule avec des données anciennes prenait la place du primaire. Elle ne le fait
+   plus ; en échange, le service reste arrêté jusqu'au retour de l'ancien primaire. C'est voulu.
+2. **V1 ne tient pas le seuil : 1 passage sur 5.** Les autres dépassent de 0,2 s. Environ 2 s viennent de Patroni, qui interroge
+   la machine morte avant de promouvoir l'autre. Le seuil n'a pas été déplacé : c'est la décision 5 du [README](README.md).
+3. **V3 est plus lent qu'avant, d'environ 1,3 s.** C'est le prix d'une garde qui ne dépend plus de l'horloge des machines
+   (ADR-006, décision 6). La marge sous 8 s est mince : à surveiller sur les VM.
+4. **Le premier correctif seul n'améliorait pas V1** (`b71fa6a` : médiane 8,0 s). Il restait un verrou gardé par la machine
+   qui tombait, déjà présent avant. `eecc04f` le rend après la pause de 30 s (ADR-006, décision 7).
+
+### Ce qui n'a pas été mesuré
+
+| Scénario | État sur le code fusionné (`fd47914`) |
+|---|---|
+| `veille_primaire`, `redemarrage_temoin`, `extinction_generale`, `extinction_decalee` | **mesurés** le 2026-12-04 (voir ci-dessus) ; verdicts définitifs à confirmer sur VM |
+| `calme` | jamais lancé sur une longue durée (sur le banc, V12 `calme` 1 h puis 24 h) |
+| Pile PME complète (nœud, relais, application) pendant une panne | hors du laboratoire |
+
+### Autres relevés, à lire avec prudence
+
+Faits avant le pilote, avec les scénarios de `ha-lab/chaos.sh` : `preuves/v2-avant.txt`, `rest-lent-avant.txt` (échecs de
+l'ancien code), `apres-tour1.txt` et `durees-avant-apres.txt` (correctif partiel, pas la version finale).
+Dans `apres-tour1.txt`, le dernier échec « conteneur app introuvable » vient du laboratoire lancé sans l'application.
+
+## 2. Ce que l'on sait des autres tests
+
+« Mesuré » : constaté une fois, sur une version plus ancienne. « Lu » : déduit du code. Rien de tout cela ne remplace ton essai.
+
+| Test | Attente | Base |
+|---|---|---|
+| V4 Perte totale | impossible si `/amane/admin/recuperation` n'a pas été configurée | mesuré |
+| V5 Canari chez l'éditeur | devrait tenir | mesuré |
+| V6 Application malveillante | côté serveur : devrait tenir ; **par le navigateur : échec** (aucune règle CSP) | mesuré |
+| V7 Voisin de réseau | **échec** : les noms des clés de secrets se listent sans identifiant | mesuré, aucune valeur lue |
+| V8 Machine volée | dépend du chiffrement du disque ; la révocation ne change la clé que sur une machine | lu |
+| V9 Utiliser sans payer | expiration : devrait tenir ; **portail bloqué : aucun effet** | lu |
+| V10 Copier le logiciel | possible en moins d'une minute | mesuré |
+| V11 Télécharger sans être client | possible avec le digest par le registre HTTP ; devrait être refusé avec `REGISTRE_TLS=True` et `REGISTRE_HTTP=127.0.0.1:5000` (`INSTALLATION.md`) | mesuré sans ces réglages, puis lu |
+| V13 Redémarrages | un témoin Linux n'est **pas** revenu seul après un redémarrage (etcd sans réseau) | mesuré, cause non prouvée |
+| V14 Charge | `ss-node` monte à environ 1 Go pour 20 envois de 50 Mo ; listmonk gelé par une centaine de demandes simultanées, `/health` répond toujours 200 | mesuré, sans cluster |
+
+V4 et V7 ont des corrections sur `correctifs-securite` : voir [`BILAN-ET-FUSION.md`](BILAN-ET-FUSION.md).
+
+## 3. À remplir : le banc, une machine et un VPS
+
+Version testée : `fd47914` · Machine : `PC 8 cœurs, 38 Go RAM, KVM ; VM sur /mnt/data` · VPS : `Debian partagé 4 vCPU / 7,6 Go (ports dédiés 10443) ` · Dates : `2026-12-04 →`
+
+Installation (voir les adaptations de `INSTALLATION.md`, § notes du banc) : **réussie**. Les 3 VM
+(amane-m1/.12 serveurs, amane-m3 témoin) et le VPS éditeur (pile isolée) sont installés ; le maillage
+WireGuard relie les 3 machines (etcd et Patroni passent par `amane-maillage`). `campagne.py controler` :
+« Inventaire correct, cluster sain, primaire : amane-m1 ».
+
+| Test | Passages | Pire valeur | Verdict | Preuve |
+|---|---|---|---|---|
+| V1 Courant coupé sur le primaire | /50 | | | |
+| V2 Réplique en retard | /20 | | | |
+| V3 Isolement | /30 | | | |
+| V3 Veille | /30 | | | |
+| V4 Perte totale | /1, puis `--bloc` | | | |
+| V5 Canari | /1 | | | |
+| V6 a) serveur | /1 | | | |
+| V6 b) navigateur | /1 | | | |
+| V7 Voisin de réseau | /3 machines | | | |
+| V8 Machine volée | /1 | | | |
+| V9 a) expirée, b) portail coupé, c) machine en trop | /3 cas | | | |
+| V10 Copie du logiciel | /2 applications | | | |
+| V11 Téléchargement | /3 identités | | | |
+| V12 API figée | /50 | | | |
+| V12 Calme 24 h, chaque serveur primaire | /2 | | | |
+| V13 Témoin redémarré | /20 | | | |
+| V13 Extinction générale, puis tunnel fermé | /20 + | | | |
+| V13 Extinction décalée | /5 | | | |
+| V14 Charge (`C1a`, `C2a`, `C5a`, `C8a`, `C9a`) | /5 codes | | | |
+
+Conclusion (GO, GO limité ou NO-GO, une page au plus) :
