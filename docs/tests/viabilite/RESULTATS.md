@@ -90,7 +90,7 @@ V4 et V7 ont des corrections sur `correctifs-securite` : voir [`BILAN-ET-FUSION.
 
 ## 3. À remplir : le banc, une machine et un VPS
 
-Version testée : `fd47914` · Machine : `PC 8 cœurs, 38 Go RAM, KVM ; VM sur /mnt/data` · VPS : `Debian partagé 4 vCPU / 7,6 Go (ports dédiés 10443) ` · Dates : `2026-12-04 →`
+Version testée : `v3-banc-2` (branche `campagne/viabilite-securite`) · Machine : `PC 8 cœurs, 38 Go RAM, KVM ; VM sur /mnt/data` · VPS : `Debian partagé 4 vCPU / 7,6 Go (ports dédiés 10443) ` · Dates : `2026-12-04 → 05`
 
 Installation (voir les adaptations de `INSTALLATION.md`, § notes du banc) : **réussie**. Les 3 VM
 (amane-m1/.12 serveurs, amane-m3 témoin) et le VPS éditeur (pile isolée) sont installés ; le maillage
@@ -99,24 +99,30 @@ WireGuard relie les 3 machines (etcd et Patroni passent par `amane-maillage`). `
 
 | Test | Passages | Pire valeur | Verdict | Preuve |
 |---|---|---|---|---|
-| V1 Courant coupé sur le primaire | /50 | | | |
-| V2 Réplique en retard | /20 | | | |
-| V3 Isolement | /30 | | | |
-| V3 Veille | /30 | | | |
-| V4 Perte totale | /1, puis `--bloc` | | | |
-| V5 Canari | /1 | | | |
-| V6 a) serveur | /1 | | | |
-| V6 b) navigateur | /1 | | | |
-| V7 Voisin de réseau | /3 machines | | | |
-| V8 Machine volée | /1 | | | |
-| V9 a) expirée, b) portail coupé, c) machine en trop | /3 cas | | | |
-| V10 Copie du logiciel | /2 applications | | | |
-| V11 Téléchargement | /3 identités | | | |
-| V12 API figée | /50 | | | |
-| V12 Calme 24 h, chaque serveur primaire | /2 | | | |
-| V13 Témoin redémarré | /20 | | | |
-| V13 Extinction générale, puis tunnel fermé | /20 + | | | |
-| V13 Extinction décalée | /5 | | | |
-| V14 Charge (`C1a`, `C2a`, `C5a`, `C8a`, `C9a`) | /5 codes | | | |
+| V1 Courant coupé sur le primaire | 50 | interruption 7,1 s (médiane 5,7 s ; seuil 5 s) | **FAIL** (0 perte sur 83 395) | preuves/2026-12-05/porte2/v1-coupure |
+| V2 Réplique en retard | 20 | retour 35,0 s | **PASS** | preuves/2026-12-05/porte2/v2-replique-en-retard |
+| V3 Isolement | 30 | 7,0 s (seuil 8 s) | **PASS** | porte2/v3-isolement |
+| V3 Veille | 30 | 7,0 s (seuil 8 s) | **PASS** | porte2/v3-veille |
+| V4 Perte totale | /1 | — | **À FAIRE (dernier)** — exige la récupération (décision PME/équipe) | |
+| V5 Canari | 1 | canari invisible chez l'éditeur (0 blobs/DB/logs) | **PASS** | v5-v8.md |
+| V6 a) serveur | 1 | aucune sortie (réseau injoignable) | **PASS** | v5-v8.md |
+| V6 b) navigateur | 1 | exfiltration par script possible (pas de CSP) | **échec connu** (§8, limite à écrire dans l'offre) | v5-v8.md |
+| V7 Voisin de réseau | 3 machines | etcd invisible, ports fermés | **PASS** (maillage) | v5-v8.md |
+| V8 Machine volée | 1 | canari lisible (disque non chiffré) | **FAIL attendu** (décision 7 : refuser l'installation) | v5-v8.md |
+| V9 a) expirée | 1 | lecture seule en ~2 min, retour OK | **PASS** | v9-v11.md |
+| V9 b) portail coupé | 1 | licence expirée sans effet (état Inconnu) | **échec connu** (§8) | v9-v11.md |
+| V9 c) machine en trop | 1 | 3ᵉ serveur entré (etcd 3→4) | **FAIL** (doute 2 — licence non contrôlée avant etcd, maillage) | v9-v11.md |
+| V10 Copie du logiciel | 1 app | copie 0,6 s, 0 secret dans l'image | mesuré (limite à écrire dans l'offre) | v9-v11.md |
+| V11 Téléchargement | 3 identités | 401/401/200 | **PASS** | v9-v11.md |
+| V12 API figée | 50 | 0,3 s, 0 perte | **PASS** | preuves/2026-12-05/v12-rest-fige |
+| V12 Calme 1 h | 1 | 72 397 écritures, 0 perte | **PASS** | v12-calme |
+| V12 Calme 24 h, chaque serveur primaire | /2 | **EN COURS (nuit)** | | v12-calme-24h |
+| V13 Témoin redémarré | 20 | 0,3 s | **PASS** | v13/redemarrage-temoin |
+| V13 Extinction générale | 20 | retour 100 s | **PASS** | v13/extinction-generale |
+| V13 Extinction décalée | 5 | retour 135,8 s | **PASS** | v13/extinction-decalee |
+| V14 Charge (`C1a`, `C2a`, `C5a`, `C8a`, `C9a`) | 0/5 | jeton d'API listmonk non provisionnable sans UI | **NON PROUVÉ** (C9a connu) | v14.md |
+
+**Écritures confirmées au total sur le banc (hors calme 24 h) : 0 perdue.** V1 : 83 395 · V2 : 11 425 ·
+V3 : 101 273 + 100 699 · V12/V13 : ~115 000 — toutes confirmées, aucune perdue.
 
 Conclusion (GO, GO limité ou NO-GO, une page au plus) :
