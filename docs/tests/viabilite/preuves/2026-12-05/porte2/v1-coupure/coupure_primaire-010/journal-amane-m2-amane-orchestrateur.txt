@@ -1,0 +1,22 @@
+{"time":"2026-12-05T07:38:10.409872901Z","level":"WARN","msg":"TLS désactivé — usage DEV uniquement, jamais en prod"}
+{"time":"2026-12-05T07:38:10.423946542Z","level":"INFO","msg":"serveur gRPC démarré","addr":":50051"}
+{"time":"2026-12-05T07:38:10.426560514Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":0}
+{"time":"2026-12-05T07:38:10.426841525Z","level":"INFO","msg":"superviseur démarré","node_id":"amane-m2","scope":"amane","heartbeat_ttl_ms":2000,"stale_confirm":2,"probe_interval_ms":500,"nodes":0}
+{"time":"2026-12-05T07:38:12.421796494Z","level":"INFO","msg":"secrets PostgreSQL disponibles","crees_par_cette_machine":false}
+{"time":"2026-12-05T07:38:12.427461946Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-05T07:38:12.436474114Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":1}
+{"time":"2026-12-05T07:38:12.498557616Z","level":"INFO","msg":"rôle et base du nœud prêts sur le primaire","role":"amane","base":"amane"}
+{"time":"2026-12-05T07:38:12.567353615Z","level":"INFO","msg":"base de l'application prête","role":"application","base":"application"}
+{"time":"2026-12-05T07:38:14.935040359Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-05T07:38:16.435086637Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":2}
+{"time":"2026-12-05T07:38:51.756057552Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m2","silence_ms":502}
+{"time":"2026-12-05T07:38:52.250697219Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m2","silence_ms":997}
+{"time":"2026-12-05T07:38:53.068009772Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m2","silence_ms":1498}
+{"time":"2026-12-05T07:38:53.075215864Z","level":"WARN","msg":"garde anti partition","leader":"amane-m1","reason":"partition suspecte : heartbeat primary frais mais REST down — pas de forçage"}
+{"time":"2026-12-05T07:38:53.704359666Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m2","silence_ms":2154}
+{"time":"2026-12-05T07:38:53.805722974Z","level":"WARN","msg":"garde anti partition","leader":"amane-m1","reason":"partition suspecte : heartbeat primary frais mais REST down — pas de forçage"}
+{"time":"2026-12-05T07:38:54.128730448Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m2","silence_ms":2877}
+{"time":"2026-12-05T07:38:54.468704396Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m2","silence_ms":3209}
+{"time":"2026-12-05T07:38:54.804102546Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m2","silence_ms":3550}
+{"time":"2026-12-05T07:38:55.253613402Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m2","silence_ms":3998}
+{"time":"2026-12-05T07:38:55.749714262Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m2","silence_ms":4495}

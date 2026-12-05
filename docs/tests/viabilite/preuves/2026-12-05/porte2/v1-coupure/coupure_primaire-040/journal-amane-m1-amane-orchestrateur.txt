@@ -1,0 +1,14 @@
+{"time":"2026-12-05T09:25:22.60416815Z","level":"WARN","msg":"haproxy : membres Patroni illisibles, configuration inchangée","err":"context deadline exceeded"}
+{"level":"warn","ts":"2026-12-05T09:25:22.603936Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x125234d68800/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.4:21002', LocalAddr: '172.18.0.3:37870', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded"}
+{"level":"warn","ts":"2026-12-05T09:25:22.616777Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x125234d68a00/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.4:21002', LocalAddr: '172.18.0.3:37882', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded"}
+{"time":"2026-12-05T09:25:22.617083197Z","level":"WARN","msg":"état synchrone illisible — pas de décision ce tick","err":"context deadline exceeded"}
+{"level":"warn","ts":"2026-12-05T09:25:24.633026Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x125234d68a00/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.4:21002', LocalAddr: '172.18.0.3:37882', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded"}
+{"time":"2026-12-05T09:25:24.633129518Z","level":"WARN","msg":"état synchrone illisible — pas de décision ce tick","err":"context deadline exceeded"}
+{"time":"2026-12-05T09:25:25.171122712Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-05T09:25:26.219112093Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"amane-m2","candidate":"amane-m1","detection_ms":502,"total_ms":1047,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-05T09:25:39.610494231Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-05T09:25:40.616779675Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":1}
+{"time":"2026-12-05T09:25:48.575678913Z","level":"INFO","msg":"leadership acquis","node_id":"amane-m1","leader":"amane-m1","acquisition_ms":215978}
+{"time":"2026-12-05T09:25:56.612536088Z","level":"INFO","msg":"droit de forcer rendu"}
+{"time":"2026-12-05T09:26:05.109027738Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-05T09:26:06.630298812Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":2}

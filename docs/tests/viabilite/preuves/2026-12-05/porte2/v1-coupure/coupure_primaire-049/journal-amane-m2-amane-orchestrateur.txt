@@ -1,0 +1,13 @@
+{"level":"warn","ts":"2026-12-05T10:02:38.333668Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x264956faa400/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.3:21001', LocalAddr: '172.18.0.5:37806', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded"}
+{"time":"2026-12-05T10:02:38.333895847Z","level":"WARN","msg":"haproxy : membres Patroni illisibles, configuration inchangée","err":"context deadline exceeded"}
+{"level":"warn","ts":"2026-12-05T10:02:38.340799Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x26495710e600/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.3:21001', LocalAddr: '172.18.0.5:37810', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded"}
+{"time":"2026-12-05T10:02:38.340984112Z","level":"WARN","msg":"état synchrone illisible — pas de décision ce tick","err":"context deadline exceeded"}
+{"level":"warn","ts":"2026-12-05T10:02:39.348684Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x26495710e600/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.3:21001', LocalAddr: '172.18.0.5:37810', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = error reading from server: EOF"}
+{"time":"2026-12-05T10:02:39.432666296Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-05T10:02:40.481326838Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"amane-m1","candidate":"amane-m2","detection_ms":66,"total_ms":1048,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-05T10:02:55.840104871Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-05T10:02:56.343276627Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":1}
+{"time":"2026-12-05T10:02:57.698976543Z","level":"INFO","msg":"leadership acquis","node_id":"amane-m2","leader":"amane-m2","acquisition_ms":227377}
+{"time":"2026-12-05T10:03:10.831855469Z","level":"INFO","msg":"droit de forcer rendu"}
+{"time":"2026-12-05T10:03:19.833897786Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-05T10:03:20.339179637Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":2}

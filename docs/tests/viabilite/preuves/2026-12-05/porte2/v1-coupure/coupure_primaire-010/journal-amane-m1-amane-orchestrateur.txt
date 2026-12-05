@@ -1,0 +1,11 @@
+{"time":"2026-12-05T07:37:32.419435201Z","level":"WARN","msg":"haproxy : membres Patroni illisibles, configuration inchangée","err":"context deadline exceeded"}
+{"level":"warn","ts":"2026-12-05T07:37:32.419309Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x233af7b18600/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.3:21002', LocalAddr: '172.18.0.4:46286', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded"}
+{"level":"warn","ts":"2026-12-05T07:37:34.486833Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x233af7b18800/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.3:21002', LocalAddr: '172.18.0.4:46296', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = error reading from server: EOF"}
+{"time":"2026-12-05T07:37:34.568967649Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-05T07:37:35.616196047Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"amane-m2","candidate":"amane-m1","detection_ms":52,"total_ms":1047,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-05T07:37:49.434168324Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-05T07:37:50.429385131Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":1}
+{"time":"2026-12-05T07:37:58.106639045Z","level":"INFO","msg":"leadership acquis","node_id":"amane-m1","leader":"amane-m1","acquisition_ms":175693}
+{"time":"2026-12-05T07:38:05.926939109Z","level":"INFO","msg":"droit de forcer rendu"}
+{"time":"2026-12-05T07:38:14.92940738Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-05T07:38:16.425373504Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":2}
