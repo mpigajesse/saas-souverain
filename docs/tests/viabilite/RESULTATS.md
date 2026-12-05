@@ -126,3 +126,36 @@ WireGuard relie les 3 machines (etcd et Patroni passent par `amane-maillage`). `
 V3 : 101 273 + 100 699 · V12/V13 : ~115 000 — toutes confirmées, aucune perdue.
 
 Conclusion (GO, GO limité ou NO-GO, une page au plus) :
+
+*(Projet — à finaliser après : V12 `calme` 24 h, V4 « perte totale », et les arbitrages d'équipe ci-dessous.)*
+
+# Conclusion de la campagne de viabilité (banc `v3-banc-2`, 2026-12-04→05)
+
+## Ce qui est tenu
+- **Ne rien perdre : exemplaire.** 0 écriture confirmée perdue sur environ **400 000** (V1 : 83 395, V2 : 11 425,
+  V3 : 201 972, V12/V13 : ~115 000), sur des coupures de courant réelles (VM), isolements, veilles, extinctions et
+  réplique en retard — 20/20, 30/30, 30/30, 50/50, 20/20.
+- **V2 corrigé** : la réplique en retard n'est plus jamais promue (le pilote sait échouer : sur l'ancien code, 20/20 perdus).
+- **Le maillage WireGuard tient ses promesses** : V7 passe (etcd invisible, ports fermés), doute 1 non confirmé
+  (mort de PG seul : bascule ~3 s), doute 3 tenu (isolement/veille ≤ 7,0 s < 8 s).
+- **La licence expire correctement au portail joignable** (lecture seule ~2 min, retour OK) ; le registre refuse les tiers
+  (401) ; l'éditeur ne voit aucun canari (V5) ; l'application ne sort pas (V6a).
+
+## Ce qui bloque le GO (strict)
+1. **V1 : le seuil de 5 s n'est pas tenu.** Médiane 5,7 s, pire 7,1 s (9/50). Aucune perte, mais la promesse
+   « ≤ 5 s » est fausse sur VM. → **Décision 5 à trancher** : relever la cible (6 s ?), ou optimiser le chemin
+   Patroni avant promesse.
+2. **V9c / doute 2 : la licence n'est pas contrôlée avant l'entrée dans etcd quand le maillage est actif.**
+   Un 3ᵉ serveur entre (etcd 3→4) malgré une licence de 2 postes. → défaut réel à corriger (branche dédiée) avant
+   « maillage par défaut » (décision 1 affectée).
+3. **V8 : disque non chiffré = données lisibles au repos** (décision 7 : refuser l'installation pour un vrai client).
+4. Limites à écrire dans l'offre : V6b (par le navigateur, pas de CSP), V9b (portail bloqué → licence sans effet),
+   V14 (non évalué ici ; gel listmonk connu à ~100 connexions sur la page des contacts).
+
+## Recommandation provisoire
+**NO-GO pour un client pilote aujourd'hui** ; **GO limité (démonstration, données fictives) si la décision 5 relève
+le seuil V1 (6 s) — ou une fois V1 optimisé.** La campagne n'a montré **aucune perte de données confirmée** sur la
+machine et le VPS : le socle « ne rien perdre » est sain ; les décisions 1, 2, 5, 6 et 7 du README doivent être
+ratifiées, puis V4 (perte totale) réalisé en dernier (récupération par mains humaines), et V14 rejoué selon l'offre.
+
+*(Projet — la version finale suivra la fin du `calme` 24 h et le compte rendu V4.)*
