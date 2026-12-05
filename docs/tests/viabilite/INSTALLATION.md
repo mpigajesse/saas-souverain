@@ -216,3 +216,10 @@ Ce que l'exécution réelle a imposé, à reporter ici :
    (le relais n'est publié que sur 127.0.0.1).
 7. `MAILLAGE_WIREGUARD=True` au `MAILLAGE` : le code de cluster est créé par le premier serveur et saisi sur les
    autres (`AMANE_CODE_CLUSTER` ou invite) ; le jeton d'enregistrement du tenant est embarqué dans l'installeur.
+8. **Secrets et permissions** : ne jamais stocker un secret sur un montage dont les permissions Unix sont ignorées
+   (`fuseblk` : tout apparaît en 777, `chmod 600` sans effet). Sur ce banc, `/mnt/data` est dans ce cas : les
+   secrets (identifiants, jeton d'API, code de cluster) sont dans `/home/jose/.amane-campagne/` (ext4, `700`/`600`).
+9. **Console listmonk et jeton d'API (V14)** : l'installation ne crée pas d'administrateur ; le créer via l'UI.
+   Le jeton d'un utilisateur `type=api` est stocké **haché SHA-256** dans `users.password` et mis en cache en
+   mémoire. S'il est inséré à la main, insérer le haché puis **redémarrer l'application** (le cache ne se recharge
+   pas tout seul). Jeton de campagne : fichier `600` hors dépôt, jamais affiché.
