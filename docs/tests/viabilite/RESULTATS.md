@@ -222,4 +222,4 @@ V10 (copie du logiciel en 0,6 s, aucun secret dans l'image) · V14 (plafond appl
 **GO limité** : la campagne peut être présentée en **démonstration sur données fictives** (le « ne rien
 perdre » et la reprise après perte totale sont prouvés). **NO-GO pour un client pilote réel** tant que la
 décision 5 (V1) n'est pas tranchée, V9c corrigé, et V8 (chiffrement) traité. La décision finale revient à
-l'équipe (PR #8, non fusionnée).
+l'équipe (PR #8, non fusionnée). Message prêt à envoyer : [`MESSAGE-GROUPE.md`](MESSAGE-GROUPE.md).
