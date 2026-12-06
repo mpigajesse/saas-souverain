@@ -34,7 +34,7 @@ produit la synthèse de couverture. Ne pas transformer ce tableau en prose.
 | M — acceptation E2E | M | 3 | 3 | 0 | 0 | 0 | 0 |
 | L — charge | L | 12 | 9 | 0 | 0 | 2 | 0 |
 | A — campagne | A | 14 | 13 | 0 | 0 | 1 | 0 |
-| V — viabilité (banc) | V | 26 | 15 | 5 | 4 | 2 | 0 |
+| V — viabilité (banc) | V | 26 | 17 | 7 | 0 | 2 | 0 |
 
 ## Registre
 

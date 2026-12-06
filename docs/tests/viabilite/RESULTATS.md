@@ -90,7 +90,7 @@ V4 et V7 ont des corrections sur `correctifs-securite` : voir [`BILAN-ET-FUSION.
 
 ## 3. À remplir : le banc, une machine et un VPS
 
-Version testée : `v3-banc-2` (branche `campagne/viabilite-securite`) · Machine : `PC 8 cœurs, 38 Go RAM, KVM ; VM sur /mnt/data` · VPS : `Debian partagé 4 vCPU / 7,6 Go (ports dédiés 10443) ` · Dates : `2026-12-04 → 05`
+Version testée : `v3-banc-2` (branche `campagne/viabilite-securite`) · Machine : `PC 8 cœurs, 38 Go RAM, KVM ; VM sur /mnt/data` · VPS : `Debian partagé 4 vCPU / 7,6 Go (ports dédiés 10443) ` · Dates : `2026-12-04 → 06`
 
 Installation (voir les adaptations de `INSTALLATION.md`, § notes du banc) : **réussie**. Les 3 VM
 (amane-m1/.12 serveurs, amane-m3 témoin) et le VPS éditeur (pile isolée) sont installés ; le maillage
@@ -142,38 +142,66 @@ toutes confirmées, aucune perdue.
 > est donc **le support du banc**, pas la chaîne HA (DEF-09). Le seuil n'est pas déplacé ; V1 est à relire avec le même
 > caveat. Analyse complète : `preuves/2026-12-06/calme-24h/ANALYSE.md`.
 
-Conclusion (GO, GO limité ou NO-GO, une page au plus) :
+# Conclusion de la campagne de viabilité
 
-*(Projet — à finaliser après : V12 `calme` 24 h, V4 « perte totale », et les arbitrages d'équipe ci-dessous.)*
+**Banc `v3-banc-2` (branche `campagne/viabilite-securite`, PR #8) — 2026-12-04 → 2026-12-06.**
+3 VM KVM (2 serveurs + 1 témoin) et un VPS éditeur ; V1 à V14 joués, `calme` 24 h, puis **perte totale**
+des trois VM et reconstitution complète.
 
-# Conclusion de la campagne de viabilité (banc `v3-banc-2`, 2026-12-04→05)
+## Verdict : **GO limité — démonstration sur données fictives**
 
-## Ce qui est tenu
-- **Ne rien perdre : exemplaire.** 0 écriture confirmée perdue sur environ **420 000** (V1 : 83 395, V2 : 11 425,
-  V3 : 201 972, V12/V13 : ~115 000, V14 : 19 286), sur des coupures de courant réelles (VM), isolements, veilles,
-  extinctions, réplique en retard et charge applicative — 20/20, 30/30, 30/30, 50/50, 20/20, et 0 perdu sous k6.
-- **V2 corrigé** : la réplique en retard n'est plus jamais promue (le pilote sait échouer : sur l'ancien code, 20/20 perdus).
-- **Le maillage WireGuard tient ses promesses** : V7 passe (etcd invisible, ports fermés), doute 1 non confirmé
-  (mort de PG seul : bascule ~3 s), doute 3 tenu (isolement/veille ≤ 7,0 s < 8 s).
-- **La licence expire correctement au portail joignable** (lecture seule ~2 min, retour OK) ; le registre refuse les tiers
-  (401) ; l'éditeur ne voit aucun canari (V5) ; l'application ne sort pas (V6a).
+**Pas de GO pour un client pilote réel aujourd'hui.** Le socle « ne rien perdre » est solide et la reprise
+après perte totale est prouvée ; quatre écarts empêchent encore une promesse commerciale ferme. Aucun n'est
+une perte de données : trois sont des seuils ou des limites à écrire dans l'offre, un est un défaut réel
+(V9c) à corriger avant d'activer le maillage par défaut.
 
-## Ce qui bloque le GO (strict)
-1. **V1 : le seuil de 5 s n'est pas tenu.** Médiane 5,7 s, pire 7,1 s (9/50). Aucune perte, mais la promesse
-   « ≤ 5 s » est fausse sur VM. → **Décision 5 à trancher** : relever la cible (6 s ?), ou optimiser le chemin
-   Patroni avant promesse.
-2. **V9c / doute 2 : la licence n'est pas contrôlée avant l'entrée dans etcd quand le maillage est actif.**
-   Un 3ᵉ serveur entre (etcd 3→4) malgré une licence de 2 postes. → défaut réel à corriger (branche dédiée) avant
-   « maillage par défaut » (décision 1 affectée).
-3. **V8 : disque non chiffré = données lisibles au repos** (décision 7 : refuser l'installation pour un vrai client).
-4. Limites à écrire dans l'offre : V6b (par le navigateur, pas de CSP), V9b (portail bloqué → licence sans effet),
-   V14 (intégrité parfaite mais latences non tenues : goulot **listmonk** — pool de 25 connexions DB, gel vers
-   ~100 demandes simultanées — sur VM 4 Go ; à re-mesurer hors `calme`, et à dimensionner dans l'offre).
+## Ce qui est tenu (prouvé sur le banc)
 
-## Recommandation provisoire
-**NO-GO pour un client pilote aujourd'hui** ; **GO limité (démonstration, données fictives) si la décision 5 relève
-le seuil V1 (6 s) — ou une fois V1 optimisé.** La campagne n'a montré **aucune perte de données confirmée** sur la
-machine et le VPS : le socle « ne rien perdre » est sain ; les décisions 1, 2, 5, 6 et 7 du README doivent être
-ratifiées, puis V4 (perte totale) réalisé en dernier (récupération par mains humaines), et V14 rejoué selon l'offre.
+- **Ne rien perdre : exemplaire.** **0 écriture confirmée perdue** sur ~**420 000** hors `calme`
+  (V1 : 83 395 · V2 : 11 425 · V3 : 201 972 · V12/V13 : ~115 000 · V14 : 19 286) **et 0 sur 1 723 211**
+  pendant le `calme` 24 h — coupures de courant réelles (VM), isolements, veilles, extinctions, réplique
+  en retard, charge k6. Le pilote sait échouer (V2 : sur l'ancien code, 20/20 perdues).
+- **Perte totale récupérable (V4, 2026-12-06).** Les 3 VM détruites (`virsh destroy` + qcow2 supprimés) ;
+  **passphrase + deux feuilles** (ou le **bloc imprimé seul**, relais injoignable) reconstituent la DEK ;
+  restauration jour 7 : **35 180 contacts, empreinte identique**, 2 listes / 1 campagne / 4 gabarits,
+  contact ajouté ; **0 donnée perdue**, **21 min 39 s** de la perte au premier ajout. Banc reformé à
+  3 nœuds (etcd 3 membres, réplication `sync`). Passphrase fausse, part corrompue ou en double : **refusées**.
+- **V2 corrigé** ; **maillage WireGuard** : V7 PASS (etcd invisible, ports fermés), doute 1 non confirmé,
+  doute 3 tenu ; **licence** expire au portail joignable ; **registre** refuse les tiers (V11) ; **canari**
+  invisible (V5) ; l'application ne sort pas (V6a).
+- **V12/V13** : 0 bascule non demandée (50/50), témoin redémarré 20/20, extinctions 20/20 et 5/5, 0 perte.
 
-*(Projet — la version finale suivra la fin du `calme` 24 h et le compte rendu V4.)*
+## Ce qui bloque le GO strict
+
+1. **V1 — seuil 5 s non tenu** : médiane 5,7 s, pire 7,1 s (9/50), **0 perte**. Sur VM, ~2 s viennent de
+   Patroni. → **Décision 5** : relever la cible (6 s) ou optimiser avant promesse. Caveat : les micro-gels
+   du support `fuseblk` (DEF-09) peuvent gonfler la queue, comme pour le `calme`.
+2. **V9c / doute 2 (défaut réel)** : la licence n'est pas contrôlée avant l'entrée dans etcd quand le maillage
+   est actif — un 3ᵉ serveur entre (etcd 3→4) malgré 2 postes. → corriger en **branche dédiée** avant de
+   recommander le maillage par défaut (décision 1).
+3. **V8 — disque non chiffré** : données lisibles au repos (décision 7 : refuser l'installation pour un vrai client).
+4. **V12 `calme` 24 h hors seuil (2 s)** : 6,51 s, mais **0 perte sur 1 723 211** et **aucune bascule** ;
+   cause = support du banc (qcow2 sur `fuseblk` NTFS 98 %, « slow disk » etcd simultané, DEF-09). Seuil non déplacé.
+5. **V14 — latences non tenues, intégrité parfaite** : goulot **listmonk** (pool 25 connexions, gel vers
+   ~100 simultanés) sur VM 4 Go, **pas le socle** ; C5a PASS (60/60 × 50 Mo), 0 perdu. À dimensionner dans l'offre.
+
+## Limites à écrire dans l'offre
+
+V6b (exfiltration navigateur possible, pas de CSP) · V9b (portail bloqué → licence sans effet) ·
+V10 (copie du logiciel en 0,6 s, aucun secret dans l'image) · V14 (plafond applicatif listmonk).
+
+## Après la campagne (hors périmètre produit, à traiter)
+
+- **DEF-11** : après une perte totale, l'installeur ne propose pas `-nouveau-cluster` ; contournement manuel
+  documenté dans `DEFAUTS.md`. À corriger dans l'installeur.
+- **DEF-12** : `ss-node status` dit « récupération non configurée » alors que la console et la base disent
+  configurée (affichage seul).
+- Décisions 1, 2, 5, 6 et 7 du README à ratifier ; V9c corrigé en branche dédiée ; V1/V14 rejoués hors du
+  support `fuseblk` et avec des VM dimensionnées (6–8 Go / 4 vCPU) avant toute promesse commerciale.
+
+## Recommandation
+
+**GO limité** : la campagne peut être présentée en **démonstration sur données fictives** (le « ne rien
+perdre » et la reprise après perte totale sont prouvés). **NO-GO pour un client pilote réel** tant que la
+décision 5 (V1) n'est pas tranchée, V9c corrigé, et V8 (chiffrement) traité. La décision finale revient à
+l'équipe (PR #8, non fusionnée).
