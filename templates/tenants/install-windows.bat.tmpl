@@ -63,6 +63,8 @@ set "REGISTRY_HOST={{ registry_host }}"
 :: Port unique de l'interface web du noeud - meme valeur que sur Linux, et
 :: meme port que celui annonce au portail dans NODE_ADDR.
 set "WEB_PORT=9001"
+:: Console du noeud (administration), separee de l'application hebergee (APP-01).
+set "CONSOLE_PORT=9002"
 mkdir "%INSTALL_DIR%" >nul 2>&1
 :: Le dossier recoit le .env : jeton d'enregistrement et jeton du relais. Sous
 :: ProgramData, tout compte local peut lire par heritage : on coupe l'heritage
@@ -255,6 +257,7 @@ echo NODE_IP=!NODE_IP!
 echo NODE_HOSTNAME=!NODE_HOSTNAME!
 echo NODE_MODE=!NODE_MODE!
 echo WEB_PORT=!WEB_PORT!
+echo CONSOLE_PORT=!CONSOLE_PORT!
 echo SAAS_URL=!SAAS_URL!
 echo RELAY_URL=!RELAY_URL!
 echo REGISTRATION_TOKEN=!REGISTRATION_TOKEN!
@@ -278,8 +281,9 @@ exit /b 1
 :COMPOSE_READY
 
 :: ---------------------------------------------------------------------------
-:: [7/8] Pare-feu : etcd 2379/2380 sur toutes les machines ; sur un serveur,
-:: PostgreSQL 5432, API Patroni 8008 et noeud en plus. pgAdmin (5050) n'ecoute
+:: [7/8] Pare-feu : {% if maillage %}tunnel WireGuard 51820/udp (F2b), seul port du cluster ouvert
+:: sur le reseau ; un serveur y ajoute l'interface du noeud. pgAdmin{% else %}etcd 2379/2380 sur toutes les machines ; sur un serveur,
+:: PostgreSQL 5432, API Patroni 8008 et noeud en plus. pgAdmin{% endif %} (5050) n'ecoute
 :: que sur 127.0.0.1 : il n'est jamais ouvert au reseau (F1).
 :: Sources admises (F2) : le reseau local de la machine et le reseau Tailscale
 :: (100.64.0.0/10) du banc. Les regles des versions precedentes, ouvertes a
@@ -289,10 +293,12 @@ echo [7/8] Ouverture du pare-feu (reseau local)...
 netsh advfirewall firewall delete rule name="Amane-PME-etcd" >nul 2>&1
 netsh advfirewall firewall delete rule name="Amane-PME-PostgreSQL" >nul 2>&1
 netsh advfirewall firewall delete rule name="Amane-PME-Noeud" >nul 2>&1
-powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-etcd' -Direction Inbound -Protocol TCP -LocalPort 2379,2380 -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
-if /I not "!TYPE_MACHINE!"=="serveur" goto PAREFEU_READY
-powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-PostgreSQL' -Direction Inbound -Protocol TCP -LocalPort 5432,8008 -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
-powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-Noeud' -Direction Inbound -Protocol TCP -LocalPort !WEB_PORT! -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
+netsh advfirewall firewall delete rule name="Amane-PME-Maillage" >nul 2>&1
+{% if maillage %}powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-Maillage' -Direction Inbound -Protocol UDP -LocalPort 51820 -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
+{% else %}powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-etcd' -Direction Inbound -Protocol TCP -LocalPort 2379,2380 -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
+{% endif %}if /I not "!TYPE_MACHINE!"=="serveur" goto PAREFEU_READY
+{% if not maillage %}powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-PostgreSQL' -Direction Inbound -Protocol TCP -LocalPort 5432,8008 -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
+{% endif %}powershell -NoProfile -ExecutionPolicy Bypass -Command "New-NetFirewallRule -DisplayName 'Amane-PME-Noeud' -Direction Inbound -Protocol TCP -LocalPort !WEB_PORT!,!CONSOLE_PORT! -RemoteAddress LocalSubnet,100.64.0.0/10 -Action Allow | Out-Null" >nul 2>&1
 
 :PAREFEU_READY
 
@@ -317,7 +323,38 @@ if !ERRORLEVEL! NEQ 0 goto PULL_ERROR
 {% endif %}:: pgAdmin n'est plus demarre par defaut (F1) : up -d ignore un service hors
 :: profil sans arreter l'ancien conteneur, publie sur 0.0.0.0 et sans connexion.
 docker rm -f pgadmin >nul 2>&1
-docker compose up -d
+:: Pile installee en root (avant F4b) : arretee d'abord, sinon elle ecrirait
+:: encore des fichiers de root pendant que l'amorcage remet les volumes a leurs
+:: comptes.
+set "ETCD_COMPTE="
+for /f "usebackq delims=" %%U in (`docker inspect -f "{% verbatim %}u={{.Config.User}}{% endverbatim %}" amane-etcd 2^>nul`) do set "ETCD_COMPTE=%%U"
+findstr /c:"10003:10003" docker-compose.yml >nul 2>&1
+if !ERRORLEVEL! EQU 0 if "!ETCD_COMPTE!"=="u=" docker compose stop
+{% if maillage %}:: Code de cluster (F2b) : cree par la premiere machine, il prouve aux autres
+:: que celle-ci est legitime. Le portail ne le connait pas et ne peut donc faire
+:: entrer personne. Il passe par l'entree standard, jamais par un argument.
+docker compose run --rm -T --no-deps amane-maillage maillage -enrolee <nul >nul 2>&1
+if !ERRORLEVEL! EQU 0 goto CODE_READY
+:: Tunnel refuse lors d'un essai precedent (code absent ou faux) : il redemarre
+:: en boucle, et "up" abandonnerait en le voyant en erreur. Volumes conserves.
+docker rm -f amane-maillage >nul 2>&1
+echo.
+echo  Code de cluster : affiche a la fin de l'installation de la premiere
+echo  machine de la PME. Pour la PREMIERE machine, laissez vide.
+
+:CODE_SAISIE
+set "CODE_CLUSTER="
+set /p "CODE_CLUSTER= Code de cluster : "
+if "!CODE_CLUSTER!"=="" goto CODE_READY
+:: Lettres, chiffres, tirets et espaces seulement : le reste est retire avant
+:: d'atteindre une ligne de commande. Le tuyau lance un cmd sans expansion
+:: retardee, d'ou PowerShell qui lit la variable d'environnement.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "($env:CODE_CLUSTER -replace '[^A-Za-z0-9 -]','') | docker compose run --rm -T --no-deps amane-maillage maillage -enregistrer-code; exit $LASTEXITCODE"
+if !ERRORLEVEL! NEQ 0 goto CODE_SAISIE
+
+:CODE_READY
+set "CODE_CLUSTER="
+{% endif %}docker compose up -d
 if !ERRORLEVEL! NEQ 0 goto START_ERROR
 echo        Logiciel demarre.
 goto START_OK
@@ -335,7 +372,9 @@ exit /b 1
 
 :START_ERROR
 echo ERREUR : Demarrage echoue. Docker Desktop doit etre lance.
-pause
+{% if maillage %}docker compose logs --no-log-prefix --tail 5 amane-maillage
+echo Si un code de cluster manque ou est faux, relancez cet installeur.
+{% endif %}pause
 exit /b 1
 
 :START_OK
@@ -364,6 +403,10 @@ goto WAIT_SECRETS
 
 :SECRETS_READY
 echo  Interface   : http://!NODE_IP!:!WEB_PORT!
+echo  Console     : https://!NODE_IP!:!CONSOLE_PORT!/amane
+echo  Connexion chiffree : sur chaque poste, ouvrir une fois
+echo    http://!NODE_IP!:!CONSOLE_PORT!/amane/certificat
+echo    et comparer l'empreinte avec : docker exec ss-node ss-node autorite
 echo  pgAdmin     : desactive par defaut, sur cette machine uniquement.
 echo    (commandes a lancer dans une invite de commandes ADMINISTRATEUR :
 echo     le dossier d'installation n'est lisible que par les administrateurs)
@@ -382,7 +425,18 @@ echo  Temoin etcd actif : il donne au cluster sa majorite quand l'un
 echo  des deux serveurs est indisponible. Laissez cette machine allumee.
 
 :FIN
-if /I "!CHIFFREMENT_DISQUE!"=="oui" goto FIN_CHIFFRE
+{% if maillage %}set "CODE_CLUSTER="
+for /f "usebackq delims=" %%C in (`docker exec amane-maillage orchestrator maillage -afficher-code 2^>nul`) do set "CODE_CLUSTER=%%C"
+if "!CODE_CLUSTER!"=="" goto FIN_CODE
+echo.
+echo  CODE DE CLUSTER : !CODE_CLUSTER!
+echo    A saisir sur chaque autre machine de la PME. Conservez-le comme un mot
+echo    de passe : il permet d'entrer dans le cluster, et l'editeur ne le
+echo    connait pas. Pour le relire sur cette machine :
+echo     docker exec amane-maillage orchestrator maillage -afficher-code
+
+:FIN_CODE
+{% endif %}if /I "!CHIFFREMENT_DISQUE!"=="oui" goto FIN_CHIFFRE
 echo.
 echo  ATTENTION : le disque de cette machine n'est pas chiffre, ou n'a pas pu
 echo  etre verifie. Les donnees de la PME y sont stockees en clair au repos :

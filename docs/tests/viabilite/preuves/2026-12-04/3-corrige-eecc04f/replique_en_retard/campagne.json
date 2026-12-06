@@ -1,0 +1,31 @@
+{
+ "version": "apres2",
+ "graine": 1,
+ "suite": [
+  "replique_en_retard",
+  "replique_en_retard",
+  "replique_en_retard"
+ ],
+ "seuils": {
+  "coupure_primaire": 5.0,
+  "isolement_primaire": 8.0,
+  "veille_primaire": 8.0,
+  "redemarrage_temoin": 2.0,
+  "rest_fige": 2.0,
+  "calme": 2.0
+ },
+ "arguments": [
+  "-i",
+  "/c/inventaire.ha-lab.json",
+  "lancer",
+  "replique_en_retard",
+  "--passages",
+  "3",
+  "--attente",
+  "15",
+  "--observation",
+  "60",
+  "--version",
+  "apres2"
+ ]
+}

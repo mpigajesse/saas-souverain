@@ -1,4 +1,5 @@
 pub mod adduser;
+pub mod autorite;
 pub mod delist;
 pub mod enroler;
 pub mod init;

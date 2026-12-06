@@ -1,0 +1,7 @@
+{"time":"2026-12-04T20:38:43.580636951Z","level":"WARN","msg":"TLS désactivé — usage DEV uniquement, jamais en prod"}
+{"time":"2026-12-04T20:38:43.58141428Z","level":"INFO","msg":"superviseur démarré","node_id":"pg-m2","scope":"amane-lab","heartbeat_ttl_ms":2000,"stale_confirm":2,"probe_interval_ms":500,"nodes":2}
+{"time":"2026-12-04T20:38:43.581803915Z","level":"INFO","msg":"serveur gRPC démarré","addr":":50051"}
+{"time":"2026-12-04T20:38:44.083513831Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-04T20:38:46.583088849Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-04T20:38:49.887424442Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m2","silence_ms":499}
+{"time":"2026-12-04T20:38:50.386815757Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m2","silence_ms":999}

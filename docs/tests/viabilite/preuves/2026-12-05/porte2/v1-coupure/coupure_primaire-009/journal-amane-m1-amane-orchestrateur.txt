@@ -1,0 +1,15 @@
+{"time":"2026-12-05T07:35:02.407733485Z","level":"WARN","msg":"TLS désactivé — usage DEV uniquement, jamais en prod"}
+{"time":"2026-12-05T07:35:02.413518047Z","level":"INFO","msg":"serveur gRPC démarré","addr":":50051"}
+{"time":"2026-12-05T07:35:02.417813487Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":0}
+{"time":"2026-12-05T07:35:02.419322989Z","level":"INFO","msg":"superviseur démarré","node_id":"amane-m1","scope":"amane","heartbeat_ttl_ms":2000,"stale_confirm":2,"probe_interval_ms":500,"nodes":0}
+{"time":"2026-12-05T07:35:05.106190389Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":1}
+{"time":"2026-12-05T07:35:05.10786772Z","level":"INFO","msg":"secrets PostgreSQL disponibles","crees_par_cette_machine":false}
+{"time":"2026-12-05T07:35:05.110726314Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-05T07:35:05.248920392Z","level":"INFO","msg":"rôle et base du nœud prêts sur le primaire","role":"amane","base":"amane"}
+{"time":"2026-12-05T07:35:05.336175846Z","level":"INFO","msg":"base de l'application prête","role":"application","base":"application"}
+{"time":"2026-12-05T07:35:05.928014116Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-05T07:35:06.422152099Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":2}
+{"time":"2026-12-05T07:35:39.238426511Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m1","silence_ms":483}
+{"time":"2026-12-05T07:35:39.735858967Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m1","silence_ms":982}
+{"time":"2026-12-05T07:35:40.24037633Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m1","silence_ms":1486}
+{"time":"2026-12-05T07:35:40.743637198Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m1","silence_ms":1989}

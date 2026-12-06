@@ -1,7 +1,9 @@
 import uuid
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -9,6 +11,11 @@ from django.utils import timezone
 # Après une rotation du jeton d'enregistrement (S2b), l'ancien reste accepté
 # le temps de relancer l'installeur sur chaque machine de la PME.
 DUREE_RECOUVREMENT_JETON = timedelta(days=7)
+
+
+def maillage_par_defaut() -> bool:
+    """Réseau des nouveaux tenants (F2b, réglage `MAILLAGE_WIREGUARD`)."""
+    return bool(getattr(settings, 'MAILLAGE_WIREGUARD', False))
 
 
 class TenantQuerySet(models.QuerySet):
@@ -42,6 +49,13 @@ class Tenant(models.Model):
     employee_count = models.PositiveIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
+    # F2b : etcd, PostgreSQL et Patroni joints par un tunnel WireGuard, et non
+    # plus sur le réseau local. Vaut pour tout le cluster, dès sa création.
+    maillage = models.BooleanField(
+        default=maillage_par_defaut,
+        help_text='Machines reliées par WireGuard (F2b). Non modifiable tant que des machines sont actives : '
+                  'un cluster installé dans un mode ne passe pas à l\'autre.',
+    )
 
     objects = TenantQuerySet.as_manager()
 
@@ -50,6 +64,13 @@ class Tenant(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    def clean(self):
+        super().clean()
+        # Une pile régénérée dans l'autre mode ne rejoindrait plus ses pairs.
+        avant = Tenant.objects.filter(pk=self.pk).values_list('maillage', flat=True).first()
+        if avant is not None and avant != self.maillage and self.devices.filter(is_active=True).exists():
+            raise ValidationError({'maillage': 'Des machines de ce tenant sont actives : mode du cluster non modifiable.'})
 
     def regenerer_jeton(self, duree=DUREE_RECOUVREMENT_JETON):
         """Remplace le jeton d'enregistrement (S2b). L'ancien reste accepté

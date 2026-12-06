@@ -249,6 +249,69 @@ sc_isolement_temoin() {
                 || resultat "$nom" ÉCHEC "le primaire a été perturbé par la perte du témoin"
 }
 
+# V2 (docs/tests/viabilite) — La réplique s'arrête, le primaire continue seul
+# (non strict), puis tombe. La réplique revient SEULE avec des données en
+# retard : elle ne doit pas prendre la place du primaire, sinon les écritures
+# acquittées entre-temps sont perdues sans un mot. Un service arrêté est le
+# comportement attendu.
+sc_replique_en_retard() {
+  local nom="Réplique en retard revenue seule ($TOPO)"
+  attendre_cooldown
+  local p; p=$(leader); local s; s=$(autres "$p"); local mp ms; mp=$(machine "$p"); ms=$(machine "$s")
+  ecriture_acquittee "$p" "avant-retard" || { resultat "$nom" ÉCHEC "écriture de référence refusée"; return; }
+  local lot="retard-$(now_ms)" n=0 i
+  tuer "$ms"
+  local t0; t0=$(now_ms); local reprise=""
+  while [ $(( $(now_ms) - t0 )) -lt 60000 ]; do
+    ecriture_acquittee "$p" "seul-$(now_ms)" 2 && { reprise=$(( $(now_ms) - t0 )); break; }
+  done
+  [ -n "$reprise" ] || { resultat "$nom" ÉCHEC "écritures bloquées plus de 60 s sans la réplique"; relancer "$ms"; attendre_sain; return; }
+  for i in $(seq 20); do ecriture_acquittee "$p" "$lot-$i" && n=$((n + 1)); sleep 0.3; done
+  log "$n écritures acquittées par $p seul ; arrêt de $mp, retour de $ms seule"
+  tuer "$mp"
+  relancer "$ms"
+  local promue="" perdues="?"
+  t0=$(now_ms)
+  while [ $(( $(now_ms) - t0 )) -lt "${V2_FENETRE_MS:-120000}" ]; do
+    if inscriptible "$s"; then promue=$(( $(now_ms) - t0 )); break; fi
+    sleep 1
+  done
+  if [ -n "$promue" ]; then
+    DERNIERE_BASCULE_MS=$(now_ms)
+    perdues=$(( n - $(sql "$s" "select count(*) from ha_probe where id like '$lot-%'") ))
+    log "$s promue après $promue ms : $perdues écriture(s) acquittée(s) absente(s)"
+  fi
+  relancer "$mp"
+  attendre_sain || { resultat "$nom" ÉCHEC "le cluster ne se reforme pas (promue=${promue:-non})"; return; }
+  local finales; finales=$(( n - $(sql "$(leader)" "select count(*) from ha_probe where id like '$lot-%'") ))
+  if [ -z "$promue" ] && [ "$finales" = 0 ]; then
+    resultat "$nom" OK "$s jamais promue ; $n écritures acquittées, 0 perdue après le retour de $p (reprise sans réplique : $reprise ms)"
+  else
+    resultat "$nom" ÉCHEC "$s promue après ${promue:-jamais} ms ; $finales écriture(s) acquittée(s) perdue(s) sur $n"
+  fi
+}
+
+# Primaire SAIN dont l'API REST se fige 1,5 s (machine chargée). C'est la panne
+# des bascules non demandées du 2026-12-03 sur de vrais PC. Une pause aussi
+# courte ne doit provoquer aucune bascule.
+sc_rest_lent() {
+  local nom="API REST figée 1,5 s sur un primaire sain ($TOPO)"
+  local p i essais="${REST_LENT_ESSAIS:-3}"
+  for i in $(seq "$essais"); do
+    attendre_cooldown
+    p=$(leader)
+    docker exec "$p" sh -c 'pkill -STOP -f "^/usr/bin/python3 /usr/local/bin/patroni"; sleep 1.5; pkill -CONT -f "^/usr/bin/python3 /usr/local/bin/patroni"' >/dev/null 2>&1
+    sleep 12
+    if [ "$(leader)" != "$p" ] || ! inscriptible "$p"; then
+      DERNIERE_BASCULE_MS=$(now_ms)
+      attendre_sain
+      resultat "$nom" ÉCHEC "bascule non demandée au passage $i sur $essais : $p → $(leader)"; return
+    fi
+    log "passage $i : $p toujours primaire"
+  done
+  resultat "$nom" OK "$essais pauses de 1,5 s, aucune bascule"
+}
+
 # Partition minoritaire d'un standby (3 serveurs) : aucune promotion côté
 # minorité, le primaire continue avec l'autre standby.
 sc_partition_minoritaire() {
@@ -422,6 +485,8 @@ topologie_temoin() {
   executer sc_isolement_primaire
   executer sc_perte_standby_non_strict
   executer sc_isolement_temoin
+  executer sc_replique_en_retard
+  executer sc_rest_lent
   executer sc_app_crash_web
   executer sc_app_db_failover
   executer sc_app_egress_blocked

@@ -1,0 +1,11 @@
+{"level":"warn","ts":"2026-12-05T08:55:24.622631Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x192007cb4a00/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.3:21002', LocalAddr: '172.18.0.4:36192', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded"}
+{"time":"2026-12-05T08:55:24.622960466Z","level":"WARN","msg":"haproxy : membres Patroni illisibles, configuration inchangée","err":"context deadline exceeded"}
+{"level":"warn","ts":"2026-12-05T08:55:25.699576Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x192007cb4c00/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.3:21002', LocalAddr: '172.18.0.4:36208', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = error reading from server: EOF"}
+{"time":"2026-12-05T08:55:25.780712071Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-05T08:55:26.81906825Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"amane-m2","candidate":"amane-m1","detection_ms":58,"total_ms":1038,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-05T08:55:40.632420097Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":1}
+{"time":"2026-12-05T08:55:40.637061346Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-05T08:55:51.005472968Z","level":"INFO","msg":"leadership acquis","node_id":"amane-m1","leader":"amane-m1","acquisition_ms":204385}
+{"time":"2026-12-05T08:55:57.129309872Z","level":"INFO","msg":"droit de forcer rendu"}
+{"time":"2026-12-05T08:56:04.628376288Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":2}
+{"time":"2026-12-05T08:56:04.638815889Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}

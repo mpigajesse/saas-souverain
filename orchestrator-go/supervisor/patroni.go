@@ -4,16 +4,36 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"time"
 )
 
 // patroniStatus est le sous-ensemble de GET /patroni utilisé par le superviseur.
 type patroniStatus struct {
-	Role      string `json:"role"`       // primary / replica
-	SyncState string `json:"sync_state"` // sync / async / potential
+	Role string `json:"role"` // primary / replica
+	muet bool   // aucune réponse dans ProbeTimeout (ni refus, ni erreur HTTP)
+}
+
+// connexionAcceptee dit si le port REST du nœud accepte une connexion. Un
+// processus figé ou surchargé l'accepte encore (c'est le noyau qui répond) ; un
+// processus mort, une machine éteinte ou un port coupé, non.
+func (s *Supervisor) connexionAcceptee(ctx context.Context, n *Node) bool {
+	u, err := url.Parse(n.PatroniURL)
+	if err != nil {
+		return false
+	}
+	d := net.Dialer{Timeout: s.cfg.ProbeTimeout}
+	c, err := d.DialContext(ctx, "tcp", u.Host)
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
 }
 
 // probePatroni interroge GET /patroni d'un nœud avec un timeout court.
@@ -28,7 +48,7 @@ func (s *Supervisor) probePatroni(ctx context.Context, n *Node) (patroniStatus, 
 	}
 	resp, err := s.http.Do(req)
 	if err != nil {
-		return patroniStatus{}, false
+		return patroniStatus{muet: errors.Is(err, context.DeadlineExceeded)}, false
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -61,10 +81,10 @@ func (s *Supervisor) forceFailover(ctx context.Context, rendezvous *Node, leader
 	if err != nil {
 		return fmt.Errorf("encodage failover: %w", err)
 	}
-	url := fmt.Sprintf("%s/failover?force=true", rendezvous.PatroniURL)
+	cible := fmt.Sprintf("%s/failover?force=true", rendezvous.PatroniURL)
 	reqCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, url, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, cible, bytes.NewReader(payload))
 	if err != nil {
 		return fmt.Errorf("requête failover: %w", err)
 	}

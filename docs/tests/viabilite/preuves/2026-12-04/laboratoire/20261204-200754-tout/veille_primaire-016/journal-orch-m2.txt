@@ -1,0 +1,7 @@
+{"time":"2026-12-04T20:44:49.938723665Z","level":"INFO","msg":"leadership acquis","node_id":"pg-m2","leader":"pg-m2","acquisition_ms":31051}
+{"time":"2026-12-04T20:46:55.823158091Z","level":"WARN","msg":"leadership perdu (lease expiré/fencing)","node_id":"pg-m2","leader":"pg-m2","lost_at":"2026-12-04T20:46:55.823151771Z"}
+{"level":"warn","ts":"2026-12-04T20:46:55.840141Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x8c46081e800/10.77.0.11:2379","peer":"Peer{Addr: '10.77.0.21:2379', LocalAddr: '10.77.0.23:38556', AuthInfo: 'insecure'}","method":"/etcdserverpb.Lease/LeaseRevoke","attempt":0,"error":"rpc error: code = NotFound desc = etcdserver: requested lease not found"}
+{"time":"2026-12-04T20:46:55.841266221Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-04T20:46:56.392610186Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-04T20:46:56.907234561Z","level":"INFO","msg":"heartbeat : lease expirée, nouvelle session","node":"pg-m2"}
+{"time":"2026-12-04T20:47:01.193722931Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m2","silence_ms":499}

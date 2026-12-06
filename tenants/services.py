@@ -19,7 +19,7 @@ from django.utils.text import slugify
 from licenses.models import License
 from .models import Tenant
 from .manifeste import pour_compose
-from .pile import images_pile
+from .pile import PileNonPubliee, images_pile, moindre_privilege
 from .relais import jeton_relais
 
 # Types de machine d'un cluster PME (ADR-005).
@@ -203,6 +203,13 @@ def build_compose_response(request, tenant: Tenant, type_machine: str = 'serveur
         'temoin': 'tenants/docker-compose-temoin.yml.tmpl',
     }[type_machine]
     registre = _registry_host(request)
+    durci = moindre_privilege()
+    if tenant.maillage and not durci:
+        raise PileNonPubliee("maillage WireGuard : l'orchestrateur publié ne le connaît pas "
+                             '(relancer scripts/publier-pile.sh)')
+    if request.is_secure() and ca_editeur_b64() and not durci:
+        raise PileNonPubliee("pile en HTTPS : les images publiées ignorent l'autorité de l'éditeur "
+                             '(reconstruire le nœud, puis scripts/publier-pile.sh)')
     manifeste = application_du_tenant(tenant) if type_machine == 'serveur' else None
     content = render(request, gabarit, {
         'tenant': tenant,
@@ -210,6 +217,11 @@ def build_compose_response(request, tenant: Tenant, type_machine: str = 'serveur
         # Application externe hébergée (étape 3) : None si le tenant n'en a pas.
         'application': pour_compose(manifeste, registre) if manifeste else None,
         'relay_url': getattr(settings, 'RELAY_URL', 'http://localhost:8080'),
+        # Machines reliées par WireGuard (F2b) : mode de tout le cluster.
+        'maillage': tenant.maillage,
+        # Pile sans root (F4b), secrets séparés (F1b), jeton hors des arguments
+        # (F3b) : dès que l'image publiée de l'orchestrateur le permet.
+        'durci': durci,
         'generated_at': datetime.now().strftime('%d/%m/%Y à %H:%M'),
     }).content.decode('utf-8')
 
@@ -273,6 +285,8 @@ def build_installeur_response(request, tenant: Tenant, os_type: str, type_machin
         # déposé dans le `.env` protégé, jamais dans le compose, que le seul
         # jeton d'enregistrement permet de télécharger (F3).
         'jeton_relais': jeton_relais(tenant.id) if type_machine == 'serveur' else '',
+        # Machines reliées par WireGuard (F2b) : mode de tout le cluster.
+        'maillage': tenant.maillage,
         'generated_at': datetime.now().strftime('%d/%m/%Y à %H:%M'),
         # Variante sans accent pour l'en-tête du .bat : « à » est un caractère
         # multi-octets, et le .bat doit rester en ASCII pur (cf. `nom_ascii`).

@@ -38,6 +38,11 @@ var ErrPairsInjoignables = errors.New("machines connues mais injoignables : refu
 // peut pas être écrite ; il faut attendre son démarrage (ou la retirer).
 var ErrAjoutEnCours = errors.New("une autre machine est en cours d'ajout au cluster etcd")
 
+// ErrAncienneAdresse : le cluster etcd de cette machine a été créé sur une autre
+// adresse que celle demandée (pile passée au maillage, ou l'inverse). Etcd
+// garderait l'ancienne, que les autres machines ne joignent plus.
+var ErrAncienneAdresse = errors.New("le cluster etcd de cette machine a été créé sur une autre adresse : réinstaller le cluster pour changer de mode")
+
 var nomValide = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$`)
 
 // MembreEtcd est un membre du cluster etcd tel que le décrit l'API MemberList.
@@ -56,7 +61,9 @@ type APIMembres interface {
 type Options struct {
 	Nom            string        // nom du membre etcd (et du membre Patroni)
 	IP             string        // IP LAN annoncée aux autres machines
-	Pairs          []string      // IP des autres machines connues du portail
+	Pairs          []string      // autres machines connues : IP (portail) ou hôte:port (maillage)
+	URLClient      string        // adresse etcd annoncée aux clients (défaut : http://IP:2379)
+	URLPair        string        // adresse etcd annoncée aux autres membres (défaut : http://IP:2380)
 	Jeton          string        // initial-cluster-token (propre au tenant)
 	DossierDonnees string        // data-dir etcd (même chemin dans le conteneur etcd)
 	FichierConfig  string        // fichier de variables ETCD_* produit
@@ -72,7 +79,19 @@ type Plan struct {
 	Cluster        string // ETCD_INITIAL_CLUSTER : nom=url,...
 }
 
-func (o Options) peerURL() string { return "http://" + net.JoinHostPort(o.IP, "2380") }
+func (o Options) peerURL() string {
+	if o.URLPair != "" {
+		return o.URLPair
+	}
+	return "http://" + net.JoinHostPort(o.IP, "2380")
+}
+
+func (o Options) clientURL() string {
+	if o.URLClient != "" {
+		return o.URLClient
+	}
+	return "http://" + net.JoinHostPort(o.IP, "2379")
+}
 
 func (o Options) valider() error {
 	if !nomValide.MatchString(o.Nom) {
@@ -103,8 +122,14 @@ func PreparerEtcd(ctx context.Context, o Options, api APIMembres, logger *slog.L
 	if DejaInitialise(o.DossierDonnees) {
 		// Redémarrage : etcd ignore toute configuration initiale une fois ses
 		// données créées. La configuration de la première fois fait foi.
-		if _, err := os.Stat(o.FichierConfig); err != nil {
+		conf, err := os.ReadFile(o.FichierConfig)
+		if err != nil {
 			return Plan{}, fmt.Errorf("données etcd présentes mais configuration %s absente", o.FichierConfig)
+		}
+		// Sans maillage, l'IP peut avoir changé depuis : comportement d'origine,
+		// la configuration de la première fois fait foi.
+		if o.URLPair != "" && !strings.Contains(string(conf), "'"+o.URLPair+"'") {
+			return Plan{}, ErrAncienneAdresse
 		}
 		logger.Info("etcd déjà initialisé sur cette machine — configuration conservée")
 		return Plan{DejaInitialise: true}, nil
@@ -191,12 +216,11 @@ func planifier(nom, peer string, membres []MembreEtcd) (Plan, error) {
 // EcrireConfig écrit les variables ETCD_* lues par le conteneur etcd au
 // démarrage (`. etcd.env && exec etcd`).
 func EcrireConfig(o Options, p Plan) error {
-	ip := net.JoinHostPort(o.IP, "2379")
 	variables := [][2]string{
 		{"ETCD_NAME", o.Nom},
 		{"ETCD_DATA_DIR", o.DossierDonnees},
 		{"ETCD_LISTEN_CLIENT_URLS", "http://0.0.0.0:2379"},
-		{"ETCD_ADVERTISE_CLIENT_URLS", "http://" + ip},
+		{"ETCD_ADVERTISE_CLIENT_URLS", o.clientURL()},
 		{"ETCD_LISTEN_PEER_URLS", "http://0.0.0.0:2380"},
 		{"ETCD_INITIAL_ADVERTISE_PEER_URLS", o.peerURL()},
 		{"ETCD_INITIAL_CLUSTER", p.Cluster},
@@ -267,7 +291,10 @@ type APIClient struct {
 
 // appeler ouvre un client vers le etcd de cette IP le temps d'un appel.
 func (a APIClient) appeler(ctx context.Context, ip string, f func(context.Context, *clientv3.Client) ([]*etcdserverpb.Member, error)) ([]MembreEtcd, error) {
-	cli, err := consensus.NewClient([]string{"http://" + net.JoinHostPort(ip, "2379")})
+	if _, _, err := net.SplitHostPort(ip); err != nil {
+		ip = net.JoinHostPort(ip, "2379")
+	}
+	cli, err := consensus.NewClient([]string{"http://" + ip})
 	if err != nil {
 		return nil, err
 	}

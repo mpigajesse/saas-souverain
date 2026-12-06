@@ -1,0 +1,7 @@
+{"time":"2026-12-04T19:21:22.440427825Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-04T19:21:24.440479007Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-04T19:21:25.241314758Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m1","silence_ms":499}
+{"time":"2026-12-04T19:23:22.14283719Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-04T19:23:22.440129838Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-04T19:23:23.444676786Z","level":"INFO","msg":"heartbeat : lease expirée, nouvelle session","node":"pg-m1"}
+{"time":"2026-12-04T19:23:25.741595209Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"pg-m1","silence_ms":500}

@@ -55,8 +55,10 @@ HTTPS (S3b) : `proxy-tls` (Caddy) crée une autorité de certification interne
 au premier démarrage ; `AMANE_HOTE_TLS` (`.env` de l'éditeur) est l'IP par
 laquelle les PME joignent l'éditeur, que porte le certificat. Les installeurs
 téléchargés en `https://` embarquent le certificat racine (public) et
-joignent le portail en HTTPS. Les ports HTTP (5173, 8000, 8080) restent
-ouverts jusqu'à la bascule (S3c, S5). Le navigateur de l'éditeur signale une
+joignent le portail en HTTPS. `HTTPS_SEUL=True` (S3c) renvoie tout le HTTP vers
+le HTTPS ; fermer alors au réseau 5173 (`CONSOLE_HTTP=127.0.0.1:5173`), 5000
+(`REGISTRE_HTTP=127.0.0.1:5000`) et 8080 (relais, pare-feu de son hôte). Ordre
+des opérations : `.env.example`, « Bascule HTTPS ». Le navigateur de l'éditeur signale une
 autorité inconnue tant que ce certificat racine n'est pas importé :
 `docker compose exec proxy-tls cat /data/caddy/pki/authorities/local/root.crt`.
 
@@ -66,11 +68,18 @@ autorité inconnue tant que ce certificat racine n'est pas importé :
 | :--- | :--- | :--- |
 | **9001** | `ss-node` : application hébergée à la racine, console AMANE sous `/amane/` (`WEB_PORT`) | Utilisateurs et administrateurs de la PME |
 | **5050** | pgAdmin — désactivé par défaut, `127.0.0.1` seulement (profil `outils`) | Administrateur PME, sur le serveur lui-même |
-| **5432** | PostgreSQL (Patroni) | Réplication entre serveurs, outils DBA |
-| **8008** | API REST Patroni | Orchestrateur, nœud, exploitation |
-| **2379 / 2380** | etcd (client / pairs) — aussi sur le témoin | Orchestrateurs, Patroni |
+| **51820/udp** | Tunnel WireGuard entre les machines (`amane-maillage`, F2b) — tenants avec maillage, témoin compris | Machines du cluster |
+| **5432** | PostgreSQL (Patroni) — tenants **sans** maillage | Réplication entre serveurs, outils DBA |
+| **8008** | API REST Patroni — tenants **sans** maillage | Orchestrateur, nœud, exploitation |
+| **2379 / 2380** | etcd (client / pairs) — aussi sur le témoin ; tenants **sans** maillage | Orchestrateurs, Patroni |
 
 HAProxy (`amane-haproxy:5000`) n'est pas publié : il n'est joint que depuis la pile.
+
+Avec le maillage, etcd, PostgreSQL et Patroni ne sont joignables que dans le tunnel.
+Pour les consulter, passer par un conteneur de la machine, par exemple
+`docker exec amane-postgresql patronictl list`. Le code de cluster, à saisir sur
+chaque nouvelle machine, se relit par
+`docker exec amane-maillage orchestrator maillage -afficher-code`.
 
 ---
 
@@ -170,15 +179,17 @@ Authentification par **session + CSRF**. Toute écriture exige l'en-tête `X-CSR
 
 ---
 
-## 5. Machine PME — `ss-node` (`http://<IP_PME>:9001`)
+## 5. Machine PME — `ss-node` (application : port 9001 ; console : port 9002)
 
 Servi par le binaire Rust `ss-node` (`spike/node/src/web.rs`), sur **chaque serveur** : l'application hébergée joint toujours le primaire par HAProxy, quel que soit le serveur par lequel on entre.
 
 ### 5.1 Application hébergée — `/`
 
-La racine relaie l'application du SaaS externe (`amane-application`), avec ses propres comptes et son propre login. Sans application, la racine renvoie vers `/amane`.
+`http://<IP_PME>:9001` ou `https://<IP_PME>:9001` (HTTPS seulement, si l'administrateur a activé « HTTPS seul »). La racine relaie l'application du SaaS externe (`amane-application`), avec ses propres comptes et son propre login. Sans application, la racine renvoie vers `/amane`.
 
-### 5.2 Console AMANE — `/amane/`
+### 5.2 Console AMANE — `https://<IP_PME>:9002/amane/`
+
+Elle a son propre port pour que les scripts de l'application tierce ne puissent pas l'atteindre (APP-01) ; `/amane` sur le port 9001 y renvoie. Pile installée avant S3d : la console reste sur 9001 jusqu'à ce que l'installeur soit relancé.
 
 | Page | URL | Accès |
 | :--- | :--- | :--- |
@@ -188,8 +199,12 @@ La racine relaie l'application du SaaS externe (`amane-application`), avec ses p
 | Administration, état du cluster (Patroni) | `/amane/admin` | administrateur |
 | **Enrôlement** d'un serveur | `/amane/admin/enrolement` | administrateur |
 | **Récupération** des données : passphrase du gérant, trois feuilles à imprimer, report consigné (ADR-010). Le premier login administrateur y mène tant qu'elle n'est ni configurée ni reportée | `/amane/admin/recuperation` | administrateur |
+| **HTTPS** : empreinte de l'autorité, adresse d'import à donner aux postes, « HTTPS seul » | `/amane/admin/https` | administrateur |
+| **Import de l'autorité** sur un poste (HTTP ou HTTPS) ; fichier : `/amane/autorite.crt` | `/amane/certificat` | public |
 | Utilisateurs | `/amane/admin/utilisateurs` (+ `nouveau`, `<id>/toggle`, `<id>/mdp`) | administrateur |
 | API d'enrôlement | `/amane/api/enrolement` (POST) | authentifiée par le seul code à usage unique |
+
+La console n'est servie qu'en **HTTPS** dès que la PME a son autorité (ADR-014) : `http://` y est redirigé. Tant que l'autorité n'est pas importée sur le poste, le navigateur affiche une alerte ; comparer l'empreinte du certificat « AMANE - … » avec celle de `ss-node autorite`. L'application hébergée répond en HTTP et en HTTPS. Un serveur non enrôlé ne sert pas la console.
 
 Le mot de passe `admin` de la console est affiché **une seule fois**, au premier démarrage du nœud :
 
@@ -201,10 +216,11 @@ docker logs ss-node | grep -A5 "PREMIER DÉMARRAGE"
 
 | Commande | Effet |
 | :--- | :--- |
-| `docker exec ss-node ss-node enroler --depuis http://<serveur enrôlé>:9001 --code <code>` | Reçoit la DEK, scellée pour la clé de cette machine (code généré dans `/amane/admin/enrolement`), puis `docker restart ss-node` |
+| `docker exec ss-node ss-node enroler --depuis https://<serveur enrôlé>:9002 --empreinte <empreinte> --code <code>` | Reçoit la DEK, scellée pour la clé de cette machine (commande complète affichée par `/amane/admin/enrolement`), puis `docker restart ss-node` |
 | `docker exec ss-node ss-node sauvegarder` | Sauvegarde immédiate des bases, chiffrée, sur le relais |
 | `docker exec ss-node ss-node restaurer --base amane\|application --jour 1..7` | Restauration depuis le relais (1 = lundi) |
 | `docker exec -it ss-node ss-node recuperer [--bloc]` | Après la perte de tous les serveurs : reconstitue la DEK avec la passphrase du gérant et deux parts papier sur trois (blob lu sur le relais, ou bloc imprimé avec `--bloc`), puis `docker restart ss-node` et `restaurer` |
+| `docker exec ss-node ss-node autorite [--recreer]` | Affiche l'empreinte de l'autorité HTTPS de la PME et dit si cette machine peut s'en servir ; `--recreer` la remplace (chaque poste doit alors importer la nouvelle) |
 | `docker exec ss-node ss-node adduser --username … --name … --role admin\|employee --password …` | Compte de la console |
 
 ### 5.4 pgAdmin — `http://127.0.0.1:5050`, sur le serveur

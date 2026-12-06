@@ -1,0 +1,232 @@
+PILE SANS ROOT ET MAILLAGE WIREGUARD ENSEMBLE — 2026-12-03
+Trois machines simulées (docker:27-dind) sur un réseau commun : deux serveurs et un
+témoin. Vrais installeurs Linux rendus par le portail, images construites depuis la
+branche, portail, registre et relais réels. Un seul poste physique : les durées valent
+entre elles, pas pour un parc réel.
+« ÉCRITURE … EN n ms » : durée entre la coupure et la première écriture acquittée.
+Après la perte d'une RÉPLIQUE, le retour est mesuré après 15 s d'attente fixe : seul
+le fait qu'elle redevienne synchrone compte, pas la durée affichée.
+
+######## 1. INSTALLATION (installeurs corrigés)
+machine 1 : code 0, 13 s
+machine 2 sans code : code 1 ; {"time":"2026-12-03T15:35:00.003352893Z","level":"ERROR","msg":"maillage : enrôlement refusé","err":"d'autres machines de la PME sont déjà installées : saisir le code de cluster, affiché par la première"} Si un code de cluster manque ou est faux, relancez cet installeur. 
+machine 2 : code 0, 31 s
+témoin : code 0, 27 s
+synchrone après 35224 ms
++ Cluster: amane (7715101717568823361) --------+-----------+----+-----------+
+| Member | Host                 | Role         | State     | TL | Lag in MB |
++--------+----------------------+--------------+-----------+----+-----------+
+| pme-1  | amane-maillage:23001 | Leader       | running   |  2 |           |
+| pme-2  | amane-maillage:23002 | Sync Standby | streaming |  2 |         0 |
++--------+----------------------+--------------+-----------+----+-----------+
+http://amane-maillage:21001 is healthy: successfully committed proposal: took = 4.262361ms
+http://amane-maillage:21003 is healthy: successfully committed proposal: took = 7.033148ms
+http://amane-maillage:21002 is healthy: successfully committed proposal: took = 9.007288ms
+
+######## 2. COMPTES, CAPACITÉS, PORTS
+-- machine 1
+amane-application    uid=0      CapEff=00000000000004fb NoNewPrivs=1 lecture_seule=false redémarrages=0
+amane-etcd           uid=10003  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+amane-haproxy        uid=99     CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+amane-maillage       uid=10001  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+amane-orchestrateur  uid=10001  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+amane-postgresql     uid=101    CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=false redémarrages=0
+ss-node              uid=10002  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=false redémarrages=0
+jeton visible par ps : 0
+ports publiés : ss-node 0.0.0.0:9001-9002->9001-9002/tcp, :::9001-9002->9001-9002/tcp;amane-maillage 50051/tcp, 172.31.98.11:51820->51820/udp;
+-- machine 2
+amane-application    uid=0      CapEff=00000000000004fb NoNewPrivs=1 lecture_seule=false redémarrages=0
+amane-etcd           uid=10003  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+amane-haproxy        uid=99     CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+amane-maillage       uid=10001  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+amane-orchestrateur  uid=10001  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+amane-postgresql     uid=101    CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=false redémarrages=0
+ss-node              uid=10002  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=false redémarrages=0
+jeton visible par ps : 0
+ports publiés : amane-maillage 50051/tcp, 172.31.98.12:51820->51820/udp;ss-node 0.0.0.0:9001-9002->9001-9002/tcp, :::9001-9002->9001-9002/tcp;
+-- machine 3
+amane-etcd           uid=10003  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+amane-maillage       uid=10001  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+amane-temoin         uid=10001  CapEff=0000000000000000 NoNewPrivs=1 lecture_seule=true  redémarrages=0
+jeton visible par ps : 0
+ports publiés : amane-maillage 50051/tcp, 172.31.98.13:51820->51820/udp;
+-- ports vus d'une autre machine du réseau
+machine 1 : 9001 OUVERT  9002 OUVERT  
+machine 2 : 9001 OUVERT  9002 OUVERT  
+machine 3 :
+
+######## 3. TRAFIC ENTRE LES MACHINES (tcpdump)
+lignes écrites depuis la machine 2 : 20
+paquets : 8269
+hors UDP 51820 et ARP : 0
+marqueur en clair : 0
+mots de passe ou clés etcd en clair : 0
+
+######## 4. ENRÔLEMENT DU SECOND SERVEUR ET « HTTPS SEUL »
+== avant enrôlement
+   machine 1 http  application : 200  "<h1>Facturation (application d'exemple)</h1><p>visites : 1</"
+   machine 1 https application : 200  "<h1>Facturation (application d'exemple)</h1><p>visites : 2</"
+   machine 1 console https : 303 /amane/login
+   machine 2 http  application : 200  "<h1>Facturation (application d'exemple)</h1><p>visites : 3</"
+   machine 2 https application : URLError [Errno 104] Connection reset by peer ''
+   machine 2 console https : URLError [Errno 104] Connection reset by peer
+mot de passe trouvé : oui
+machine 2 : DEK du cluster reçue et enregistrée. Redémarrez le nœud : docker restart ss-node
+   HTTPS seul activé : True
+== après enrôlement et « HTTPS seul »
+   machine 1 http  application : 303 https://172.31.98.11:9001/ ''
+   machine 1 https application : 200  "<h1>Facturation (application d'exemple)</h1><p>visites : 4</"
+   machine 1 console https : 303 /amane/login
+   machine 2 http  application : 303 https://172.31.98.12:9001/ ''
+   machine 2 https application : 200  "<h1>Facturation (application d'exemple)</h1><p>visites : 5</"
+   machine 2 console https : 303 /amane/login
+
+######## 5. QUATRE PERTES BRUTALES DE LA MACHINE DU PRIMAIRE
+primaire pme-1 perdu (21 lignes avant, 22 après) : écriture reprise en 6706 ms ; application HTTPS sur pme-2 : 200
+  retour : synchrone après 13660 ms
+primaire pme-2 perdu (23 lignes avant, 24 après) : écriture reprise en 7645 ms ; application HTTPS sur pme-1 : 200
+  retour : synchrone après 13965 ms
+primaire pme-1 perdu (25 lignes avant, 26 après) : écriture reprise en 5744 ms ; application HTTPS sur pme-2 : 200
+  retour : synchrone après 13820 ms
+primaire pme-2 perdu (27 lignes avant, 28 après) : écriture reprise en 5571 ms ; application HTTPS sur pme-1 : 200
+  retour : synchrone après 14204 ms
+-- après les quatre pertes
++ Cluster: amane (7715101717568823361) --------+-----------+----+-----------+
+| Member | Host                 | Role         | State     | TL | Lag in MB |
++--------+----------------------+--------------+-----------+----+-----------+
+| pme-1  | amane-maillage:23001 | Leader       | running   |  6 |           |
+| pme-2  | amane-maillage:23002 | Sync Standby | streaming |  6 |         0 |
++--------+----------------------+--------------+-----------+----+-----------+
+http://amane-maillage:21001 is healthy: successfully committed proposal: took = 5.275143ms
+http://amane-maillage:21003 is healthy: successfully committed proposal: took = 5.48473ms
+http://amane-maillage:21002 is healthy: successfully committed proposal: took = 7.315721ms
+lignes lues depuis la machine 1 : apres=4 avant=4 SECRETPME=20
+lignes lues depuis la machine 2 : apres=4 avant=4 SECRETPME=20
+
+######## 6. TÉMOIN PERDU, PILE ET INSTALLEUR RELANCÉS, PGADMIN
+== témoin perdu : les écritures continuent
+écrit
+écrit
+écrit
+   membres etcd sains après retour : 3
+== pile arrêtée puis relancée sur la machine 1 (docker compose down / up)
+   code 0
+   synchrone après 5821 ms
+== installeur relancé sur la machine 2, sans code
+   code 0 ; demande de code : 0
+   synchrone après 547 ms
+== pgAdmin (profil outils) sur la machine 1
+   page de connexion : 200 ; secrets visibles : secrets-pgadmin
+== état final
++ Cluster: amane (7715101717568823361) --------+-----------+----+-----------+
+| Member | Host                 | Role         | State     | TL | Lag in MB |
++--------+----------------------+--------------+-----------+----+-----------+
+| pme-1  | amane-maillage:23001 | Sync Standby | streaming |  7 |         0 |
+| pme-2  | amane-maillage:23002 | Leader       | running   |  7 |           |
++--------+----------------------+--------------+-----------+----+-----------+
+lignes depuis la machine 1 : 31
+lignes depuis la machine 2 : 31
+
+######## 7. MACHINE REDÉMARRÉE SANS PORTAIL, REGISTRE NI RELAIS
+== portail, registre et relais arrêtés : machine 1 (réplique) coupée puis rallumée
+   réplication coupée vue par le primaire après 59480 ms (vide : «  »)
+   rallumée, réplique synchrone après 5691 ms : pme-1 streaming sync depuis 00:00:01
+   portail pendant ce temps : exited
+
+######## 8. PERTE DE LA RÉPLIQUE, AVANT CORRECTIF DU TUNNEL
+réplique pme-1 perdue, primaire pme-2 : écriture écrite en 18236 ms ; lignes 31 -> 32
+  retour : synchrone après 642 ms
+réplique pme-1 perdue, primaire pme-2 : écriture écrite en 18644 ms ; lignes 32 -> 33
+  retour : synchrone après 582 ms
+réplique pme-1 perdue, primaire pme-2 : écriture écrite en 19753 ms ; lignes 33 -> 34
+  retour : synchrone après 560 ms
+
+######## 9. MÊME ÉPREUVE, APRÈS CORRECTIF (mise à jour sur place)
+== mise à jour sur place, installeurs relancés (réplique, primaire, témoin)
+machine 1 : code 0 ; @sha256:cc54fb483b98
+machine 2 : code 0 ; @sha256:cc54fb483b98
+machine 3 : code 0 ; @sha256:cc54fb483b98
++ Cluster: amane (7715101717568823361) --------+-----------+----+-----------+
+| Member | Host                 | Role         | State     | TL | Lag in MB |
++--------+----------------------+--------------+-----------+----+-----------+
+| pme-1  | amane-maillage:23001 | Sync Standby | streaming |  7 |         0 |
+| pme-2  | amane-maillage:23002 | Leader       | running   |  7 |           |
++--------+----------------------+--------------+-----------+----+-----------+
+réplique pme-1 perdue, primaire pme-2 : écriture écrite en 4736 ms ; lignes 34 -> 35
+  retour : synchrone après 686 ms
+réplique pme-1 perdue, primaire pme-2 : écriture écrite en 4656 ms ; lignes 35 -> 36
+  retour : synchrone après 531 ms
+réplique pme-1 perdue, primaire pme-2 : écriture écrite en 3746 ms ; lignes 36 -> 37
+  retour : synchrone après 579 ms
+réplique pme-1 perdue, primaire pme-2 : écriture écrite en 3716 ms ; lignes 37 -> 38
+  retour : synchrone après 549 ms
+== et la perte du primaire, inchangée ?
+primaire pme-2 perdu (39 lignes avant, 40 après) : écriture reprise en 5672 ms ; application HTTPS sur pme-1 : 200
+  retour : synchrone après 16796 ms
+primaire pme-1 perdu (41 lignes avant, 42 après) : écriture reprise en 6205 ms ; application HTTPS sur pme-2 : 200
+  retour : synchrone après 19007 ms
+
+######## 10. SAUVEGARDE CHIFFRÉE ET RESTAURATION À TRAVERS LE TUNNEL
+== sauvegarde et restauration depuis la machine dont PostgreSQL est la réplique (primaire joint par le tunnel)
+primaire pme-2, commande lancée sur pme-1
+Sauvegarde amane : sauvegarde-amane-4 (45552 octets chiffrés) déposée sur le relais
+Sauvegarde application : sauvegarde-application-4 (38855 octets chiffrés) déposée sur le relais
+lignes avant : 42
+après suppression volontaire : 5
+Base amane restaurée depuis la sauvegarde du 2026-12-03 (jour 4)
+après restauration : 42 ; écriture par le compte amane : acceptée
+console et HTTPS seul après restauration :
+   machine 1 http  application : 303 https://172.31.98.11:9001/ ''
+   machine 1 https application : 200  "<h1>Facturation (application d'exemple)</h1><p>visites : 14<"
+   machine 1 console https : 303 /amane/login
+   machine 2 http  application : 303 https://172.31.98.12:9001/ ''
+   machine 2 https application : 200  "<h1>Facturation (application d'exemple)</h1><p>visites : 15<"
+   machine 2 console https : 303 /amane/login
+
+######## 11. SANS TUNNEL, MACHINE ARRÊTÉE (le second serveur n'est pas enrôlé : pas de HTTPS)
+== mode sans tunnel (par défaut), pile sans root, mêmes images
+machine 1 : code 0
+machine 2 : code 0
+machine 3 : code 0
+synchrone après 226214 ms
++ Cluster: amane (7715108787134701635) +-----------+----+-----------+
+| Member | Host         | Role         | State     | TL | Lag in MB |
++--------+--------------+--------------+-----------+----+-----------+
+| pme-1  | 172.31.98.11 | Leader       | running   |  1 |           |
+| pme-2  | 172.31.98.12 | Sync Standby | streaming |  1 |         0 |
++--------+--------------+--------------+-----------+----+-----------+
+réplique pme-2 perdue, primaire pme-1 : écriture écrite en 316 ms ; lignes 0 -> 1
+  retour : synchrone après 539 ms
+réplique pme-2 perdue, primaire pme-1 : écriture écrite en 320 ms ; lignes 1 -> 2
+  retour : synchrone après 551 ms
+réplique pme-2 perdue, primaire pme-1 : écriture écrite en 348 ms ; lignes 2 -> 3
+  retour : synchrone après 562 ms
+primaire pme-1 perdu (4 lignes avant, 5 après) : écriture reprise en 7072 ms ; application HTTPS sur pme-2 : urllib.error.URLError: <urlopen error [Errno 104] Connection reset by peer>
+  retour : synchrone après 10889 ms
+
+######## 12. SANS TUNNEL, MACHINE DÉBRANCHÉE
+== sans tunnel : machine débranchée du réseau
+replique pme-1 débranchée : écriture acquittée en 20104 ms ; lignes 5 -> 6
+  rebranchée, synchrone en 12432 ms au plus
+replique pme-1 débranchée : écriture acquittée en 19609 ms ; lignes 6 -> 7
+  rebranchée, synchrone en 12328 ms au plus
+replique pme-1 débranchée : écriture acquittée en 18805 ms ; lignes 7 -> 8
+  rebranchée, synchrone en 12318 ms au plus
+primaire pme-2 débranchée : écriture acquittée en 9751 ms ; lignes 8 -> 9
+  rebranchée, synchrone en 12372 ms au plus
+
+######## 13. SANS TUNNEL, MACHINE DÉBRANCHÉE, wal_sender_timeout = 5 s (essai, pas dans le dépôt)
+== sans tunnel, wal_sender_timeout ramené de 60 s à 5 s (essai, hors dépôt)
++++ 
++    wal_sender_timeout: 5s
+Configuration changed
+valeur active : 5s
+réplique au repos 45 s, connexion d'un seul tenant depuis : 00:00:53
+replique pme-2 débranchée : écriture acquittée en 4730 ms ; lignes 9 -> 10
+  rebranchée, synchrone en 12363 ms au plus
+replique pme-2 débranchée : écriture acquittée en 4555 ms ; lignes 10 -> 11
+  rebranchée, synchrone en 12330 ms au plus
+replique pme-2 débranchée : écriture acquittée en 4690 ms ; lignes 11 -> 12
+  rebranchée, synchrone en 12294 ms au plus
+primaire pme-1 débranchée : écriture acquittée en 5729 ms ; lignes 12 -> 13
+  rebranchée, synchrone en 12277 ms au plus

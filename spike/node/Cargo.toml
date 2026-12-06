@@ -35,3 +35,10 @@ axum         = { workspace = true }
 argon2       = { workspace = true }
 bytes        = { workspace = true }
 futures-core = { workspace = true }
+rcgen        = { workspace = true }
+rustls       = { workspace = true }
+tokio-rustls = { workspace = true }
+hyper        = { workspace = true }
+hyper-util   = { workspace = true }
+time         = { workspace = true }
+sha2         = { workspace = true }

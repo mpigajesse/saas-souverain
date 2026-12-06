@@ -1,0 +1,18 @@
+S3c — HTTPS_SEUL : sortie brute du 2026-12-02 (Caddyfile, nginx.conf et gunicorn du dépôt, réseau Docker jetable)
+
+HTTP direct sur la console (5173)  : 301 https://172.31.97.10/api/tenants/me/
+HTTP direct sur le portail (8000)  : 301 https://172.31.97.10/admin/
+HTTPS API                          : 403
+HTTPS admin                        : 302 https://172.31.97.10/admin/login/?next=/admin/
+cookie CSRF                        : set-cookie: csrftoken=…; expires=Wed, 01 Dec 2027 23:29:07 GMT; Max-Age=31449600; Path=/; SameSite=Lax; Secure
+pile par jeton                     : 200  images :     image: 172.31.97.10/amane/orchestrateur@sha256:…
+      RELAY_URL: "${RELAY_URL:-https://172.31.97.10:8443}"
+registre sans identifiants         : 401
+registre avec le jeton du tenant   : 200
+registre, image hors de sa pile    : 403
+relais HTTPS                       : 200
+connexion, origine https://172.31.97.10 : 200
+espace PME : 200
+connexion, origine http://172.31.97.10:5173 : 403
+connexion, origine https://pirate.example : 403
+1

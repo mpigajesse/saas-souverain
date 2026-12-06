@@ -27,7 +27,7 @@ func TestDetectorHealthy(t *testing.T) {
 	d := newDetector(testCfg())
 	a := d.tick(snap("primary", map[string]nodeHealth{
 		"primary": {restOK: true, role: "primary", hbPrimary: true},
-		"standby": {restOK: true, role: "replica", sync: "sync", hbPrimary: true},
+		"standby": {restOK: true, role: "replica", sync: true, hbPrimary: true},
 	}))
 	if a.trigger || a.guarded {
 		t.Fatalf("leader sain ne doit rien déclencher: %+v", a)
@@ -40,7 +40,7 @@ func TestDetectorCrash(t *testing.T) {
 	d := newDetector(testCfg())
 	nodes := map[string]nodeHealth{
 		"primary": {restOK: false, hbPrimary: false},
-		"standby": {restOK: true, role: "replica", sync: "sync", hbPrimary: true},
+		"standby": {restOK: true, role: "replica", sync: true, hbPrimary: true},
 	}
 	for i := 0; i < 2; i++ {
 		a := d.tick(snap("primary", nodes))
@@ -66,7 +66,7 @@ func TestDetectorPartitionNeverForces(t *testing.T) {
 	d := newDetector(testCfg())
 	nodes := map[string]nodeHealth{
 		"primary": {restOK: false, hbPrimary: true}, // vivant côté etcd, injoignable en REST
-		"standby": {restOK: true, role: "replica", sync: "sync", hbPrimary: true},
+		"standby": {restOK: true, role: "replica", sync: true, hbPrimary: true},
 	}
 	for i := 0; i < 10; i++ {
 		a := d.tick(snap("primary", nodes))
@@ -95,12 +95,30 @@ func TestDetectorNoCandidate(t *testing.T) {
 	}
 }
 
+// TestDetectorRepliqueEnRetard : seule une réplique NON synchrone est joignable
+// (V2) → jamais de forçage, même longtemps, leader connu ou non : il lui manque
+// des écritures acquittées.
+func TestDetectorRepliqueEnRetard(t *testing.T) {
+	for _, leader := range []string{"primary", ""} {
+		d := newDetector(testCfg())
+		for i := 0; i < 20; i++ {
+			a := d.tick(snap(leader, map[string]nodeHealth{
+				"primary": {},
+				"standby": {restOK: true, role: "replica"},
+			}))
+			if a.trigger {
+				t.Fatalf("leader %q : réplique en retard promue : %+v", leader, a)
+			}
+		}
+	}
+}
+
 // TestDetectorLeaderUnknown : identité du leader inconnue → après StaleConfirm,
 // déclenche quand un réplica est joignable (leader = celui qu'on n'atteint pas).
 func TestDetectorLeaderUnknown(t *testing.T) {
 	d := newDetector(testCfg())
 	nodes := map[string]nodeHealth{
-		"standby": {restOK: true, role: "replica", sync: "sync", hbPrimary: true},
+		"standby": {restOK: true, role: "replica", sync: true, hbPrimary: true},
 	}
 	d.tick(snap("", nodes))
 	d.tick(snap("", nodes))
@@ -115,7 +133,7 @@ func TestDetectorReset(t *testing.T) {
 	d := newDetector(testCfg())
 	down := map[string]nodeHealth{
 		"primary": {restOK: false, hbPrimary: false},
-		"standby": {restOK: true, role: "replica", sync: "sync", hbPrimary: true},
+		"standby": {restOK: true, role: "replica", sync: true, hbPrimary: true},
 	}
 	a := d.tick(snap("primary", down))
 	if a.trigger {
@@ -123,7 +141,7 @@ func TestDetectorReset(t *testing.T) {
 	}
 	up := map[string]nodeHealth{
 		"primary": {restOK: true, role: "primary", hbPrimary: true},
-		"standby": {restOK: true, role: "replica", sync: "sync", hbPrimary: true},
+		"standby": {restOK: true, role: "replica", sync: true, hbPrimary: true},
 	}
 	a = d.tick(snap("primary", up))
 	// légère latence de re-arm : le prochain tick ne doit pas déclencher

@@ -1,0 +1,20 @@
+REST-01 — propriétaires après restauration (Spilo 17, pg_dump/pg_restore de l'image du nœud, 2026-12-02)
+
+== AVANT : pg_restore --clean --if-exists --no-owner, cluster neuf puis par-dessus lui-même
+tour 1 : code 0
+tour 2 : code 0
+ERROR:  permission denied for view total
+ERROR:  permission denied for schema ventes
+LINE 1: insert into ventes.facture(m) values (1) returning 'écriture...
+                    ^
+ERROR:  permission denied for schema ventes
+migration : ok
+propriétaires : postgres
+
+== APRÈS : pg_restore --clean --if-exists, cluster neuf puis par-dessus lui-même
+tour 1 : code 0
+tour 2 : code 0
+lecture : 125250
+écriture : facture 501
+migration : ok
+propriétaires : application

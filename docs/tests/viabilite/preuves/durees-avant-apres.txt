@@ -1,0 +1,27 @@
+sha256:4fb7fa224628538eee0aa5faac8f5064859311ff235922b92c63467560147eb3
+## avant crash_primaire
+OK — bascule pg-m1 → pg-m2 en 4181 ms (< 5 s), zéro perte, pg-m1 revenu en réplica
+## avant panne_machine
+OK — machine m2 perdue, bascule vers pg-m1 en 5689 ms (> 5 s), zéro perte
+## avant isolement_primaire
+OK — aucune écriture acquittée par le primaire isolé ; bascule vers pg-m2 en 6478 ms (> 5 s) ; pg-m1 n'accepte plus d'écriture après 8213 ms ; écriture non acquittée écartée au retour
+## apres crash_primaire
+OK — bascule pg-m2 → pg-m1 en 4430 ms (< 5 s), zéro perte, pg-m2 revenu en réplica
+## apres panne_machine
+OK — machine m1 perdue, bascule vers pg-m2 en 5706 ms (> 5 s), zéro perte
+## apres isolement_primaire
+OK — aucune écriture acquittée par le primaire isolé ; bascule vers pg-m2 en 5370 ms (> 5 s) ; pg-m1 n'accepte plus d'écriture après 7667 ms ; écriture non acquittée écartée au retour
+## avant crash_primaire
+OK — bascule pg-m1 → pg-m2 en 3923 ms (< 5 s), zéro perte, pg-m1 revenu en réplica
+## avant panne_machine
+OK — machine m2 perdue, bascule vers pg-m1 en 6101 ms (> 5 s), zéro perte
+## avant isolement_primaire
+OK — aucune écriture acquittée par le primaire isolé ; bascule vers pg-m2 en 5255 ms (> 5 s) ; pg-m1 n'accepte plus d'écriture après 8414 ms ; écriture non acquittée écartée au retour
+## apres crash_primaire
+OK — bascule pg-m1 → pg-m2 en 4483 ms (< 5 s), zéro perte, pg-m1 revenu en réplica
+## apres panne_machine
+OK — machine m1 perdue, bascule vers pg-m2 en 5275 ms (> 5 s), zéro perte
+## apres isolement_primaire
+OK — aucune écriture acquittée par le primaire isolé ; bascule vers pg-m2 en 7641 ms (> 5 s) ; pg-m1 n'accepte plus d'écriture après 7866 ms ; écriture non acquittée écartée au retour
+
+[exited with code 0]

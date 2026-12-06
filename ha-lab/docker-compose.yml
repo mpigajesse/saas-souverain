@@ -104,6 +104,9 @@ x-orchestrateur: &orchestrateur
   command:
     - -etcd-endpoints=10.77.0.11:2379,10.77.0.21:2379,10.77.0.31:2379
     - -supervisor
+    # La pile PME découvre ses membres dans etcd (-decouvrir) ; le laboratoire
+    # garde une liste fixe par défaut. LAB_DECOUVRIR=true reproduit la pile PME.
+    - -decouvrir=${LAB_DECOUVRIR:-false}
     - -patroni-scope=amane-lab
     - -patroni-nodes=${LAB_PATRONI_NODES:-pg-m1@http://10.77.0.12:8008,pg-m2@http://10.77.0.22:8008}
 

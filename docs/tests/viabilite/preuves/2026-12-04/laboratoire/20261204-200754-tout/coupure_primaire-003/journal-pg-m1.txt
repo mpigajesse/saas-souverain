@@ -1,0 +1,708 @@
+2026-12-04 20:12:41,291 - bootstrapping - INFO - Figuring out my environment (Google? AWS? Openstack? Local?)
+2026-12-04 20:12:43,296 - bootstrapping - INFO - Could not connect to 169.254.169.254, assuming local Docker setup
+2026-12-04 20:12:43,297 - bootstrapping - INFO - No meta-data available for this provider
+2026-12-04 20:12:43,298 - bootstrapping - INFO - Looks like you are running local
+2026-12-04 20:12:43,327 - bootstrapping - INFO - Configuring standby-cluster
+2026-12-04 20:12:43,328 - bootstrapping - INFO - Configuring wal-e
+2026-12-04 20:12:43,328 - bootstrapping - INFO - Configuring bootstrap
+2026-12-04 20:12:43,328 - bootstrapping - INFO - Configuring crontab
+2026-12-04 20:12:43,328 - bootstrapping - INFO - Skipping creation of renice cron job due to lack of SYS_NICE capability
+2026-12-04 20:12:43,328 - bootstrapping - INFO - Configuring log
+2026-12-04 20:12:43,328 - bootstrapping - INFO - Configuring patroni
+2026-12-04 20:12:43,336 - bootstrapping - WARNING - File /run/postgres.yml already exists, not overwriting. (Use option --force if necessary)
+2026-12-04 20:12:43,337 - bootstrapping - INFO - Configuring pgqd
+2026-12-04 20:12:43,337 - bootstrapping - INFO - Configuring pam-oauth2
+2026-12-04 20:12:43,337 - bootstrapping - INFO - No PAM_OAUTH2 configuration was specified, skipping
+2026-12-04 20:12:43,337 - bootstrapping - INFO - Configuring pgbouncer
+2026-12-04 20:12:43,337 - bootstrapping - INFO - No PGBOUNCER_CONFIGURATION was specified, skipping
+2026-12-04 20:12:43,337 - bootstrapping - INFO - Configuring certificate
+2026-12-04 20:12:43,337 - bootstrapping - WARNING - Private key already exists, not overwriting. (Use option --force if necessary)
+2026-12-04 20:12:43,901 INFO: Selected new etcd server http://10.77.0.31:2379
+2026-12-04 20:12:43,916 INFO: No PostgreSQL configuration items changed, nothing to reload.
+2026-12-04 20:12:43,963 WARNING: Postgresql is not running.
+2026-12-04 20:12:43,963 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:12:43,964 INFO: pg_controldata:
+  pg_control version number: 1700
+  Catalog version number: 202406281
+  Database system identifier: 7715530368785748035
+  Database cluster state: in production
+  pg_control last modified: Fri Dec  4 20:08:30 2026
+  Latest checkpoint location: 0/6AD58C0
+  Latest checkpoint's REDO location: 0/6AD5868
+  Latest checkpoint's REDO WAL file: 000000120000000000000006
+  Latest checkpoint's TimeLineID: 18
+  Latest checkpoint's PrevTimeLineID: 18
+  Latest checkpoint's full_page_writes: on
+  Latest checkpoint's NextXID: 0:21263
+  Latest checkpoint's NextOID: 163840
+  Latest checkpoint's NextMultiXactId: 1
+  Latest checkpoint's NextMultiOffset: 0
+  Latest checkpoint's oldestXID: 731
+  Latest checkpoint's oldestXID's DB: 1
+  Latest checkpoint's oldestActiveXID: 21263
+  Latest checkpoint's oldestMultiXid: 1
+  Latest checkpoint's oldestMulti's DB: 1
+  Latest checkpoint's oldestCommitTsXid: 0
+  Latest checkpoint's newestCommitTsXid: 0
+  Time of latest checkpoint: Fri Dec  4 20:08:30 2026
+  Fake LSN counter for unlogged rels: 0/3E8
+  Minimum recovery ending location: 0/0
+  Min recovery ending loc's timeline: 0
+  Backup start location: 0/0
+  Backup end location: 0/0
+  End-of-backup record required: no
+  wal_level setting: replica
+  wal_log_hints setting: on
+  max_connections setting: 1000
+  max_worker_processes setting: 8
+  max_wal_senders setting: 5
+  max_prepared_xacts setting: 0
+  max_locks_per_xact setting: 64
+  track_commit_timestamp setting: off
+  Maximum data alignment: 8
+  Database block size: 8192
+  Blocks per segment of large relation: 131072
+  WAL block size: 8192
+  Bytes per WAL segment: 16777216
+  Maximum length of identifiers: 64
+  Maximum columns in an index: 32
+  Maximum size of a TOAST chunk: 1996
+  Size of a large-object chunk: 2048
+  Date/time type storage: 64-bit integers
+  Float8 argument passing: by value
+  Data page checksum version: 1
+  Mock authentication nonce: 50cbb87c122099e7099d15730d6d269eb406083ccd24bf7295a8392e25f45251
+
+2026-12-04 20:12:44,013 INFO: doing crash recovery in a single user mode
+2026-12-04 20:12:44,384 WARNING: Postgresql is not running.
+2026-12-04 20:12:44,384 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:12:44,386 INFO: pg_controldata:
+  pg_control version number: 1700
+  Catalog version number: 202406281
+  Database system identifier: 7715530368785748035
+  Database cluster state: shut down
+  pg_control last modified: Fri Dec  4 20:12:44 2026
+  Latest checkpoint location: 0/7000028
+  Latest checkpoint's REDO location: 0/7000028
+  Latest checkpoint's REDO WAL file: 000000120000000000000007
+  Latest checkpoint's TimeLineID: 18
+  Latest checkpoint's PrevTimeLineID: 18
+  Latest checkpoint's full_page_writes: on
+  Latest checkpoint's NextXID: 0:22675
+  Latest checkpoint's NextOID: 163840
+  Latest checkpoint's NextMultiXactId: 1
+  Latest checkpoint's NextMultiOffset: 0
+  Latest checkpoint's oldestXID: 731
+  Latest checkpoint's oldestXID's DB: 1
+  Latest checkpoint's oldestActiveXID: 0
+  Latest checkpoint's oldestMultiXid: 1
+  Latest checkpoint's oldestMulti's DB: 1
+  Latest checkpoint's oldestCommitTsXid: 0
+  Latest checkpoint's newestCommitTsXid: 0
+  Time of latest checkpoint: Fri Dec  4 20:12:44 2026
+  Fake LSN counter for unlogged rels: 0/3E8
+  Minimum recovery ending location: 0/0
+  Min recovery ending loc's timeline: 0
+  Backup start location: 0/0
+  Backup end location: 0/0
+  End-of-backup record required: no
+  wal_level setting: replica
+  wal_log_hints setting: on
+  max_connections setting: 1000
+  max_worker_processes setting: 8
+  max_wal_senders setting: 5
+  max_prepared_xacts setting: 0
+  max_locks_per_xact setting: 64
+  track_commit_timestamp setting: off
+  Maximum data alignment: 8
+  Database block size: 8192
+  Blocks per segment of large relation: 131072
+  WAL block size: 8192
+  Bytes per WAL segment: 16777216
+  Maximum length of identifiers: 64
+  Maximum columns in an index: 32
+  Maximum size of a TOAST chunk: 1996
+  Size of a large-object chunk: 2048
+  Date/time type storage: 64-bit integers
+  Float8 argument passing: by value
+  Data page checksum version: 1
+  Mock authentication nonce: 50cbb87c122099e7099d15730d6d269eb406083ccd24bf7295a8392e25f45251
+
+2026-12-04 20:12:44,386 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:12:44,392 INFO: Local timeline=18 lsn=0/7000028
+2026-12-04 20:12:44,444 INFO: primary_timeline=19
+2026-12-04 20:12:44,445 INFO: primary: history=15	0/67827B0	no recovery target specified
+16	0/68B93F8	no recovery target specified
+17	0/69EE740	no recovery target specified
+18	0/6B83208	no recovery target specified
+2026-12-04 20:12:44,451 INFO: running pg_rewind from pg-m2
+2026-12-04 20:12:44,477 INFO: Trying to archive 000000120000000000000006: /bin/true
+2026-12-04 20:12:44,498 INFO: running pg_rewind from dbname=postgres user=postgres host=10.77.0.22 port=5432 target_session_attrs=read-write
+2026-12-04 20:12:45,385 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:12:45,427 INFO: running pg_rewind from pg-m2 in progress
+2026-12-04 20:12:46,384 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:12:46,384 INFO: running pg_rewind from pg-m2 in progress
+2026-12-04 20:12:46,417 INFO: pg_rewind exit code=0
+2026-12-04 20:12:46,417 INFO:  stdout=
+2026-12-04 20:12:46,417 INFO:  stderr=pg_rewind: servers diverged at WAL location 0/6B83208 on timeline 18
+pg_rewind: rewinding from last common checkpoint at 0/6AD58C0 on timeline 18
+pg_rewind: Done!
+
+2026-12-04 20:12:46,418 WARNING: Postgresql is not running.
+2026-12-04 20:12:46,418 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:12:46,419 INFO: pg_controldata:
+  pg_control version number: 1700
+  Catalog version number: 202406281
+  Database system identifier: 7715530368785748035
+  Database cluster state: in archive recovery
+  pg_control last modified: Fri Dec  4 20:12:45 2026
+  Latest checkpoint location: 0/6C70918
+  Latest checkpoint's REDO location: 0/6C708C0
+  Latest checkpoint's REDO WAL file: 000000130000000000000006
+  Latest checkpoint's TimeLineID: 19
+  Latest checkpoint's PrevTimeLineID: 19
+  Latest checkpoint's full_page_writes: on
+  Latest checkpoint's NextXID: 0:22936
+  Latest checkpoint's NextOID: 172032
+  Latest checkpoint's NextMultiXactId: 1
+  Latest checkpoint's NextMultiOffset: 0
+  Latest checkpoint's oldestXID: 731
+  Latest checkpoint's oldestXID's DB: 1
+  Latest checkpoint's oldestActiveXID: 22936
+  Latest checkpoint's oldestMultiXid: 1
+  Latest checkpoint's oldestMulti's DB: 1
+  Latest checkpoint's oldestCommitTsXid: 0
+  Latest checkpoint's newestCommitTsXid: 0
+  Time of latest checkpoint: Fri Dec  4 20:11:20 2026
+  Fake LSN counter for unlogged rels: 0/3E8
+  Minimum recovery ending location: 0/6C9C678
+  Min recovery ending loc's timeline: 19
+  Backup start location: 0/0
+  Backup end location: 0/0
+  End-of-backup record required: no
+  wal_level setting: replica
+  wal_log_hints setting: on
+  max_connections setting: 1000
+  max_worker_processes setting: 8
+  max_wal_senders setting: 5
+  max_prepared_xacts setting: 0
+  max_locks_per_xact setting: 64
+  track_commit_timestamp setting: off
+  Maximum data alignment: 8
+  Database block size: 8192
+  Blocks per segment of large relation: 131072
+  WAL block size: 8192
+  Bytes per WAL segment: 16777216
+  Maximum length of identifiers: 64
+  Maximum columns in an index: 32
+  Maximum size of a TOAST chunk: 1996
+  Size of a large-object chunk: 2048
+  Date/time type storage: 64-bit integers
+  Float8 argument passing: by value
+  Data page checksum version: 1
+  Mock authentication nonce: 50cbb87c122099e7099d15730d6d269eb406083ccd24bf7295a8392e25f45251
+
+2026-12-04 20:12:46,419 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:12:46,419 INFO: starting as a secondary
+2026-12-04 20:12:46,676 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:12:46,718 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:12:46 UTC [103]: [1-1] 6b131ebe.67 0     LOG:  Auto detecting pg_stat_kcache.linux_hz parameter...
+2026-12-04 20:12:46 UTC [103]: [2-1] 6b131ebe.67 0     LOG:  pg_stat_kcache.linux_hz is set to 1000000
+2026-12-04 20:12:46,871 INFO: postmaster pid=103
+/var/run/postgresql:5432 - no response
+2026-12-04 20:12:46 UTC [103]: [3-1] 6b131ebe.67 0     LOG:  redirecting log output to logging collector process
+2026-12-04 20:12:46 UTC [103]: [4-1] 6b131ebe.67 0     HINT:  Future log output will appear in directory "../pg_log".
+2026-12-04 20:12:47,176 INFO: establishing a new patroni heartbeat connection to postgres
+2026-12-04 20:12:47,183 INFO: establishing a new patroni restapi connection to postgres
+2026-12-04 20:12:47,418 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:12:47,506 INFO: restarting after failure in progress
+2026-12-04 20:12:47,512 INFO: Lock owner: pg-m2; I am pg-m1
+2026-12-04 20:12:47,512 INFO: restarting after failure in progress
+2026-12-04 20:12:47,739 WARNING: Exception happened during processing of request from ::ffff:10.77.0.23:59670
+2026-12-04 20:12:47,740 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+2026-12-04 20:12:47,771 WARNING: Exception happened during processing of request from ::ffff:10.77.0.13:57286
+2026-12-04 20:12:47,772 WARNING: Traceback (most recent call last):
+  File "/usr/lib/python3.10/socketserver.py", line 683, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/lib/python3.10/socketserver.py", line 360, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 117, in __init__
+    super(RestApiHandler, self).__init__(request, client_address, server)
+  File "/usr/lib/python3.10/socketserver.py", line 747, in __init__
+    self.handle()
+  File "/usr/lib/python3.10/http/server.py", line 433, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 1380, in handle_one_request
+    BaseHTTPRequestHandler.handle_one_request(self)
+  File "/usr/lib/python3.10/http/server.py", line 421, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 477, in do_GET_patroni
+    self._write_status_response(200, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 233, in _write_status_response
+    self._write_json_response(status_code, response)
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 179, in _write_json_response
+    self.write_response(status_code, json.dumps(response, default=str), content_type='application/json')
+  File "/usr/local/lib/python3.10/dist-packages/patroni/api.py", line 169, in write_response
+    self.wfile.write(body.encode('utf-8'))
+  File "/usr/lib/python3.10/socketserver.py", line 826, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+
+/var/run/postgresql:5432 - accepting connections
+/var/run/postgresql:5432 - accepting connections
+2026-12-04 20:12:47,950 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:49,482 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:50,400 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:50,855 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:52,351 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:53,309 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:54,356 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:55,310 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:56,355 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:57,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:58,351 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:12:59,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:00,352 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:01,310 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:02,355 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:03,313 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:04,352 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:05,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:06,356 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:07,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:08,352 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:09,309 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:10,352 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:11,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:12,354 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:13,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:14,356 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:15,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:16,355 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:17,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:18,354 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:19,310 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:20,355 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:21,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:22,351 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:23,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:24,354 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:25,309 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:26,354 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:27,310 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:28,355 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:29,310 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:30,354 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:31,311 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:32,352 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:33,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:34,354 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:35,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:36,354 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:37,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:38,355 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:39,311 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:40,355 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:41,310 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:42,355 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:43,311 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:44,353 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:45,311 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:46,355 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:47,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:48,356 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:49,309 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:50,352 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:51,310 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:52,353 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:53,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:54,353 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:55,312 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:56,354 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:57,309 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:58,354 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:13:59,310 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:00,352 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:01,311 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:02,355 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:03,309 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:04,351 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:04,852 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:06,395 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:06,854 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:07,900 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:08,853 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:09,899 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:10,855 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:11,900 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:12,859 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:13,900 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:14,858 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:15,901 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:16,856 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:17,895 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:18,853 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:19,896 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:20,850 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:22,398 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:23,310 INFO: no action. I am (pg-m1), a secondary, and following a leader (pg-m2)
+2026-12-04 20:14:23,529 INFO: received failover request with leader=None candidate=pg-m1 scheduled_at=None
+2026-12-04 20:14:23,537 INFO: Got response from pg-m1 http://10.77.0.12:8008/patroni: {"state": "running", "postmaster_start_time": "2026-12-04 20:12:47.002057+00:00", "role": "replica", "server_version": 170005, "xlog": {"received_location": 113996240, "replayed_location": 113996240, "replayed_timestamp": "2026-12-04 20:14:20.829656+00:00", "paused": false}, "sync_standby": true, "timeline": 19, "cluster_unlocked": true, "dcs_last_seen": 1796415263, "database_system_identifier": "7715530368785748035", "patroni": {"version": "4.0.4", "scope": "amane-lab", "name": "pg-m1"}}
+2026-12-04 20:14:25,536 WARNING: Request failed to pg-m2: GET http://10.77.0.22:8008/patroni (HTTPConnectionPool(host='10.77.0.22', port=8008): Max retries exceeded with url: /patroni (Caused by ConnectTimeoutError(<urllib3.connection.HTTPConnection object at 0x7f9da16b0580>, 'Connection to 10.77.0.22 timed out. (connect timeout=2)')))
+2026-12-04 20:14:25,623 WARNING: Could not activate Linux watchdog device: Can't open watchdog device: [Errno 2] No such file or directory: '/dev/watchdog'
+2026-12-04 20:14:25,713 INFO: promoted self to leader by acquiring session lock
+server promoting
+2026-12-04 20:14:25,714 WARNING: Loop time exceeded, rescheduling immediately.
+2026-12-04 20:14:25,716 INFO: Lock owner: pg-m1; I am pg-m1
+2026-12-04 20:14:25,805 INFO: updated leader lock during promote
+DO
+NOTICE:  role "admin" has already been granted membership in role "cron_admin" by role "postgres"
+GRANT ROLE
+DO
+DO
+NOTICE:  extension "pg_auth_mon" already exists, skipping
+CREATE EXTENSION
+NOTICE:  version "1.1" of extension "pg_auth_mon" is already installed
+ALTER EXTENSION
+GRANT
+NOTICE:  extension "pg_cron" already exists, skipping
+CREATE EXTENSION
+DO
+NOTICE:  version "1.6" of extension "pg_cron" is already installed
+ALTER EXTENSION
+ALTER POLICY
+REVOKE
+GRANT
+REVOKE
+GRANT
+ALTER POLICY
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+REVOKE
+GRANT
+NOTICE:  extension "file_fdw" already exists, skipping
+CREATE EXTENSION
+DO
+NOTICE:  relation "postgres_log" already exists, skipping
+CREATE TABLE
+GRANT
+NOTICE:  column "backend_type" of relation "postgres_log" already exists, skipping
+ALTER TABLE
+NOTICE:  column "leader_pid" of relation "postgres_log" already exists, skipping
+ALTER TABLE
+NOTICE:  column "query_id" of relation "postgres_log" already exists, skipping
+ALTER TABLE
+DO
+NOTICE:  relation "postgres_log_0" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_1" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_2" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_3" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_4" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_5" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_6" already exists, skipping
+CREATE FOREIGN TABLE
+2026-12-04 20:14:25,805 INFO: Lock owner: pg-m1; I am pg-m1
+GRANT
+2026-12-04 20:14:25,892 INFO: updated leader lock during promote
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_7" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+RESET
+SET
+NOTICE:  drop cascades to 7 other objects
+DETAIL:  drop cascades to type zmon_utils.system_information
+drop cascades to function zmon_utils.get_database_cluster_information()
+drop cascades to function zmon_utils.get_database_cluster_system_information()
+drop cascades to function zmon_utils.get_last_status_active_cronjobs()
+drop cascades to view zmon_utils.last_status_active_cronjobs
+drop cascades to function zmon_utils.get_replay_lag()
+drop cascades to view zmon_utils.replay_lag
+DROP SCHEMA
+NOTICE:  extension "plpython3u" already exists, skipping
+DO
+NOTICE:  language "plpythonu" does not exist, skipping
+DROP LANGUAGE
+NOTICE:  function plpython_call_handler() does not exist, skipping
+DROP FUNCTION
+NOTICE:  function plpython_inline_handler(internal) does not exist, skipping
+DROP FUNCTION
+NOTICE:  function plpython_validator(oid) does not exist, skipping
+DROP FUNCTION
+CREATE SCHEMA
+GRANT
+SET
+CREATE TYPE
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+CREATE VIEW
+REVOKE
+GRANT
+CREATE FUNCTION
+CREATE VIEW
+REVOKE
+REVOKE
+GRANT
+GRANT
+You are now connected to database "postgres" as user "postgres".
+NOTICE:  schema "user_management" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+GRANT
+RESET
+NOTICE:  extension "pg_stat_statements" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "pg_stat_kcache" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "set_user" already exists, skipping
+CREATE EXTENSION
+NOTICE:  version "4.1.0" of extension "set_user" is already installed
+ALTER EXTENSION
+GRANT
+GRANT
+GRANT
+NOTICE:  schema "metric_helpers" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+REVOKE
+GRANT
+REVOKE
+GRANT
+RESET
+You are now connected to database "template1" as user "postgres".
+NOTICE:  schema "user_management" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+GRANT
+RESET
+NOTICE:  extension "pg_stat_statements" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "pg_stat_kcache" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "set_user" already exists, skipping
+CREATE EXTENSION
+NOTICE:  version "4.1.0" of extension "set_user" is already installed
+ALTER EXTENSION
+GRANT
+GRANT
+GRANT
+NOTICE:  schema "metric_helpers" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+REVOKE
+GRANT
+REVOKE
+GRANT
+RESET
+2026-12-04 20:14:26,806 INFO: Lock owner: pg-m1; I am pg-m1
+2026-12-04 20:14:26,898 WARNING: manual failover: I am already the leader, no need to failover
+2026-12-04 20:14:26,898 INFO: Cleaning up failover key
+2026-12-04 20:14:26,992 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:27,147 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:28,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:29,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:30,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:31,151 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:32,149 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:33,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:34,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:35,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:36,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:37,146 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:38,148 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:39,148 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:40,145 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:41,149 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:42,148 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:43,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:43.413 UTC [31] LOG Starting pgqd 3.5
+2026-12-04 20:14:43.413 UTC [31] LOG auto-detecting dbs ...
+2026-12-04 20:14:44,149 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:45,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:46,149 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:47,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:48,150 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:49,151 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:50,146 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:51,146 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:52,149 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:53,145 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:54,146 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:55,014 INFO: Lock owner: pg-m1; I am pg-m1
+2026-12-04 20:14:55,100 INFO: Assigning synchronous standby status to ['pg-m2']
+server signaled
+2026-12-04 20:14:57,251 INFO: Synchronous standby status assigned to ['pg-m2']
+2026-12-04 20:14:57,336 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:57,337 WARNING: Loop time exceeded, rescheduling immediately.
+2026-12-04 20:14:57,466 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:58,473 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:14:59,475 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:00,466 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:01,473 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:02,475 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:03,465 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:04,474 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:05,473 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:06,466 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:07,475 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:08,475 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:09,466 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:10,472 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:11,470 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:12,473 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:13.443 UTC [31] LOG {ticks: 0, maint: 0, retry: 0}
+2026-12-04 20:15:13,473 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:14,471 INFO: no action. I am (pg-m1), the leader with the lock
+2026-12-04 20:15:15,465 INFO: no action. I am (pg-m1), the leader with the lock
