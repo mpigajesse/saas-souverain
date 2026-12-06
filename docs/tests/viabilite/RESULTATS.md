@@ -171,6 +171,24 @@ une perte de données : trois sont des seuils ou des limites à écrire dans l'o
   invisible (V5) ; l'application ne sort pas (V6a).
 - **V12/V13** : 0 bascule non demandée (50/50), témoin redémarré 20/20, extinctions 20/20 et 5/5, 0 perte.
 
+## Expérience Odoo 17 sur le banc (2026-12-06, avec les VM 6 Go / 4 vCPU)
+
+Vraie application PME servie par AMANE de bout en bout — preuve complète : `docs/tests/viabilite/preuves/2026-12-06/odoo.md`.
+
+- **Déploiement** : application `Odoo 17.0` validée au portail (`editeurs/odoo@sha256:94afce…`), rattachée à la
+  licence active ; manifeste (commande, `pre_start` pour `-i base`, santé `/web/health`) ; compose généré par
+  l'orchestrateur ; image pré-tirée ; `/web/health` → `{"status":"pass"}` en ~40 s sur m1 et ~50 s sur m2.
+- **Métier** : XML-RPC à travers AMANE — module Vente installé, partenaire, produit, **commande S00001 confirmée
+  (2 760 €)** ; m1 et m2 (multi-appareils) servent les mêmes données.
+- **Bascule réelle** : `virsh destroy amane-m1` → m2 primaire en **3 s**, `S00034` saisie après coupure, **0 perte** ;
+  m1 revient réplique (`recovery=t`), cluster sain « primaire : amane-m2 ».
+- **Sauvegarde/restauration jour 7** : `sauvegarde-application-7` (3,59 Mo chiffrés) ; commande créée après la
+  sauvegarde **disparaît** de la restauration, droits (`res_groups_users_rel`) présents dans la sauvegarde sont
+  **rendus** — restauration fidèle, indépendante du schéma applicatif.
+- **Limites actées** : pas de volume (filestore Odoo en couche conteneur, non sauvegardé) ; la propriété des
+  volumes applicatifs n'est pas pilotée par AMANE ; Odoo réinitialise les groupes de l'utilisateur de base à son
+  redémarrage (comportement applicatif, pas du socle).
+
 ## Ce qui bloque le GO strict
 
 1. **V1 — seuil 5 s non tenu** : médiane 5,7 s, pire 7,1 s (9/50), **0 perte**. Sur VM, ~2 s viennent de

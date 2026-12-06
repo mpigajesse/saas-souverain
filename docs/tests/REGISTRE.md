@@ -165,3 +165,4 @@ chiffré), V9b (portail coupé), V9c (licence/maillage), V14 (charge applicative
 
 | Campagne | Périmètre | Tâches | Date | Rapport de synthèse |
 |---|---|---|---|---|
+| Expérience Odoo 17 | Vraie appli PME (Odoo 17 CE) déployée par AMANE : manifeste, registre, compose, métier, multi-appareils, bascule, sauvegarde/restauration jour 7 | 5 | 2026-12-06 | `docs/tests/viabilite/preuves/2026-12-06/odoo.md` · `RESULTATS.md` § Expérience Odoo |
