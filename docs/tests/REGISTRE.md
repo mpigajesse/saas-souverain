@@ -142,7 +142,7 @@ défauts : `docs/tests/viabilite/DEFAUTS.md`. Les preuves V1–V3, V12, V13 sont
 | V11 | Téléchargement sans être client | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v9-v11.md (401/401/200) | 2026-12-05 | campagne |
 | V12a | API Patroni figée 1,5 s (×50) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v12-rest-fige | 2026-12-05 | campagne |
 | V12b | Calme 1 h | V | PASS | docs/tests/viabilite/preuves/2026-12-05/20261205-000007 | 2026-12-05 | campagne |
-| V12c | Calme 24 h, primaire m1 | V | BLOQUE | resultats/banc/v12-calme-24h (en cours, fin 2026-12-06 ~14:42) | 2026-12-06 | campagne |
+| V12c | Calme 24 h, primaire m1 | V | FAIL | preuves/2026-12-06/calme-24h (6,51 s > 2 s ; 0 perte sur 1 723 211 ; TL 182 ; cause = support hôte, DEF-09) | 2026-12-06 | campagne |
 | V13a | Témoin redémarré (×20) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v13/redemarrage-temoin | 2026-12-05 | campagne |
 | V13b | Extinction générale (×20) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v13/extinction-generale | 2026-12-05 | campagne |
 | V13c | Extinction décalée (×5) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v13/extinction-decalee | 2026-12-05 | campagne |

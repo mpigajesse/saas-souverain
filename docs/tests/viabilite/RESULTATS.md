@@ -116,7 +116,7 @@ WireGuard relie les 3 machines (etcd et Patroni passent par `amane-maillage`). `
 | V11 Téléchargement | 3 identités | 401/401/200 | **PASS** | v9-v11.md |
 | V12 API figée | 50 | 0,3 s, 0 perte | **PASS** | preuves/2026-12-05/v12-rest-fige |
 | V12 Calme 1 h | 1 | 72 397 écritures, 0 perte | **PASS** | v12-calme |
-| V12 Calme 24 h, chaque serveur primaire | /2 | **EN COURS** — m1 primaire, démarré 2026-12-05 14:42, fin ~2026-12-06 14:42 ; 376 145 écritures à 19:57, 0 bascule (TL 182 stable) | en cours | v12-calme-24h |
+| V12 Calme 24 h, chaque serveur primaire | 1/2 | **FAIL au seuil** : interruption 6,51 s à 02:15:58 UTC (médiane des 3 trous : 3,2 s ; seuil 2 s) — **0 perte sur 1 723 211**, **aucune bascule** (TL 182 stable du début à la fin). Cause : micro-gels du support hôte (qcow2 sur fuseblk NTFS 98 %), etcd m3 signale « slow disk » au même instant. | **FAIL** (banc) | preuves/2026-12-06/calme-24h |
 | V13 Témoin redémarré | 20 | 0,3 s | **PASS** | v13/redemarrage-temoin |
 | V13 Extinction générale | 20 | retour 100 s | **PASS** | v13/extinction-generale |
 | V13 Extinction décalée | 5 | retour 135,8 s | **PASS** | v13/extinction-decalee |
@@ -133,8 +133,14 @@ toutes confirmées, aucune perdue.
 > **V14 — lecture honnête.** Les dépassements de p95 viennent de **listmonk** (pool de 25 connexions DB, gel connu
 > vers ~100 demandes simultanées) sur une VM de banc à 4 Go, **pas du socle AMANE** : cluster sain, réplication
 > synchrone intacte, aucun conteneur tué, **0 écriture perdue**. Caveat : C1a/C2a ont été joués **pendant le `calme`
-> 24 h** (double charge sur le même PostgreSQL) → chiffres du « pire cas ». C1a sera rejoué à calme terminé pour
-> séparer l'application du socle. C5a et C9a sont **reportés après le `calme`** (C9a en dernier, il gèle l'app).
+> 24 h** (double charge sur le même PostgreSQL) → chiffres du « pire cas ». C1a est **rejoué au repos** après le
+> `calme` pour séparer l'application du socle. C5a et C9a suivent (C9a en dernier, il gèle l'app).
+
+> **V12 `calme` 24 h — lecture honnête.** Le test échoue au seuil de 2 s (**6,51 s**), mais **0 écriture perdue sur
+> 1 723 211** et **aucune bascule** (Timeline 182 stable). Les deux écrivains se taisent au même instant, et etcd sur
+> m3 signe au même moment un « slow disk » : les qcow2 des trois VM sont sur le **même fuseblk NTFS à 98 %**. Le défaut
+> est donc **le support du banc**, pas la chaîne HA (DEF-09). Le seuil n'est pas déplacé ; V1 est à relire avec le même
+> caveat. Analyse complète : `preuves/2026-12-06/calme-24h/ANALYSE.md`.
 
 Conclusion (GO, GO limité ou NO-GO, une page au plus) :
 

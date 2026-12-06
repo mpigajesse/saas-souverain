@@ -86,6 +86,30 @@ Statuts : **OUVERT** (à corriger), **ARBITRAGE** (décision d'équipe/offre), *
   `extinction_decalee` ×5 → PASS. Non reproduit.
 - **Statut** : fermé sur ce banc ; à surveiller si l'environnement change (image, réseau).
 
+## DEF-09 — Stockage du banc : qcow2 sur un NTFS FUSE à 98 % → micro-gels — **DÉFAUT DE BANC**
+
+- **Constat (V12c, 2026-12-06)** : le `calme` 24 h a mesuré 3 interruptions (6,51 s, 3,22 s, 1,22 s) alors que
+  **0 écriture n'a été perdue** et qu'**aucune bascule** n'a eu lieu (Timeline 182 stable). Les deux écrivains
+  s'arrêtent **au même instant** et le témoin etcd (m3) signe un disque lent au même moment :
+  `leader failed to send out heartbeat on time … likely from slow disk` (764 ms de dépassement).
+- **Cause** : les images qcow2 des 3 VM sont sur `/mnt/data`, un **fuseblk NTFS à 98 %** (28 Go libres),
+  `cache=none`. Le support est commun aux trois machines ; ses gels se propagent à la fois au primaire, au
+  secondaire et au témoin. Ce n'est pas un défaut du produit (le cluster est resté sain, sans perte).
+- **Preuve** : `preuves/2026-12-06/calme-24h/ANALYSE.md` (+ `trous.txt`, `essais.jsonl`, `perdues.txt` vide).
+- **Impact** : V12c = **FAIL** au seuil de 2 s, et V1 (médiane 5,7 s) peut être gonflé par les mêmes gels. Le
+  verdict « ne tient pas 24 h » ne peut pas être imputé au code tant que le banc n'est pas sur un disque local.
+- **Correctif (banc)** : placer les qcow2 sur ext4/XFS local, avec de la marge (pas 98 %). À défaut, re-mesurer
+  une nuit sur un support sain ; ne pas déplacer le seuil.
+
+## DEF-10 — `bg_mon` redémarre en boucle toutes les secondes — **DÉFAUT D'IMAGE**
+
+- **Constat** : sur m1, le background worker `bg_mon` (dans `shared_preload_libraries`) échoue à se lier à
+  `:::8080` (`evhttp_bind_socket_with_handle() failed`) et redémarre **une fois par seconde** ; ~130 000
+  lignes de log CSV depuis le 2026-12-04 22:17. Un autre processus occupe le port 8080.
+- **Impact** : bruit de journal, travail inutile, usure des logs ; aucun effet sur les données constaté.
+- **Correctif proposé** : retirer `bg_mon` de `shared_preload_libraries` (PoWA non utilisé) ou lui donner un
+  port libre ; vérifier ce qui écoute sur 8080 dans l'image.
+
 ---
 
 ## Notes d'exploitation (pas des défauts produit)

@@ -1,0 +1,1 @@
+{"temoin": "amane-m2", "t0": 1796481792.5960195, "t1": null, "retour_s": 4.9, "fins": {"amane-m1": 1796568215.8414807, "amane-m2": 1796568216.2524514}, "confirmees": 1723211, "perdues": 0, "timelines": [182], "muets": [], "interruption_s": 6.51, "scenario": "calme", "essai": "calme-001", "verdict": "FAIL", "raison": "interruption 6.51 s, seuil 2.0 s"}
