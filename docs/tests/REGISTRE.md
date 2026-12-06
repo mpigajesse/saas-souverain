@@ -147,10 +147,10 @@ défauts : `docs/tests/viabilite/DEFAUTS.md`. Les preuves V1–V3, V12, V13 sont
 | V13b | Extinction générale (×20) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v13/extinction-generale | 2026-12-05 | campagne |
 | V13c | Extinction décalée (×5) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v13/extinction-decalee | 2026-12-05 | campagne |
 | V14a | C0a — 10 000 contacts | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v14.md | 2026-12-05 | campagne |
-| V14b | C1a — 100 req/s, 10 min | V | NON TENU | docs/tests/viabilite/preuves/2026-12-05/v14.md (intégrité PASS, p95 non tenus) | 2026-12-05 | campagne |
+| V14b | C1a — 100 req/s, 10 min | V | NON TENU | docs/tests/viabilite/preuves/2026-12-05/v14.md (intégrité PASS ; au repos : 7,50 % erreurs, p95 17,05 s/30 s) | 2026-12-06 | campagne |
 | V14c | C2a — 50→500 simultanés | V | NON TENU | docs/tests/viabilite/preuves/2026-12-05/v14.md (intégrité PASS, p95 non tenus) | 2026-12-05 | campagne |
-| V14d | C5a — gros envois | V | BLOQUE | reporté après le calme 24 h | 2026-12-06 | campagne |
-| V14e | C9a — gel listmonk | V | BLOQUE | reporté après le calme 24 h (échec connu, en dernier) | 2026-12-06 | campagne |
+| V14d | C5a — gros envois | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v14.md (60/60, 0 % erreurs, p95 72,76 ms) | 2026-12-06 | campagne |
+| V14e | C9a — gel listmonk | V | FAIL | docs/tests/viabilite/preuves/2026-12-05/v14.md (75,29 % échecs, app gelée non signalée — DEF-06) | 2026-12-06 | campagne |
 
 ## Ce que ce registre ne dit pas encore
 

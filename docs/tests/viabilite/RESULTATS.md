@@ -121,10 +121,10 @@ WireGuard relie les 3 machines (etcd et Patroni passent par `amane-maillage`). `
 | V13 Extinction générale | 20 | retour 100 s | **PASS** | v13/extinction-generale |
 | V13 Extinction décalée | 5 | retour 135,8 s | **PASS** | v13/extinction-decalee |
 | V14 a) C0a — 10 000 contacts | 1 | 10 000 acquittés, **0 absent** | **PASS** | v14.md |
-| V14 b) C1a — 100 req/s, 10 min | 1 | lecture p95 24,3 s ; écriture p95 30 s ; 12,33 % erreurs ; **0 perdu** (3 086) | **NON TENU** (intégrité PASS) | v14.md |
+| V14 b) C1a — 100 req/s, 10 min | 2 | pendant le calme : lecture p95 24,3 s, écriture p95 30 s, 12,33 % erreurs ; **au repos** : lecture p95 17,05 s, écriture p95 30 s, 7,50 % erreurs ; **0 perdu** (3 086 puis 3 771) | **NON TENU** (intégrité PASS) | v14.md |
 | V14 c) C2a — 50→500 simultanés | 1 | palier 100 : lecture p95 2,2 s, écriture p95 3,8 s ; **0 perdu** (6 200) | **NON TENU** (intégrité PASS) | v14.md |
-| V14 d) C5a — gros envois | — | **reporté après le `calme` 24 h** (ne pas charger le banc pendant la mesure de 24 h) | à faire | v14.md |
-| V14 e) C9a — gel listmonk | — | **reporté après le `calme` 24 h** (échec connu : l'app gèle, le nœud ne la signale pas) | à faire | v14.md |
+| V14 d) C5a — gros envois | 1 | 60/60 envois de 50 Mo sans coupure ; trafic léger : **0 % erreurs**, p95 72,76 ms | **PASS** | v14.md |
+| V14 e) C9a — gel listmonk | 1 | 683 itérations, **75,29 % en échec**, p95 5 s ; `/health` répond encore 200 pendant le gel | **échec connu** (DEF-06) | v14.md |
 
 **Écritures confirmées au total sur le banc (hors calme 24 h) : 0 perdue.** V1 : 83 395 · V2 : 11 425 ·
 V3 : 101 273 + 100 699 · V12/V13 : ~115 000 · V14 : 19 286 (C0a 10 000 + C1a 3 086 + C2a 6 200) —
