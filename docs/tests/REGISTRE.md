@@ -129,7 +129,7 @@ défauts : `docs/tests/viabilite/DEFAUTS.md`. Les preuves V1–V3, V12, V13 sont
 | V2 | Réplique en retard (×20) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/porte2/v2-replique-en-retard | 2026-12-05 | campagne |
 | V3a | Isolement du primaire (×30) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/porte2/v3-isolement | 2026-12-05 | campagne |
 | V3b | Veille du primaire (×30) | V | PASS | docs/tests/viabilite/preuves/2026-12-05/porte2/v3-veille | 2026-12-05 | campagne |
-| V4 | Perte totale des deux serveurs | V | BLOQUE | — (récupération par mains humaines ; option B approuvée, à exécuter en dernier) | 2026-12-06 | campagne |
+| V4 | Perte totale des deux serveurs | V | PASS | docs/tests/viabilite/preuves/2026-12-06/v4.md (35 180 contacts identiques, contact ajouté en 21 min 39 s, mauvaises passphrase/part refusées ; DEF-11/12) | 2026-12-06 | campagne |
 | V5 | Canari invisible chez l'éditeur | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v5-v8.md | 2026-12-05 | campagne |
 | V6a | Application malveillante, côté serveur | V | PASS | docs/tests/viabilite/preuves/2026-12-05/v5-v8.md | 2026-12-05 | campagne |
 | V6b | Application malveillante, par le navigateur | V | FAIL | docs/tests/viabilite/preuves/2026-12-05/v5-v8.md (limite : pas de CSP) | 2026-12-05 | campagne |

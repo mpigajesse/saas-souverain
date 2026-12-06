@@ -103,7 +103,7 @@ WireGuard relie les 3 machines (etcd et Patroni passent par `amane-maillage`). `
 | V2 Réplique en retard | 20 | retour 35,0 s | **PASS** | preuves/2026-12-05/porte2/v2-replique-en-retard |
 | V3 Isolement | 30 | 7,0 s (seuil 8 s) | **PASS** | porte2/v3-isolement |
 | V3 Veille | 30 | 7,0 s (seuil 8 s) | **PASS** | porte2/v3-veille |
-| V4 Perte totale | /1 | — | **À FAIRE (dernier)** — exige la récupération (décision PME/équipe) | |
+| V4 Perte totale | 1 | 3 VM détruites ; 35 180 contacts identiques ; 1er ajout en 21 min 39 s ; 0 donnée perdue | **PASS** (DEF-11 installeur, DEF-12 statut) | v4.md |
 | V5 Canari | 1 | canari invisible chez l'éditeur (0 blobs/DB/logs) | **PASS** | v5-v8.md |
 | V6 a) serveur | 1 | aucune sortie (réseau injoignable) | **PASS** | v5-v8.md |
 | V6 b) navigateur | 1 | exfiltration par script possible (pas de CSP) | **échec connu** (§8, limite à écrire dans l'offre) | v5-v8.md |

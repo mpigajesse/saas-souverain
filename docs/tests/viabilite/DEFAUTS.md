@@ -110,6 +110,44 @@ Statuts : **OUVERT** (à corriger), **ARBITRAGE** (décision d'équipe/offre), *
 - **Correctif proposé** : retirer `bg_mon` de `shared_preload_libraries` (PoWA non utilisé) ou lui donner un
   port libre ; vérifier ce qui écoute sur 8080 dans l'image.
 
+## DEF-11 — Perte totale : l'installeur ne peut pas reformer le cluster — **DÉFAUT INSTALLEUR**
+
+- **Constat (V4, 2026-12-06)** : après destruction des trois VM, le portail garde les **annonces de maillage**
+  (`AnnonceMaillage`) de l'ancien cluster. Désactiver les machines (`is_active=false`) ne les efface pas. La
+  première machine réinstallée voit `cluster-status` à 0 serveur actif (donc `NODE_MODE=active`) mais le
+  maillage refuse de créer un code : « d'autres machines de la PME sont déjà installées : saisir le code de
+  cluster ». L'installeur ne propose alors qu'un code à saisir — qu'aucune machine perdue ne peut fournir — et
+  `docker compose up` échoue (`amane-maillage` unhealthy).
+- **Cause** : l'orchestrateur possède bien l'action explicite `-nouveau-cluster` (« créer un nouveau code même
+  si d'anciennes machines sont annoncées »), mais **l'installeur ne l'expose pas** ; le portail ne nettoie pas
+  les annonces quand l'administrateur désactive les machines.
+- **Contournement utilisé** : `docker compose run --rm --no-deps amane-maillage maillage … -nouveau-cluster`
+  une fois (machine 1, nouveau code, anciennes annonces ignorées — « sceau incorrect »), puis relance de
+  l'installeur (qui voit `-enrolee` → 0 et démarre la pile).
+- **Impact** : une PME qui perd toutes ses machines ne peut pas réinstaller le serveur 1 par la procédure
+  normale ; il faut une commande manuelle non documentée. C'est précisément le scénario V4.
+- **Correctif proposé** : dans l'installeur, si `cluster-status` ne liste aucun serveur actif mais que le
+  maillage voit des annonces, proposer explicitement « nouvelle installation après perte totale ? » et passer
+  `-nouveau-cluster` ; ou purger `AnnonceMaillage` quand l'administrateur désactive toutes les machines d'un
+  tenant (avec confirmation).
+- **Preuve** : `preuves/2026-12-06/v4.md` (échec 15:36:07, contournement 15:38:06, réinstallation OK).
+
+
+## DEF-12 — `ss-node status` ignore la récupération configurée par la console — **DÉFAUT D'AFFICHAGE**
+
+- **Constat (V4, 2026-12-06)** : après restauration, la console affiche « ✓ Configurée le 06/12/2026 par campagne —
+  jeu de parts A773FF50 » (table `amane.recuperation` : `configuree`), mais `docker exec ss-node ss-node status`
+  répond « Récupérat.: non configurée ». Le statut CLI lit `config.recovery_blob_hex`, renseigné uniquement par
+  l'ancien chemin interactif `ss-node init --first` ; la configuration par la console (le chemin normal) stocke le
+  blob en base et sur le relais, sans toucher ce champ.
+- **Impact** : un exploitant qui vérifie l'état par la CLI croit à tort que la récupération n'est pas configurée
+  (risque de la reconfigurer, ou de croire la perte irrécupérable). Aucun effet sur la récupération elle-même
+  (V4 : récupération réussie).
+- **Correctif proposé** : dans `cmd/status.rs`, interroger la table `recuperation` (comme le fait la console) au
+  lieu de `config.recovery_blob_hex` ; garder le champ pour la compatibilité mais ne plus en dépendre.
+- **Preuve** : `preuves/2026-12-06/v4.md`.
+
+
 ---
 
 ## Notes d'exploitation (pas des défauts produit)
