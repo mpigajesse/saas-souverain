@@ -136,7 +136,7 @@ function DeviceCard({ device }: { device: Device }) {
             flexShrink: 0,
           }}
         >
-          <MachineIcon os={device.os} size={20} color="var(--crimson)" />
+          <MachineIcon os={device.os} size={20} color="var(--brand)" />
         </div>
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
@@ -167,7 +167,7 @@ function DeviceCard({ device }: { device: Device }) {
         {online ? <Wifi size={13} /> : <WifiOff size={13} />}
         {online ? 'En ligne' : 'Hors ligne'}
         {!device.is_within_license && (
-          <span style={{ marginLeft: '6px', color: 'var(--crimson)', fontWeight: 600 }}>· hors quota de licence</span>
+          <span style={{ marginLeft: '6px', color: 'var(--brand)', fontWeight: 600 }}>· hors quota de licence</span>
         )}
       </div>
 
@@ -202,7 +202,7 @@ function DeviceCard({ device }: { device: Device }) {
               alignItems: 'center',
               gap: '8px',
               justifyContent: 'center',
-              background: 'var(--crimson)',
+              background: 'var(--brand)',
               color: '#fff',
               border: 'none',
               borderRadius: '8px',
@@ -298,7 +298,7 @@ export default function MonEspacePage() {
     <div>
       <div style={{ marginBottom: '28px' }}>
         <h1 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-primary)' }}>
-          Mon espace <span style={{ color: 'var(--crimson)' }}>{tenant.name}</span>
+          Mon espace <span style={{ color: 'var(--brand)' }}>{tenant.name}</span>
         </h1>
         <p style={{ color: 'var(--text-secondary)', marginTop: '4px' }}>
           Accédez au logiciel de gestion sur chacune de vos machines.
@@ -354,7 +354,7 @@ export default function MonEspacePage() {
           role="alert"
           style={{
             background: echeance_licence.etat === 'expiree' ? '#FFF5F5' : '#FFF8E6',
-            border: `1px solid ${echeance_licence.etat === 'expiree' ? 'var(--crimson)' : '#E0B25C'}`,
+            border: `1px solid ${echeance_licence.etat === 'expiree' ? 'var(--brand)' : '#E0B25C'}`,
             borderRadius: '10px',
             padding: '12px 16px',
             marginBottom: '16px',
@@ -421,7 +421,7 @@ export default function MonEspacePage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontWeight: 700 }}>{devices.length} / {active_license.seats}</span>
               <div style={{ width: '120px', height: '8px', background: 'var(--border)', borderRadius: '4px', overflow: 'hidden' }}>
-                <div style={{ width: `${seatsUsedPercent}%`, height: '100%', background: 'var(--crimson)', borderRadius: '4px' }} />
+                <div style={{ width: `${seatsUsedPercent}%`, height: '100%', background: 'var(--brand)', borderRadius: '4px' }} />
               </div>
             </div>
           </div>
@@ -433,8 +433,8 @@ export default function MonEspacePage() {
             alignItems: 'center',
             gap: '10px',
             background: '#FEE8E8',
-            border: '1px solid var(--crimson)',
-            color: 'var(--crimson)',
+            border: '1px solid var(--brand)',
+            color: 'var(--brand)',
             borderRadius: 'var(--radius)',
             padding: '14px 18px',
             marginBottom: '32px',
@@ -585,8 +585,8 @@ export default function MonEspacePage() {
         <div
           style={{
             background: '#FEE8E8',
-            border: '1px solid var(--crimson)',
-            color: 'var(--crimson)',
+            border: '1px solid var(--brand)',
+            color: 'var(--brand)',
             borderRadius: '10px',
             padding: '14px 18px',
             marginBottom: '24px',
@@ -608,8 +608,8 @@ export default function MonEspacePage() {
         <div
           style={{
             background: '#FEE8E8',
-            border: '1px solid var(--crimson)',
-            color: 'var(--crimson)',
+            border: '1px solid var(--brand)',
+            color: 'var(--brand)',
             borderRadius: '10px',
             padding: '14px 18px',
             marginBottom: '24px',
@@ -644,7 +644,7 @@ export default function MonEspacePage() {
             gap: '12px',
           }}
         >
-          <AppWindow size={18} color="var(--crimson)" style={{ flexShrink: 0 }} />
+          <AppWindow size={18} color="var(--brand)" style={{ flexShrink: 0 }} />
           <div>
             <strong style={{ color: 'var(--text-primary)' }}>{application.nom} {application.version}</strong>
             {' '}— édité par {application.editeur}. Hébergé sur vos serveurs, sans accès à Internet : ses
@@ -742,7 +742,7 @@ export default function MonEspacePage() {
               alignItems: 'center',
               gap: '6px',
               marginTop: '12px',
-              color: 'var(--crimson)',
+              color: 'var(--brand)',
               fontWeight: 600,
               textDecoration: 'none',
               fontSize: '0.85rem',

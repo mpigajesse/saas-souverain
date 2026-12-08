@@ -71,7 +71,7 @@ export default function RegisterPage() {
     <div
       style={{
         minHeight: '100vh',
-        background: 'linear-gradient(135deg, #2D1419 0%, #17090C 100%)',
+        background: 'linear-gradient(135deg, #14507A 0%, #0A1B2A 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -89,10 +89,10 @@ export default function RegisterPage() {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <img src="/logoentreprise.png" alt="EL BARAA CONSULT" style={{ height: '48px', marginBottom: '12px' }} />
-          <h1 style={{ fontSize: '22px', fontWeight: 700, color: '#17090C' }}>Inscription PME</h1>
+          <img src="/amane-logo-sombre.svg" alt="AMANE — Vos données restent chez vous" style={{ height: '64px', marginBottom: '12px' }} />
+          <h1 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink)' }}>Inscription PME</h1>
           <p style={{ fontSize: '13px', color: '#666666', marginTop: '4px' }}>
-            Créez le compte de votre entreprise sur SaaS Souverain
+            Créez le compte de votre entreprise sur AMANE
           </p>
         </div>
 
@@ -123,7 +123,7 @@ export default function RegisterPage() {
             <input
               type="text"
               required
-              placeholder="ex : EL BARAA CONSULT"
+              placeholder="ex : Atlas Distribution SARL"
               value={form.name}
               onChange={(e) => updateField('name', e.target.value)}
               style={inputStyle}
@@ -218,7 +218,7 @@ export default function RegisterPage() {
             style={{
               width: '100%',
               padding: '14px',
-              background: submitting ? '#A64B5B' : '#800020',
+              background: submitting ? 'var(--brand-disabled)' : 'var(--brand)',
               color: '#FFFFFF',
               border: 'none',
               borderRadius: '8px',
@@ -239,7 +239,7 @@ export default function RegisterPage() {
 
         <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '13px', color: '#666' }}>
           Vous avez déjà un compte ?{' '}
-          <Link to="/login" style={{ color: '#800020', fontWeight: 600, textDecoration: 'none' }}>
+          <Link to="/login" style={{ color: 'var(--brand)', fontWeight: 600, textDecoration: 'none' }}>
             Se connecter
           </Link>
         </div>

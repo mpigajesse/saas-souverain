@@ -244,18 +244,18 @@ export default function RelayPage() {
 
           {/* Statistiques */}
           <div style={{ display: 'flex', gap: '20px', marginBottom: '28px', flexWrap: 'wrap' }}>
-            <div style={{ background: '#FFFFFF', border: '1px solid var(--border)', borderTop: '3px solid var(--crimson)', borderRadius: 'var(--radius)', padding: '20px', boxShadow: 'var(--shadow)', flex: 1, minWidth: '180px' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid var(--border)', borderTop: '3px solid var(--brand)', borderRadius: 'var(--radius)', padding: '20px', boxShadow: 'var(--shadow)', flex: 1, minWidth: '180px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', fontSize: '13px', marginBottom: '8px' }}>
-                <Wifi size={14} color="var(--crimson)" /> Nœuds PME connectés
+                <Wifi size={14} color="var(--brand)" /> Nœuds PME connectés
               </div>
-              <div style={{ fontSize: '30px', fontWeight: 700, color: 'var(--crimson)' }}>{data.total_nodes}</div>
+              <div style={{ fontSize: '30px', fontWeight: 700, color: 'var(--brand)' }}>{data.total_nodes}</div>
               <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>annonces reçues au relais</div>
             </div>
-            <div style={{ background: '#FFFFFF', border: '1px solid var(--border)', borderTop: '3px solid var(--gold)', borderRadius: 'var(--radius)', padding: '20px', boxShadow: 'var(--shadow)', flex: 1, minWidth: '180px' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid var(--border)', borderTop: '3px solid var(--accent)', borderRadius: 'var(--radius)', padding: '20px', boxShadow: 'var(--shadow)', flex: 1, minWidth: '180px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', fontSize: '13px', marginBottom: '8px' }}>
-                <Boxes size={14} color="var(--gold)" /> Tenants déclarés
+                <Boxes size={14} color="var(--accent)" /> Tenants déclarés
               </div>
-              <div style={{ fontSize: '30px', fontWeight: 700, color: 'var(--gold)' }}>{data.tenants.length}</div>
+              <div style={{ fontSize: '30px', fontWeight: 700, color: 'var(--accent-dark)' }}>{data.tenants.length}</div>
               <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>clusters enregistrés</div>
             </div>
             <div style={{ background: '#FFFFFF', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '20px', boxShadow: 'var(--shadow)', flex: 1, minWidth: '180px' }}>
@@ -302,7 +302,7 @@ export default function RelayPage() {
                   </div>
                 ) : (
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <thead style={{ background: '#F5EFE8' }}>
+                    <thead style={{ background: 'var(--surface-alt)' }}>
                       <tr>
                         <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--text-secondary)' }}>Nœud</th>
                         <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--text-secondary)' }}>

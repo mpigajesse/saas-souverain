@@ -73,6 +73,8 @@ Thumbs.db
 docs/*
 # Les resultats de tests sont un livrable : toujours versionnes
 !docs/tests/
+# La charte de marque est partagée avec l'équipe
+!docs/branding/
 # ... mais jamais de secret reel, meme planque dans une preuve de test
 docs/tests/**/secret-*.yml
 docs/tests/**/runtime-secrets.txt

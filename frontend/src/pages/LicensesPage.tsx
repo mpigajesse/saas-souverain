@@ -286,7 +286,7 @@ export default function LicensesPage() {
           onClick={openCreateModal}
           disabled={loading || tenants.length === 0}
           style={{
-            background: 'var(--crimson)',
+            background: 'var(--brand)',
             color: '#FFFFFF',
             border: 'none',
             borderRadius: '6px',
@@ -393,7 +393,7 @@ export default function LicensesPage() {
               </div>
             ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-                <thead style={{ background: '#F5EFE8', borderBottom: '2px solid var(--gold)' }}>
+                <thead style={{ background: 'var(--surface-alt)', borderBottom: '2px solid var(--accent)' }}>
                   <tr>
                     <th style={{ padding: '12px 16px', textAlign: 'left', color: 'var(--text-secondary)', fontSize: '11px', textTransform: 'uppercase' }}>Tenant</th>
                     <th style={{ padding: '12px 16px', textAlign: 'left', color: 'var(--text-secondary)', fontSize: '11px', textTransform: 'uppercase' }}>Offre</th>
@@ -427,7 +427,7 @@ export default function LicensesPage() {
                             onClick={() => openEditModal(lic)}
                             title="Modifier la licence"
                             style={{
-                              background: '#F5EFE8',
+                              background: 'var(--surface-alt)',
                               color: 'var(--text-primary)',
                               border: '1px solid var(--border)',
                               borderRadius: '4px',
@@ -660,7 +660,7 @@ export default function LicensesPage() {
                   style={{
                     flex: 1,
                     padding: '10px',
-                    background: submitting ? '#C46A72' : 'var(--crimson)',
+                    background: submitting ? 'var(--brand-disabled)' : 'var(--brand)',
                     color: '#FFF',
                     border: 'none',
                     borderRadius: '6px',

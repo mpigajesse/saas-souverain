@@ -63,7 +63,7 @@ function NotFoundPage() {
         padding: '20px',
       }}
     >
-      <ShieldAlert size={36} color="var(--gold)" />
+      <ShieldAlert size={36} color="var(--accent)" />
       <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>Page introuvable</h1>
       <p style={{ fontSize: '13px', maxWidth: '360px' }}>
         Cette page n'existe pas ou vous n'y avez pas accès.

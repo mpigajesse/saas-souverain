@@ -165,9 +165,9 @@ export default function ArchitecturePage() {
             padding: '4px 14px',
             borderRadius: '20px',
             marginBottom: '12px',
-            background: 'rgba(160,21,32,0.08)',
-            border: '1px solid rgba(160,21,32,0.25)',
-            color: 'var(--crimson)',
+            background: 'rgba(20,80,122,0.08)',
+            border: '1px solid rgba(20,80,122,0.25)',
+            color: 'var(--brand)',
           }}
         >
           Architecture souveraine
@@ -184,12 +184,12 @@ export default function ArchitecturePage() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px', marginBottom: '32px' }}>
         <Zone
           label="① Serveur éditeur SaaS"
-          labelColor="var(--crimson)"
-          borderColor="rgba(160,21,32,0.3)"
-          background="rgba(160,21,32,0.04)"
+          labelColor="var(--brand)"
+          borderColor="rgba(20,80,122,0.3)"
+          background="rgba(20,80,122,0.04)"
           footer={['UUID d\'installation, rôle, état du quorum', 'Santé de l\'application, chiffrement du disque', 'Jamais les données métier', 'Jamais la DEK ni les secrets de base']}
           footerLabel="Ce que voit l'éditeur"
-          footerColor="var(--crimson)"
+          footerColor="var(--brand)"
         >
           <ZoneCard
             icon={Server}
@@ -213,17 +213,17 @@ export default function ArchitecturePage() {
 
         <Zone
           label="② Relais zero-knowledge"
-          labelColor="#4F46E5"
-          borderColor="rgba(99,102,241,0.3)"
-          background="rgba(99,102,241,0.04)"
+          labelColor="var(--brand)"
+          borderColor="rgba(200,150,46,0.3)"
+          background="rgba(200,150,46,0.04)"
           footer={['Topologie des nœuds (metadata)', 'Sauvegardes chiffrées opaques', 'Jamais la DEK', 'Jamais les clés privées X25519']}
           footerLabel="Garantie zero-knowledge"
-          footerColor="#4F46E5"
+          footerColor="var(--brand)"
         >
           <ZoneCard
             icon={Radio}
-            iconColor="#FBBF24"
-            iconBg="#4F1C14"
+            iconColor="#E3B955"
+            iconBg="#0C3553"
             title="Relais (Rust)"
             detail="Point de rendez-vous : chaque nœud s'y annonce au démarrage et y découvre ses pairs."
             tagText="Ne lit jamais le contenu"
@@ -231,8 +231,8 @@ export default function ArchitecturePage() {
           />
           <ZoneCard
             icon={Lock}
-            iconColor="#FCA5A5"
-            iconBg="#4A0F1C"
+            iconColor="#93C5FD"
+            iconBg="#0A1B2A"
             title="Stockage de blobs"
             detail="Sauvegardes quotidiennes des bases, chiffrées par la DEK avant de quitter la PME · rotation sur 7 jours."
             tagText="Blobs opaques — jamais déchiffrés"
@@ -283,9 +283,9 @@ export default function ArchitecturePage() {
       <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr 1fr', gap: '18px', marginBottom: '28px' }}>
         {/* Hiérarchie des clés */}
         <div style={{ background: '#FFFFFF', border: '1px solid var(--border)', borderRadius: '14px', padding: '18px 20px', boxShadow: 'var(--shadow)' }}>
-          <PanelTitle icon={KeyRound} color="#4F46E5">Hiérarchie des clés</PanelTitle>
+          <PanelTitle icon={KeyRound} color="var(--brand)">Hiérarchie des clés</PanelTitle>
           <div style={{ fontFamily: 'monospace', fontSize: '.76rem', lineHeight: 2, color: 'var(--text-secondary)' }}>
-            <div><strong style={{ color: '#4F46E5' }}>DEK</strong> — symétrique, unique par cluster</div>
+            <div><strong style={{ color: 'var(--brand)' }}>DEK</strong> — symétrique, unique par cluster</div>
             <div style={{ paddingLeft: '14px' }}>├▶ chiffre le journal du nœud et les sauvegardes</div>
             <div style={{ paddingLeft: '14px' }}>└▶ <strong style={{ color: '#059669' }}>sealed box X25519</strong></div>
             <div style={{ paddingLeft: '28px' }}>└▶ une par serveur enrôlé</div>
@@ -293,7 +293,7 @@ export default function ArchitecturePage() {
             <div style={{ paddingLeft: '28px' }}>└▶ passphrase du gérant + 2 feuilles sur 3 (Shamir)</div>
           </div>
           <div style={{ marginTop: '14px', fontFamily: 'monospace', fontSize: '.76rem', lineHeight: 2, color: 'var(--text-secondary)' }}>
-            <div><strong style={{ color: '#4F46E5' }}>Enrôlement d'un nouveau serveur</strong> (opération humaine)</div>
+            <div><strong style={{ color: 'var(--brand)' }}>Enrôlement d'un nouveau serveur</strong> (opération humaine)</div>
             <div style={{ paddingLeft: '14px' }}>1. un administrateur génère un code dans la console d'un serveur enrôlé</div>
             <div style={{ paddingLeft: '14px' }}>2. il le saisit sur le nouveau serveur (ss-node enroler)</div>
             <div style={{ paddingLeft: '14px' }}>3. la DEK est scellée pour la clé publique du nouveau serveur</div>
@@ -325,13 +325,13 @@ export default function ArchitecturePage() {
 
         {/* Flux de données */}
         <div style={{ background: '#FFFFFF', border: '1px solid var(--border)', borderRadius: '14px', padding: '18px 20px', boxShadow: 'var(--shadow)' }}>
-          <PanelTitle icon={ArrowRightLeft} color="var(--gold)">Flux entre acteurs</PanelTitle>
+          <PanelTitle icon={ArrowRightLeft} color="var(--accent)">Flux entre acteurs</PanelTitle>
           {[
-            { tag: 'META', tagColor: '#4F46E5', label: 'Nœud PME → Éditeur', desc: 'UUID · rôle · état du quorum · santé de l\'application · chiffrement du disque' },
+            { tag: 'META', tagColor: 'var(--brand)', label: 'Nœud PME → Éditeur', desc: 'UUID · rôle · état du quorum · santé de l\'application · chiffrement du disque' },
             { tag: 'ZK', tagColor: '#059669', label: 'Nœud PME → Relais', desc: 'Annonce de topologie · sauvegardes chiffrées par la DEK' },
-            { tag: 'WAL', tagColor: 'var(--gold)', label: 'Primaire PG → Standby PG', desc: 'Réplication streaming, synchrone selon la taille du cluster' },
-            { tag: 'LAN', tagColor: 'var(--gold)', label: 'Application → sa base', desc: 'Réseau interne sans sortie · HAProxy mène toujours au primaire' },
-            { tag: 'PILE', tagColor: '#4F46E5', label: 'Éditeur → PME', desc: 'docker-compose et installeurs · images par digest · manifeste de l\'application' },
+            { tag: 'WAL', tagColor: 'var(--accent)', label: 'Primaire PG → Standby PG', desc: 'Réplication streaming, synchrone selon la taille du cluster' },
+            { tag: 'LAN', tagColor: 'var(--accent)', label: 'Application → sa base', desc: 'Réseau interne sans sortie · HAProxy mène toujours au primaire' },
+            { tag: 'PILE', tagColor: 'var(--brand)', label: 'Éditeur → PME', desc: 'docker-compose et installeurs · images par digest · manifeste de l\'application' },
           ].map((item, idx, arr) => (
             <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', padding: '8px 0', borderBottom: idx < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
               <span style={{ fontSize: '.6rem', fontWeight: 700, padding: '2px 8px', borderRadius: '20px', whiteSpace: 'nowrap', flexShrink: 0, marginTop: '2px', background: `${item.tagColor}22`, color: item.tagColor }}>
@@ -348,11 +348,11 @@ export default function ArchitecturePage() {
 
       {/* Frontière de confiance */}
       <div style={{ background: '#FFFFFF', border: '1px solid var(--border)', borderRadius: '14px', padding: '20px 24px', boxShadow: 'var(--shadow)', marginBottom: '28px' }}>
-        <PanelTitle icon={Network} color="var(--crimson)">Frontière de confiance</PanelTitle>
+        <PanelTitle icon={Network} color="var(--brand)">Frontière de confiance</PanelTitle>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '.82rem', color: 'var(--text-primary)', marginBottom: '6px' }}>
-              <Building2 size={14} color="var(--crimson)" /> Éditeur
+              <Building2 size={14} color="var(--brand)" /> Éditeur
             </div>
             <p style={{ fontSize: '.76rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               Gère comptes, licences et le catalogue des applications. Voit des métadonnées d'état — jamais les données
@@ -361,7 +361,7 @@ export default function ArchitecturePage() {
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '.82rem', color: 'var(--text-primary)', marginBottom: '6px' }}>
-              <QrCode size={14} color="#4F46E5" /> Relais
+              <QrCode size={14} color="var(--brand)" /> Relais
             </div>
             <p style={{ fontSize: '.76rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               Point de rendez-vous et stockage des sauvegardes, chiffrées avant de quitter la PME. Ne voit jamais le
@@ -383,8 +383,8 @@ export default function ArchitecturePage() {
       {/* Bandeau final */}
       <div
         style={{
-          background: 'linear-gradient(135deg, rgba(99,102,241,0.08), rgba(16,185,129,0.06))',
-          border: '1px solid rgba(99,102,241,0.2)',
+          background: 'linear-gradient(135deg, rgba(200,150,46,0.08), rgba(16,185,129,0.06))',
+          border: '1px solid rgba(200,150,46,0.2)',
           borderRadius: '14px',
           padding: '18px 24px',
           display: 'flex',
@@ -392,7 +392,7 @@ export default function ArchitecturePage() {
           gap: '14px',
         }}
       >
-        <Lock size={22} color="#4F46E5" style={{ flexShrink: 0, marginTop: '2px' }} />
+        <Lock size={22} color="var(--brand)" style={{ flexShrink: 0, marginTop: '2px' }} />
         <p style={{ fontSize: '.82rem', color: 'var(--text-secondary)', lineHeight: 1.7, margin: 0 }}>
           <strong style={{ color: 'var(--text-primary)' }}>Garantie zero-knowledge</strong> — Personne d'autre que la PME ne
           voit ses données en clair : ni l'éditeur AMANE, qui gère comptes, licences et applications ; ni le relais, qui ne

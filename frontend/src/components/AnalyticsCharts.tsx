@@ -90,14 +90,14 @@ export function GrowthChart({ tenants }: GrowthChartProps) {
                 key={item.label}
                 style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}
               >
-                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--crimson)', marginBottom: '6px' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--brand)', marginBottom: '6px' }}>
                   {item.count}
                 </span>
                 <div
                   style={{
                     width: '100%',
                     height: `${Math.max(heightPercent, item.count > 0 ? 8 : 2)}%`,
-                    background: 'linear-gradient(180deg, var(--crimson) 0%, #6E0E16 100%)',
+                    background: 'linear-gradient(180deg, var(--brand) 0%, var(--brand-dark) 100%)',
                     borderRadius: '4px 4px 0 0',
                     transition: 'height 0.4s ease-in-out',
                   }}
@@ -130,8 +130,8 @@ export function PlanDistributionChart({ licenses }: PlanDistributionChartProps) 
   const starterCount = licenses.filter((l) => l.plan === 'starter').length
 
   const plans = [
-    { label: 'Enterprise', count: enterpriseCount, percent: Math.round((enterpriseCount / total) * 100), color: 'var(--crimson)' },
-    { label: 'Pro', count: proCount, percent: Math.round((proCount / total) * 100), color: 'var(--gold)' },
+    { label: 'Enterprise', count: enterpriseCount, percent: Math.round((enterpriseCount / total) * 100), color: 'var(--brand)' },
+    { label: 'Pro', count: proCount, percent: Math.round((proCount / total) * 100), color: 'var(--accent)' },
     { label: 'Starter', count: starterCount, percent: Math.round((starterCount / total) * 100), color: '#616161' },
   ]
 

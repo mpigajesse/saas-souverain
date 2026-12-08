@@ -132,7 +132,7 @@ function NodeRow({ node, kind }: { node: ClusterNodeStatus; kind: 'primary' | 's
         }}
       />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontFamily: 'monospace', fontSize: '13px', fontWeight: 600, color: 'var(--crimson)' }}>
+        <div style={{ fontFamily: 'monospace', fontSize: '13px', fontWeight: 600, color: 'var(--brand)' }}>
           {node.device.node_addr || node.device.hostname || 'Inconnu'}
         </div>
         <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -174,7 +174,7 @@ function ClusterCard({ entry, onToggle, togglingId }: { entry: ClusterEntry; onT
       }}
     >
       <div style={{ padding: '14px 18px 12px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-        <Link to={`/tenants/${entry.tenant.id}`} style={{ fontWeight: 700, fontSize: '15px', color: 'var(--crimson)', textDecoration: 'none' }}>
+        <Link to={`/tenants/${entry.tenant.id}`} style={{ fontWeight: 700, fontSize: '15px', color: 'var(--brand)', textDecoration: 'none' }}>
           {entry.tenant.name}
         </Link>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', borderRadius: '20px', padding: '3px 10px', fontSize: '12px', fontWeight: 700, background: colors.bg, color: colors.fg }}>

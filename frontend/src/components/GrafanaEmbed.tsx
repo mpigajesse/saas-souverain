@@ -36,7 +36,7 @@ export default function GrafanaEmbed({ title, metricType, refreshRateSeconds = 3
         background: '#FFFFFF',
         borderRadius: 'var(--radius)',
         border: '1px solid var(--border)',
-        borderTop: '3px solid var(--gold)',
+        borderTop: '3px solid var(--accent)',
         padding: '18px',
         color: 'var(--text-primary)',
         boxShadow: 'var(--shadow)',
@@ -45,7 +45,7 @@ export default function GrafanaEmbed({ title, metricType, refreshRateSeconds = 3
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Activity size={15} color="var(--gold)" />
+          <Activity size={15} color="var(--accent)" />
           <h4 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{title}</h4>
         </div>
         <a
@@ -58,7 +58,7 @@ export default function GrafanaEmbed({ title, metricType, refreshRateSeconds = 3
             gap: '4px',
             fontSize: '11px',
             fontWeight: 600,
-            color: 'var(--crimson-dark)',
+            color: 'var(--brand-dark)',
             textDecoration: 'none',
           }}
         >
@@ -73,7 +73,7 @@ export default function GrafanaEmbed({ title, metricType, refreshRateSeconds = 3
       {iframeFailed ? (
         <div
           style={{
-            background: '#FAF7F4',
+            background: 'var(--content-bg)',
             border: '1px solid var(--border)',
             borderRadius: '6px',
             padding: '20px 12px',

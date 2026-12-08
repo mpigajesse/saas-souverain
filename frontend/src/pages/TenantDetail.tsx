@@ -175,7 +175,7 @@ export default function TenantDetail() {
       {/* Bandeau supérieur */}
       <div className="no-print" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
         <div style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
-          <Link to="/tenants" style={{ color: 'var(--crimson)', fontWeight: 500, textDecoration: 'none' }}>← Tenants</Link>
+          <Link to="/tenants" style={{ color: 'var(--brand)', fontWeight: 500, textDecoration: 'none' }}>← Tenants</Link>
           <span> / {tenant.name}</span>
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
@@ -275,7 +275,7 @@ export default function TenantDetail() {
               width: '48px',
               height: '48px',
               borderRadius: '50%',
-              background: 'var(--crimson)',
+              background: 'var(--brand)',
               color: '#FFFFFF',
               fontSize: '20px',
               fontWeight: 700,
@@ -311,7 +311,7 @@ export default function TenantDetail() {
           </div>
           <div>
             <div style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>Employés (postes autorisés)</div>
-            <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--crimson)' }}>{tenant.employee_count}</div>
+            <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--brand)' }}>{tenant.employee_count}</div>
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
             <div style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>Jeton d'enregistrement client</div>
@@ -319,7 +319,7 @@ export default function TenantDetail() {
               style={{
                 fontFamily: 'monospace',
                 fontSize: '13px',
-                background: '#F5EFE8',
+                background: 'var(--surface-alt)',
                 padding: '8px 12px',
                 borderRadius: '6px',
                 userSelect: 'all',
@@ -364,7 +364,7 @@ export default function TenantDetail() {
 
       {/* Licences */}
       <div style={{ marginBottom: '28px' }}>
-        <h2 style={{ borderLeft: '3px solid var(--crimson)', paddingLeft: '12px', fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>
+        <h2 style={{ borderLeft: '3px solid var(--brand)', paddingLeft: '12px', fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>
           Licences
         </h2>
         <div style={{ background: '#FFFFFF', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', overflow: 'hidden' }}>
@@ -372,7 +372,7 @@ export default function TenantDetail() {
             <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '24px' }}>Aucune licence</div>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead style={{ background: '#F5EFE8' }}>
+              <thead style={{ background: 'var(--surface-alt)' }}>
                 <tr>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--text-secondary)' }}>Offre</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--text-secondary)' }}>Sièges</th>
@@ -399,7 +399,7 @@ export default function TenantDetail() {
 
       {/* Machines / nœuds du cluster */}
       <div style={{ marginBottom: '28px' }}>
-        <h2 style={{ borderLeft: '3px solid var(--crimson)', paddingLeft: '12px', fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>
+        <h2 style={{ borderLeft: '3px solid var(--brand)', paddingLeft: '12px', fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>
           Parc machines ({devices.length} / {tenant.employee_count})
         </h2>
 
@@ -408,7 +408,7 @@ export default function TenantDetail() {
             <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '24px' }}>Aucune machine</div>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead style={{ background: '#F5EFE8' }}>
+              <thead style={{ background: 'var(--surface-alt)' }}>
                 <tr>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--text-secondary)' }}>Hostname</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', color: 'var(--text-secondary)' }}>Rôle</th>
