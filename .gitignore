@@ -73,6 +73,8 @@ Thumbs.db
 docs/*
 # Les resultats de tests sont un livrable : toujours versionnes
 !docs/tests/
+# La charte de marque est partagée avec l'équipe
+!docs/branding/
 # ... mais jamais de secret reel, meme planque dans une preuve de test
 docs/tests/**/secret-*.yml
 docs/tests/**/runtime-secrets.txt
@@ -97,3 +99,11 @@ AGENTS.md
 
 # Procédure de test du banc : contient mot de passe et jetons d'enregistrement
 PROCEDURE-TESTS.md
+
+# Campagne de viabilite : inventaire local et releves bruts (docs/tests/viabilite)
+tools/campagne/inventaire*.json
+/resultats/
+tools/campagne/resultats/
+
+# V14 : sorties brutes k6 (acquittements), volumineuses et rejouables
+tools/campagne/charge/*-ack.txt

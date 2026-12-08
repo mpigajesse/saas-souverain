@@ -80,7 +80,7 @@ export default function Layout({ children }: LayoutProps) {
   const displayName = user?.username ?? 'Utilisateur'
   const displayInitials = displayName.slice(0, 2).toUpperCase()
   const displaySubtitle = role ? ROLE_SUBTITLE[role] : ''
-  const brandName = role === 'tenant' ? user?.tenant?.name ?? displayName : 'SaaS Souverain'
+  const brandName = role === 'tenant' ? user?.tenant?.name ?? displayName : 'AMANE'
 
   const sidebarStyle: React.CSSProperties = {
     width: '240px',
@@ -97,7 +97,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const headerStyle: React.CSSProperties = {
     padding: '20px 16px',
-    borderBottom: '1px solid rgba(196,151,42,0.25)',
+    borderBottom: '1px solid rgba(200,150,46,0.25)',
     display: 'flex',
     flexDirection: 'column',
     gap: '4px',
@@ -111,7 +111,7 @@ export default function Layout({ children }: LayoutProps) {
   }
 
   const brandSubStyle: React.CSSProperties = {
-    color: 'var(--gold)',
+    color: 'var(--accent)',
     fontSize: '11px',
   }
 
@@ -164,7 +164,7 @@ export default function Layout({ children }: LayoutProps) {
     ...baseLinkStyle,
     background: 'var(--sidebar-active)',
     color: '#FFFFFF',
-    borderLeft: '3px solid var(--gold)',
+    borderLeft: '3px solid var(--accent)',
   }
 
   const hoverLinkStyle: React.CSSProperties = {
@@ -190,7 +190,7 @@ export default function Layout({ children }: LayoutProps) {
         {/* En-tête */}
         <div style={headerStyle}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '10px' }}>
-            <img src="/logoentreprise.png" alt="SaaS Souverain" style={{ height: '68px', maxWidth: '100%', objectFit: 'contain' }} />
+            <img src="/amane-symbole-clair.svg" alt="AMANE" style={{ height: '56px' }} />
           </div>
           <span style={brandNameStyle}>{brandName}</span>
           <span style={brandSubStyle}>{displaySubtitle}</span>
@@ -226,7 +226,7 @@ export default function Layout({ children }: LayoutProps) {
               <a href="http://localhost:3000" target="_blank" rel="noopener noreferrer" style={quickLinkStyle}>
                 <BarChart3 size={14} /> Grafana
               </a>
-              <a href="http://localhost:8000/admin/" target="_blank" rel="noopener noreferrer" style={quickLinkStyle}>
+              <a href="/admin/" target="_blank" rel="noopener noreferrer" style={quickLinkStyle}>
                 <Settings size={14} /> Admin Django
               </a>
             </div>
@@ -241,8 +241,8 @@ export default function Layout({ children }: LayoutProps) {
                 width: '32px',
                 height: '32px',
                 borderRadius: '50%',
-                background: 'var(--gold)',
-                color: '#2D1419',
+                background: 'var(--accent)',
+                color: 'var(--ink)',
                 fontWeight: 700,
                 fontSize: '12px',
                 display: 'flex',

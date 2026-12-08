@@ -1,0 +1,1 @@
+{"level":"warn","ts":"2026-12-04T20:46:55.827Z","caller":"etcdserver/util.go:123","msg":"failed to apply request","took":"22.427µs","request":"header:<ID:17515803258540957781 > lease_revoke:<id:4114a242ccf67106>","response":"size:30","error":"lease not found"}

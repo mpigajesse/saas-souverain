@@ -121,7 +121,7 @@ export default function TenantsPage() {
         <Link
           to="/tenants/nouveau"
           style={{
-            background: 'var(--crimson)',
+            background: 'var(--brand)',
             color: '#FFFFFF',
             border: 'none',
             padding: '10px 18px',
@@ -196,7 +196,7 @@ export default function TenantsPage() {
               </div>
             ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-                <thead style={{ background: '#F5EFE8', borderBottom: '2px solid var(--gold)' }}>
+                <thead style={{ background: 'var(--surface-alt)', borderBottom: '2px solid var(--accent)' }}>
                   <tr>
                     <th style={{ padding: '12px 16px', textAlign: 'left', color: 'var(--text-secondary)', fontSize: '11px', textTransform: 'uppercase' }}>Entreprise</th>
                     <th style={{ padding: '12px 16px', textAlign: 'left', color: 'var(--text-secondary)', fontSize: '11px', textTransform: 'uppercase' }}>Email</th>
@@ -209,7 +209,7 @@ export default function TenantsPage() {
                   {filteredTenants.map((t) => (
                     <tr key={t.id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '14px 16px' }}>
-                        <Link to={`/tenants/${t.id}`} style={{ color: 'var(--crimson)', fontWeight: 600, textDecoration: 'none' }}>
+                        <Link to={`/tenants/${t.id}`} style={{ color: 'var(--brand)', fontWeight: 600, textDecoration: 'none' }}>
                           {t.name}
                         </Link>
                       </td>

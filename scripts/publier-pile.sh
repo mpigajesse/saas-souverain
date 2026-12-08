@@ -29,6 +29,23 @@ if [ -z "${IMAGE_ORCHESTRATEUR:-}" ]; then
     IMAGE_ORCHESTRATEUR=amane-orchestrator:latest
 fi
 
+# Ce que les images publiées savent faire (étiquette de chacune, 1 si elle est
+# antérieure) : le portail n'emploie dans la pile que les options connues de toutes.
+niveau_de() {
+    local n
+    n=$(docker image inspect -f '{{index .Config.Labels "fr.amane.niveau"}}' "$1" 2>/dev/null || true)
+    case "$n" in ''|*[!0-9]*) n=1 ;; esac
+    echo "$n"
+}
+NIVEAU=$(niveau_de "$IMAGE_ORCHESTRATEUR")
+NIVEAU_NOEUD=$(niveau_de "${IMAGE_NOEUD:-ss-node:latest}")
+if [ "$NIVEAU_NOEUD" -lt "$NIVEAU" ]; then
+    echo "ATTENTION : l'image du nœud est ancienne (niveau ${NIVEAU_NOEUD}, orchestrateur ${NIVEAU})." >&2
+    echo "  Pile générée au niveau ${NIVEAU_NOEUD} : en root et sans maillage. Reconstruire" >&2
+    echo "  le nœud (spike/build-node.ps1), puis relancer ce script." >&2
+    NIVEAU=$NIVEAU_NOEUD
+fi
+
 # nom logique | image source | à tirer d'un registre public (oui/non)
 IMAGES="
 noeud|${IMAGE_NOEUD:-ss-node:latest}|non
@@ -77,7 +94,7 @@ done <<< "$IMAGES"
 
 mkdir -p "$(dirname "$SORTIE")"
 {
-    printf '{\n  "publie_le": "%s",\n  "registre": "%s",\n  "images": {\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$REGISTRE"
+    printf '{\n  "publie_le": "%s",\n  "registre": "%s",\n  "niveau": %s,\n  "images": {\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$REGISTRE" "$NIVEAU"
     premier=1
     for nom in noeud orchestrateur postgresql etcd haproxy pgadmin; do
         [ $premier = 1 ] || printf ',\n'
@@ -87,4 +104,4 @@ mkdir -p "$(dirname "$SORTIE")"
     printf '\n  }\n}\n'
 } > "$SORTIE"
 echo
-echo "Manifeste écrit : ${SORTIE}"
+echo "Manifeste écrit : ${SORTIE} (niveau ${NIVEAU})"

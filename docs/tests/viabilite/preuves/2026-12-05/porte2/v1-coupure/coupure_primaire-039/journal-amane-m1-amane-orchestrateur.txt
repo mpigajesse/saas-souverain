@@ -1,0 +1,16 @@
+{"time":"2026-12-05T09:22:11.834356126Z","level":"WARN","msg":"TLS désactivé — usage DEV uniquement, jamais en prod"}
+{"time":"2026-12-05T09:22:11.841986778Z","level":"INFO","msg":"serveur gRPC démarré","addr":":50051"}
+{"time":"2026-12-05T09:22:11.845411883Z","level":"INFO","msg":"superviseur démarré","node_id":"amane-m1","scope":"amane","heartbeat_ttl_ms":2000,"stale_confirm":2,"probe_interval_ms":500,"nodes":0}
+{"time":"2026-12-05T09:22:11.845558524Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":0}
+{"time":"2026-12-05T09:22:14.728546501Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":1}
+{"time":"2026-12-05T09:22:14.728830212Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-05T09:22:14.729928032Z","level":"INFO","msg":"secrets PostgreSQL disponibles","crees_par_cette_machine":false}
+{"time":"2026-12-05T09:22:14.834100062Z","level":"INFO","msg":"rôle et base du nœud prêts sur le primaire","role":"amane","base":"amane"}
+{"time":"2026-12-05T09:22:14.93252395Z","level":"INFO","msg":"base de l'application prête","role":"application","base":"application"}
+{"time":"2026-12-05T09:22:15.361263314Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-05T09:22:15.853019489Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":2}
+{"time":"2026-12-05T09:23:29.420242116Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m1","silence_ms":503}
+{"time":"2026-12-05T09:23:29.916268561Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m1","silence_ms":999}
+{"time":"2026-12-05T09:23:30.428238751Z","level":"WARN","msg":"garde anti partition","leader":"amane-m2","reason":"partition suspecte : heartbeat primary frais mais REST down — pas de forçage"}
+{"time":"2026-12-05T09:23:30.865933054Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m1","silence_ms":1947}
+{"time":"2026-12-05T09:23:31.222686451Z","level":"WARN","msg":"API Patroni locale lente — battement maintenu","node":"amane-m1","silence_ms":2305}

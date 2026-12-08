@@ -1,0 +1,27 @@
+{
+ "version": "v3-banc-2",
+ "graine": 1,
+ "suite": [
+  "calme"
+ ],
+ "seuils": {
+  "coupure_primaire": 5.0,
+  "isolement_primaire": 8.0,
+  "veille_primaire": 8.0,
+  "redemarrage_temoin": 2.0,
+  "rest_fige": 2.0,
+  "calme": 2.0
+ },
+ "arguments": [
+  "-i",
+  "tools/campagne/inventaire.json",
+  "lancer",
+  "calme",
+  "--duree",
+  "3600",
+  "--version",
+  "v3-banc-2",
+  "--sortie",
+  "resultats/banc/v12-calme"
+ ]
+}

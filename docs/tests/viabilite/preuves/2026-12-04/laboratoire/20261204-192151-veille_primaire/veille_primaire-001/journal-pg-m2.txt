@@ -1,0 +1,439 @@
+2026-12-04 19:21:22,445 INFO: following a different leader because i am not the healthiest node
+2026-12-04 19:21:23,405 INFO: following a different leader because i am not the healthiest node
+2026-12-04 19:21:24,446 INFO: following a different leader because i am not the healthiest node
+2026-12-04 19:21:25,403 INFO: following a different leader because i am not the healthiest node
+2026-12-04 19:21:26,002 INFO: Lock owner: pg-m1; I am pg-m2
+2026-12-04 19:21:26,005 INFO: Local timeline=1 lsn=0/3013420
+server signaled
+2026-12-04 19:21:26,061 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:27,503 INFO: Lock owner: pg-m1; I am pg-m2
+2026-12-04 19:21:27,511 INFO: Local timeline=2 lsn=0/41327B8
+2026-12-04 19:21:27,607 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:28,181 INFO: Lock owner: pg-m1; I am pg-m2
+2026-12-04 19:21:28,184 INFO: Local timeline=2 lsn=0/41327B8
+2026-12-04 19:21:28,186 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:29,681 INFO: Lock owner: pg-m1; I am pg-m2
+2026-12-04 19:21:29,686 INFO: Local timeline=2 lsn=0/41327E0
+2026-12-04 19:21:29,775 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:30,556 INFO: Lock owner: pg-m1; I am pg-m2
+2026-12-04 19:21:30,559 INFO: Local timeline=2 lsn=0/41327E0
+2026-12-04 19:21:30,601 INFO: primary_timeline=2
+2026-12-04 19:21:30,603 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:32,101 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:33,060 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:34,103 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:35,057 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:36,099 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:37,059 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:38,102 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:39,060 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:40,104 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:40,603 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:42,104 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:43,060 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:44,103 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:45,060 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:46,103 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:47,060 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:48,104 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:49,060 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:50,100 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:51,057 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:52,100 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:53,060 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:54,100 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:55,058 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:56,103 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:57,060 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:58,100 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:21:58,601 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:00,100 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:01,056 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:02,103 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:03,059 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:04,098 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:05,056 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:05,642 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:06,600 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:07,644 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:08,599 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:09,646 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:10,602 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:11,646 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:12,598 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:13,642 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:14,600 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:15,641 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:16,606 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:17,647 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:18,602 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:19,645 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:20,604 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:22,152 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:23,057 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:24,104 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:25,060 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:26,104 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:27,057 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:28,102 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:29,058 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:30,104 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:31,060 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:32,104 INFO: no action. I am (pg-m2), a secondary, and following a leader (pg-m1)
+2026-12-04 19:22:32,782 INFO: received failover request with leader=None candidate=pg-m2 scheduled_at=None
+2026-12-04 19:22:32,791 INFO: Got response from pg-m2 http://10.77.0.22:8008/patroni: {"state": "running", "postmaster_start_time": "2026-12-04 19:19:27.470378+00:00", "role": "replica", "server_version": 170005, "xlog": {"received_location": 68511128, "replayed_location": 68511128, "replayed_timestamp": "2026-12-04 19:22:21.315871+00:00", "paused": false}, "sync_standby": true, "timeline": 2, "replication_state": "streaming", "cluster_unlocked": true, "dcs_last_seen": 1796412152, "database_system_identifier": "7715530368785748035", "patroni": {"version": "4.0.4", "scope": "amane-lab", "name": "pg-m2"}}
+2026-12-04 19:22:34,790 WARNING: Request failed to pg-m1: GET http://10.77.0.12:8008/patroni (HTTPConnectionPool(host='10.77.0.12', port=8008): Max retries exceeded with url: /patroni (Caused by ReadTimeoutError("HTTPConnectionPool(host='10.77.0.12', port=8008): Read timed out. (read timeout=2)")))
+2026-12-04 19:22:34,886 WARNING: Could not activate Linux watchdog device: Can't open watchdog device: [Errno 2] No such file or directory: '/dev/watchdog'
+2026-12-04 19:22:34,975 INFO: promoted self to leader by acquiring session lock
+server promoting
+2026-12-04 19:22:34,976 WARNING: Loop time exceeded, rescheduling immediately.
+2026-12-04 19:22:34,977 INFO: Lock owner: pg-m2; I am pg-m2
+2026-12-04 19:22:35,067 INFO: updated leader lock during promote
+DO
+NOTICE:  role "admin" has already been granted membership in role "cron_admin" by role "postgres"
+GRANT ROLE
+DO
+DO
+NOTICE:  extension "pg_auth_mon" already exists, skipping
+CREATE EXTENSION
+NOTICE:  version "1.1" of extension "pg_auth_mon" is already installed
+ALTER EXTENSION
+GRANT
+NOTICE:  extension "pg_cron" already exists, skipping
+CREATE EXTENSION
+DO
+NOTICE:  version "1.6" of extension "pg_cron" is already installed
+ALTER EXTENSION
+ALTER POLICY
+REVOKE
+GRANT
+REVOKE
+GRANT
+ALTER POLICY
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+REVOKE
+GRANT
+NOTICE:  extension "file_fdw" already exists, skipping
+CREATE EXTENSION
+DO
+NOTICE:  relation "postgres_log" already exists, skipping
+CREATE TABLE
+GRANT
+NOTICE:  column "backend_type" of relation "postgres_log" already exists, skipping
+ALTER TABLE
+NOTICE:  column "leader_pid" of relation "postgres_log" already exists, skipping
+ALTER TABLE
+NOTICE:  column "query_id" of relation "postgres_log" already exists, skipping
+ALTER TABLE
+DO
+NOTICE:  relation "postgres_log_0" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_1" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_2" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_3" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_4" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+2026-12-04 19:22:35,068 INFO: Lock owner: pg-m2; I am pg-m2
+2026-12-04 19:22:35,154 INFO: updated leader lock during promote
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_5" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_6" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+NOTICE:  relation "postgres_log_7" already exists, skipping
+CREATE FOREIGN TABLE
+GRANT
+CREATE VIEW
+ALTER VIEW
+GRANT
+RESET
+SET
+NOTICE:  drop cascades to 7 other objects
+DETAIL:  drop cascades to type zmon_utils.system_information
+drop cascades to function zmon_utils.get_database_cluster_information()
+drop cascades to function zmon_utils.get_database_cluster_system_information()
+drop cascades to function zmon_utils.get_last_status_active_cronjobs()
+drop cascades to view zmon_utils.last_status_active_cronjobs
+drop cascades to function zmon_utils.get_replay_lag()
+drop cascades to view zmon_utils.replay_lag
+DROP SCHEMA
+NOTICE:  extension "plpython3u" already exists, skipping
+DO
+NOTICE:  language "plpythonu" does not exist, skipping
+DROP LANGUAGE
+NOTICE:  function plpython_call_handler() does not exist, skipping
+DROP FUNCTION
+NOTICE:  function plpython_inline_handler(internal) does not exist, skipping
+DROP FUNCTION
+NOTICE:  function plpython_validator(oid) does not exist, skipping
+DROP FUNCTION
+CREATE SCHEMA
+GRANT
+SET
+CREATE TYPE
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+CREATE VIEW
+REVOKE
+GRANT
+CREATE FUNCTION
+CREATE VIEW
+REVOKE
+REVOKE
+GRANT
+GRANT
+You are now connected to database "postgres" as user "postgres".
+NOTICE:  schema "user_management" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+GRANT
+RESET
+NOTICE:  extension "pg_stat_statements" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "pg_stat_kcache" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "set_user" already exists, skipping
+CREATE EXTENSION
+NOTICE:  version "4.1.0" of extension "set_user" is already installed
+ALTER EXTENSION
+GRANT
+GRANT
+GRANT
+NOTICE:  schema "metric_helpers" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+REVOKE
+GRANT
+REVOKE
+GRANT
+RESET
+You are now connected to database "template1" as user "postgres".
+NOTICE:  schema "user_management" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+COMMENT
+GRANT
+RESET
+NOTICE:  extension "pg_stat_statements" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "pg_stat_kcache" already exists, skipping
+CREATE EXTENSION
+NOTICE:  extension "set_user" already exists, skipping
+CREATE EXTENSION
+NOTICE:  version "4.1.0" of extension "set_user" is already installed
+ALTER EXTENSION
+GRANT
+GRANT
+GRANT
+NOTICE:  schema "metric_helpers" already exists, skipping
+CREATE SCHEMA
+GRANT
+SET
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+CREATE FUNCTION
+CREATE VIEW
+REVOKE
+GRANT
+REVOKE
+GRANT
+RESET
+2026-12-04 19:22:36,069 INFO: Lock owner: pg-m2; I am pg-m2
+2026-12-04 19:22:36,159 WARNING: manual failover: I am already the leader, no need to failover
+2026-12-04 19:22:36,159 INFO: Cleaning up failover key
+2026-12-04 19:22:36,293 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:36,427 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:37,429 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:38,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:39,425 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:40,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:41,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:42,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:43,429 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:44,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:45,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:46,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:47,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:48,429 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:49,434 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:50,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:51,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:52,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:53,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:54,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:55,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:56,429 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:57,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:58,427 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:22:59,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:00,427 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:01,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:02,424 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:03,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:04,426 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:05,429 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:06,426 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:07,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:08,429 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:09,432 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:10,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:11,428 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:12,427 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:13,429 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:14,432 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:15,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:16,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:17,433 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:18,430 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:19,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:20,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:21,431 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:22,423 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:23.251 UTC [42] LOG Starting pgqd 3.5
+2026-12-04 19:23:23.251 UTC [42] LOG auto-detecting dbs ...
+2026-12-04 19:23:23,424 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:24,423 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:25,425 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:26,429 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:27,294 INFO: Lock owner: pg-m2; I am pg-m2
+2026-12-04 19:23:27,385 INFO: Assigning synchronous standby status to ['pg-m1']
+server signaled
+2026-12-04 19:23:29,542 INFO: Synchronous standby status assigned to ['pg-m1']
+2026-12-04 19:23:29,631 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:29,632 WARNING: Loop time exceeded, rescheduling immediately.
+2026-12-04 19:23:29,766 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:30,761 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:31,765 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:32,766 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:33,761 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:34,765 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:35,763 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:36,765 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:37,764 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:38,761 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:39,763 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:40,762 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:41,761 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:42,760 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:43,762 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:44,767 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:45,763 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:46,768 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:47,765 INFO: no action. I am (pg-m2), the leader with the lock
+2026-12-04 19:23:48,760 INFO: no action. I am (pg-m2), the leader with the lock

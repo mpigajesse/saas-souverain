@@ -245,7 +245,7 @@ export default function ApplicationsPage() {
           onClick={openCreate}
           disabled={loading}
           style={{
-            background: 'var(--crimson)',
+            background: 'var(--brand)',
             color: '#FFFFFF',
             border: 'none',
             borderRadius: '6px',
@@ -340,7 +340,7 @@ export default function ApplicationsPage() {
             </div>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-              <thead style={{ background: '#F5EFE8', borderBottom: '2px solid var(--gold)' }}>
+              <thead style={{ background: 'var(--surface-alt)', borderBottom: '2px solid var(--accent)' }}>
                 <tr>
                   <th style={thStyle}>Application</th>
                   <th style={thStyle}>Éditeur</th>
@@ -377,7 +377,7 @@ export default function ApplicationsPage() {
                           )}
                           {app.statut !== 'retiree' && (
                             <button onClick={() => openEdit(app)} title="Modifier la fiche"
-                              style={boutonLigne('#F5EFE8', 'var(--text-primary)', 'var(--border)', false)}>
+                              style={boutonLigne('var(--surface-alt)', 'var(--text-primary)', 'var(--border)', false)}>
                               <Pencil size={12} /> Modifier
                             </button>
                           )}
@@ -497,7 +497,7 @@ export default function ApplicationsPage() {
                   style={{
                     flex: 1,
                     padding: '10px',
-                    background: submitting ? '#C46A72' : 'var(--crimson)',
+                    background: submitting ? 'var(--brand-disabled)' : 'var(--brand)',
                     color: '#FFF',
                     border: 'none',
                     borderRadius: '6px',

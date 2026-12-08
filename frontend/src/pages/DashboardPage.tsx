@@ -124,7 +124,7 @@ export default function DashboardPage() {
       <div style={{ marginBottom: '28px' }}>
         <h1 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-primary)' }}>Tableau de bord</h1>
         <p style={{ color: 'var(--text-secondary)', marginTop: '4px' }}>
-          Vue d'ensemble de la plateforme SaaS Souverain
+          Vue d'ensemble de la plateforme AMANE
         </p>
       </div>
 
@@ -139,14 +139,14 @@ export default function DashboardPage() {
               label="Tenants enregistrés"
               value={data.stats.total_tenants}
               subLabel="entreprises clientes"
-              accentColor="var(--crimson)"
+              accentColor="var(--brand)"
             />
             <StatCard
               icon={KeyRound}
               label="Licences actives"
               value={data.stats.active_licenses}
               subLabel="abonnements en cours"
-              accentColor="var(--gold)"
+              accentColor="var(--accent)"
             />
             <StatCard
               icon={MonitorSmartphone}
@@ -161,7 +161,7 @@ export default function DashboardPage() {
                 label="Licences expirées"
                 value={data.stats.licences_expirees}
                 subLabel="application(s) en lecture seule"
-                accentColor="var(--crimson)"
+                accentColor="var(--brand)"
                 background="#FFF5F5"
               />
             )}
@@ -180,7 +180,7 @@ export default function DashboardPage() {
                 label="Hors conformité"
                 value={data.stats.tenants_over_limit}
                 subLabel="tenant(s) dépassant leur licence"
-                accentColor="var(--crimson)"
+                accentColor="var(--brand)"
                 background="#FFF5F5"
               />
             )}
@@ -197,7 +197,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-                <thead style={{ background: '#F5EFE8' }}>
+                <thead style={{ background: 'var(--surface-alt)' }}>
                   <tr>
                     <th style={{ padding: '12px 16px', textAlign: 'left', color: 'var(--text-secondary)', fontSize: '11px', textTransform: 'uppercase' }}>Entreprise</th>
                     <th style={{ padding: '12px 16px', textAlign: 'left', color: 'var(--text-secondary)', fontSize: '11px', textTransform: 'uppercase' }}>Email</th>
@@ -209,7 +209,7 @@ export default function DashboardPage() {
                   {data.recent_tenants.map((tenant) => (
                     <tr key={tenant.id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '14px 16px' }}>
-                        <Link to={`/tenants/${tenant.id}`} style={{ color: 'var(--crimson)', fontWeight: 600, textDecoration: 'none' }}>
+                        <Link to={`/tenants/${tenant.id}`} style={{ color: 'var(--brand)', fontWeight: 600, textDecoration: 'none' }}>
                           {tenant.name}
                         </Link>
                       </td>

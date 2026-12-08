@@ -1,0 +1,35 @@
+{
+ "version": "fd47914",
+ "graine": 1,
+ "suite": [
+  "extinction_decalee",
+  "extinction_decalee",
+  "extinction_decalee",
+  "extinction_decalee",
+  "extinction_decalee"
+ ],
+ "seuils": {
+  "coupure_primaire": 5.0,
+  "isolement_primaire": 8.0,
+  "veille_primaire": 8.0,
+  "redemarrage_temoin": 2.0,
+  "rest_fige": 2.0,
+  "calme": 2.0
+ },
+ "arguments": [
+  "-i",
+  "tools/campagne/inventaire.ha-lab.json",
+  "lancer",
+  "extinction_decalee",
+  "--passages",
+  "5",
+  "--attente",
+  "25",
+  "--observation",
+  "90",
+  "--version",
+  "fd47914",
+  "--sortie",
+  "resultats/labo"
+ ]
+}

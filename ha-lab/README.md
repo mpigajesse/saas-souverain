@@ -24,6 +24,10 @@ bash ha-lab/chaos.sh temoin     # 2 PostgreSQL + témoin etcd
 bash ha-lab/chaos.sh trois-pg   # 3 PostgreSQL, synchrone strict
 ```
 
+`LAB_DECOUVRIR=true` fait découvrir les membres dans etcd, comme la pile PME. Pour
+répéter les pannes et recompter chaque écriture : `tools/campagne/campagne.py`
+(`docs/tests/viabilite/`).
+
 Chaque topologie est recréée à neuf (`docker compose down -v`). Le script
 termine par un bilan et rend le nombre de scénarios en échec.
 
@@ -34,6 +38,8 @@ termine par un bilan et rend le nombre de scénarios en échec.
 | Isolement réseau du primaire | Le primaire isolé n'acquitte plus aucune écriture et se rétrograde seul ; une écriture non acquittée n'apparaît jamais dans le cluster |
 | Perte du standby (non strict) | Les écritures reprennent, le cluster passe en asynchrone |
 | Isolement du témoin etcd | Rien ne change |
+| Réplique en retard revenue seule (`replique_en_retard`) | Une réplique périmée n'est jamais promue : aucune écriture acquittée perdue (ADR-006, décision 4) |
+| API REST figée 1,5 s (`rest_lent`) | Un primaire sain mais lent ne provoque pas de bascule (ADR-006, décision 5) |
 | Partition minoritaire d'un standby | Aucune promotion côté minorité |
 | Blocage strict sans standby | Aucune écriture acquittée sans standby synchrone |
 

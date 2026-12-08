@@ -155,7 +155,7 @@ export default function DevicesPage() {
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '960px' }}>
-                <thead style={{ background: '#F5EFE8', borderBottom: '2px solid var(--gold)' }}>
+                <thead style={{ background: 'var(--surface-alt)', borderBottom: '2px solid var(--accent)' }}>
                   <tr>
                     <th style={{ padding: '12px 16px', textAlign: 'left', color: 'var(--text-secondary)', fontSize: '11px', textTransform: 'uppercase' }}>Tenant</th>
                     <th style={{ padding: '12px 16px', textAlign: 'left', color: 'var(--text-secondary)', fontSize: '11px', textTransform: 'uppercase' }}>Hostname</th>
@@ -175,7 +175,7 @@ export default function DevicesPage() {
                     return (
                       <tr key={dev.id} style={{ borderBottom: '1px solid var(--border)' }}>
                         <td style={{ padding: '12px 16px' }}>
-                          <Link to={`/tenants/${dev.tenant}`} style={{ color: 'var(--crimson)', fontWeight: 600, textDecoration: 'none' }}>
+                          <Link to={`/tenants/${dev.tenant}`} style={{ color: 'var(--brand)', fontWeight: 600, textDecoration: 'none' }}>
                             {dev.tenant_name || '—'}
                           </Link>
                         </td>

@@ -67,6 +67,22 @@ class Device(models.Model):
         ],
         help_text='Récupération de la DEK : configurée, reportée, absente, ou cluster réinstallé à récupérer',
     )
+    # S3d (ADR-014) : HTTPS de ce serveur, pour proposer le bon lien à la PME.
+    # Ni l'autorité ni son empreinte ne passent par le portail : l'éditeur ne
+    # doit pas pouvoir en faire accepter une autre aux postes.
+    etat_https = models.CharField(
+        max_length=10, blank=True,
+        choices=[
+            ('transition', 'HTTP et HTTPS'),
+            ('seul', 'HTTPS seul'),
+            ('a_enroler', 'Serveur à enrôler'),
+            ('erreur', 'Certificat indisponible'),
+        ],
+        help_text='HTTPS de ce serveur, annoncé par le nœud',
+    )
+    console_port = models.PositiveIntegerField(
+        null=True, blank=True, help_text="Port de la console d'administration du nœud",
+    )
     last_failover_at = models.DateTimeField(
         null=True, blank=True,
         help_text='Dernier failover automatique détecté sur ce nœud',
@@ -129,3 +145,22 @@ class ReservationAmorcage(models.Model):
 
     def __str__(self) -> str:
         return f"{self.hostname or self.adresse} ({self.tenant.name})"
+
+
+class AnnonceMaillage(models.Model):
+    """Annonce d'une machine dans le maillage WireGuard de son cluster (F2b) :
+    texte opaque pour l'éditeur, scellé par le code de cluster de la PME
+    (`devices/api_maillage.py`). L'ordre des identifiants fait foi."""
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name='annonces_maillage')
+    cle = models.CharField(max_length=44, help_text='Clé publique WireGuard de la machine')
+    annonce = models.TextField()
+    publiee_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+        constraints = [
+            models.UniqueConstraint(fields=['tenant', 'cle'], name='annonce_maillage_unique_par_machine'),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.cle[:8]}… ({self.tenant.name})'

@@ -119,7 +119,7 @@ export default function TenantFormPage() {
   return (
     <div>
       <div style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '18px' }}>
-        <Link to="/tenants" style={{ color: 'var(--crimson)', fontWeight: 500, textDecoration: 'none' }}>← Tenants</Link>
+        <Link to="/tenants" style={{ color: 'var(--brand)', fontWeight: 500, textDecoration: 'none' }}>← Tenants</Link>
         {tenantName && <span> / {tenantName}</span>}
         <span> / {action}</span>
       </div>
@@ -286,7 +286,7 @@ export default function TenantFormPage() {
                   justifyContent: 'center',
                   gap: '8px',
                   padding: '10px 20px',
-                  background: submitting ? '#C46A72' : 'var(--crimson)',
+                  background: submitting ? 'var(--brand-disabled)' : 'var(--brand)',
                   color: '#FFF',
                   border: 'none',
                   borderRadius: '6px',

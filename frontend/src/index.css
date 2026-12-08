@@ -1,23 +1,29 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* Charte AMANE (docs/branding/CHARTE-AMANE.md).
+   Le rouge est réservé aux alertes : la marque est bleue, l'or est un accent décoratif. */
 :root {
-  --crimson: #A01520;
-  --crimson-dark: #6E0E16;
-  --gold: #C4972A;
-  --gold-light: #E8B84B;
-  --sidebar-bg: #1A0608;
-  --sidebar-hover: #2E0C10;
-  --sidebar-active: #A01520;
-  --content-bg: #FAF7F4;
+  --brand: #14507A;           /* Bleu souverain : actions, liens, titres */
+  --brand-dark: #0C3553;
+  --brand-disabled: #7FA3BF;  /* bouton principal pendant un envoi */
+  --accent: #C8962E;          /* Or sable : filets, icônes, pastilles (jamais du texte sur fond clair) */
+  --accent-light: #E3B955;
+  --accent-dark: #8A6518;     /* or lisible sur fond clair */
+  --ink: #0A1B2A;             /* Encre : fond de la barre latérale et de la connexion */
+  --sidebar-bg: #0A1B2A;
+  --sidebar-hover: #12304A;
+  --sidebar-active: #14507A;
+  --content-bg: #F4F6F9;
   --surface: #FFFFFF;
-  --border: #E8E0D8;
-  --text-primary: #1C1008;
-  --text-secondary: #6B5C4E;
-  --text-muted: #9E8E80;
+  --surface-alt: #EAF0F5;     /* en-têtes de tableau, blocs de code */
+  --border: #DCE3EA;
+  --text-primary: #0E1A25;
+  --text-secondary: #4A5B6B;
+  --text-muted: #8494A4;
   --success: #2A7A3B;
   --danger: #B01520;
   --radius: 8px;
-  --shadow: 0 1px 3px rgba(28,16,8,0.10), 0 4px 16px rgba(28,16,8,0.06);
+  --shadow: 0 1px 3px rgba(10,27,42,0.10), 0 4px 16px rgba(10,27,42,0.06);
 }
 
 body {

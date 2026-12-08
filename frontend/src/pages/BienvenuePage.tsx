@@ -99,7 +99,7 @@ function StepCard({ number, title, children }: { number: number; title: string; 
           width: '40px',
           height: '40px',
           minWidth: '40px',
-          background: 'var(--gold)',
+          background: 'var(--accent)',
           color: '#fff',
           borderRadius: '50%',
           display: 'flex',
@@ -160,7 +160,7 @@ export default function BienvenuePage() {
     <div style={{ maxWidth: '760px', margin: '0 auto' }}>
       <div style={{ marginBottom: '28px' }}>
         <h1 style={{ fontSize: '1.6rem', fontWeight: 800, marginBottom: '6px', color: 'var(--text-primary)' }}>
-          Bienvenue, <span style={{ color: 'var(--crimson)' }}>{tenant.name}</span> !
+          Bienvenue, <span style={{ color: 'var(--brand)' }}>{tenant.name}</span> !
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>
           Votre espace est prêt. Installez le logiciel en 3 étapes.
@@ -200,8 +200,8 @@ export default function BienvenuePage() {
             fontSize: '0.9rem',
             marginBottom: '24px',
             background: '#FEE8E8',
-            color: 'var(--crimson)',
-            border: '1px solid var(--crimson)',
+            color: 'var(--brand)',
+            border: '1px solid var(--brand)',
             borderRadius: '8px',
             padding: '10px 14px',
           }}
@@ -226,9 +226,9 @@ export default function BienvenuePage() {
               alignItems: 'center',
               gap: '10px',
               padding: '14px 22px',
-              border: '2px solid var(--crimson)',
+              border: '2px solid var(--brand)',
               borderRadius: '10px',
-              background: 'var(--crimson)',
+              background: 'var(--brand)',
               color: '#fff',
               fontSize: '0.92rem',
               fontWeight: 600,
@@ -301,7 +301,7 @@ export default function BienvenuePage() {
           </a>
         </div>
 
-        <div style={{ background: '#F5EFE8', border: '1px solid var(--border)', borderRadius: '8px', padding: '14px 18px' }}>
+        <div style={{ background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '8px', padding: '14px 18px' }}>
           <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '10px' }}>
             Ces identifiants sont intégrés dans l'installateur. Conservez-les comme référence.
           </p>
@@ -310,7 +310,7 @@ export default function BienvenuePage() {
               <div style={{ fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text-muted)', marginBottom: '4px' }}>
                 Token d'enregistrement
               </div>
-              <div style={{ background: '#F5EFE8', padding: '10px 14px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '0.78rem', wordBreak: 'break-all' }}>
+              <div style={{ background: 'var(--surface-alt)', padding: '10px 14px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '0.78rem', wordBreak: 'break-all' }}>
                 {registrationToken ?? 'Non disponible'}
               </div>
             </div>
@@ -318,7 +318,7 @@ export default function BienvenuePage() {
               <div style={{ fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text-muted)', marginBottom: '4px' }}>
                 ID tenant
               </div>
-              <div style={{ background: '#F5EFE8', padding: '10px 14px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '0.78rem', wordBreak: 'break-all' }}>
+              <div style={{ background: 'var(--surface-alt)', padding: '10px 14px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '0.78rem', wordBreak: 'break-all' }}>
                 {tenant.id}
               </div>
             </div>
@@ -366,7 +366,7 @@ export default function BienvenuePage() {
             borderRadius: '20px',
             fontWeight: 600,
             fontSize: '0.9rem',
-            background: active_devices === 0 ? '#FFF3CD' : parcComplete ? 'var(--crimson)' : '#D1E7DD',
+            background: active_devices === 0 ? '#FFF3CD' : parcComplete ? 'var(--brand)' : '#D1E7DD',
             color: active_devices === 0 ? '#856404' : parcComplete ? '#fff' : '#0A5C36',
           }}
         >
@@ -415,7 +415,7 @@ export default function BienvenuePage() {
                 fontSize: '13px',
                 fontWeight: 600,
                 border: 'none',
-                background: 'var(--crimson)',
+                background: 'var(--brand)',
                 color: '#fff',
                 textDecoration: 'none',
               }}

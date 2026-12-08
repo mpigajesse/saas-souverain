@@ -12,6 +12,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::{AppState, User};
+use crate::ecoute::Canal;
 
 // ── HTML escaping ─────────────────────────────────────────────────────────────
 
@@ -165,6 +166,7 @@ pub(crate) fn layout(title: &str, active: &str, user: &User, tenant: &str, conte
     let ua = if active == "utilisateurs" { "active" } else { "" };
     let ea = if active == "enrolement" { "active" } else { "" };
     let ra = if active == "recuperation" { "active" } else { "" };
+    let ha = if active == "https" { "active" } else { "" };
 
     let admin_section = if is_admin {
         format!(
@@ -195,11 +197,18 @@ pub(crate) fn layout(title: &str, active: &str, user: &User, tenant: &str, conte
       </svg>
       Récupération
     </a>
+    <a href="/amane/admin/https" class="{ha}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+      HTTPS
+    </a>
   </nav>"#,
             ca = ca,
             ua = ua,
             ea = ea,
             ra = ra,
+            ha = ha,
         )
     } else {
         String::new()
@@ -272,7 +281,8 @@ async fn primary_web_url(state: &Arc<AppState>) -> Option<String> {
     .await
     .ok()
     .flatten();
-    host.map(|h| format!("http://{}:{}/amane/login", h, state.web_port))
+    let schema = if state.https.pret() { "https" } else { "http" };
+    host.map(|h| format!("{schema}://{h}:{}/amane/login", state.ports.de_la_console()))
 }
 
 fn standby_html(tenant: &str, primary_url: Option<&str>) -> String {
@@ -386,6 +396,7 @@ pub struct LoginForm {
 
 pub async fn login_post(
     State(state): State<Arc<AppState>>,
+    Extension(canal): Extension<Canal>,
     Form(f): Form<LoginForm>,
 ) -> Response {
     let is_standby = sqlx::query_scalar::<_, bool>("SELECT pg_is_in_recovery()")
@@ -411,9 +422,9 @@ pub async fn login_post(
             } else {
                 "/amane/admin"
             };
-            match super::create_session(&state.pool, user.id).await {
+            match super::create_session(&state.pool, user.id, canal).await {
                 Ok(sid) => (
-                    [(header::SET_COOKIE, super::session_cookie_set(sid))],
+                    [(header::SET_COOKIE, super::session_cookie_set(sid, canal))],
                     Redirect::to(redirect_to),
                 )
                     .into_response(),
@@ -436,6 +447,7 @@ pub async fn login_post(
 // On expired session the middleware already redirects to /login, so no special case needed.
 pub async fn logout(
     State(state): State<Arc<AppState>>,
+    Extension(canal): Extension<Canal>,
     Extension(user): Extension<User>,
 ) -> Response {
     // Delete all sessions for this user (logs out all devices)
@@ -445,15 +457,187 @@ pub async fn logout(
         .await;
 
     (
-        [(header::SET_COOKIE, super::session_cookie_clear())],
+        [(header::SET_COOKIE, super::session_cookie_clear(canal))],
         Redirect::to("/amane/login"),
     )
         .into_response()
 }
 
+// ── HTTPS du cluster (S3d, ADR-014) ───────────────────────────────────────────
+
+/// Page publique d'import de l'autorité sur un poste. Servie aussi en HTTP, elle
+/// est falsifiable : c'est la comparaison de l'empreinte qui fait foi.
+pub async fn certificat_page(State(state): State<Arc<AppState>>) -> Response {
+    let Some(autorite) = state.https.autorite() else {
+        return autorite_indisponible();
+    };
+    let tenant = esc(&state.tenant_name);
+    let empreinte = crate::autorite::empreinte(&autorite);
+    Html(format!(
+        r#"<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Connexion chiffrée — {tenant}</title>
+<style>{CSS}
+body{{display:block;padding:32px 18px}}
+.imp{{max-width:760px;margin:0 auto}} .imp h2{{font-size:1rem;margin:0 0 8px}} .imp li{{margin:6px 0 6px 20px;line-height:1.55}}
+.imp pre{{background:#F3F4F6;padding:10px 12px;border-radius:8px;white-space:pre-wrap;word-break:break-all;margin:6px 0}}</style></head>
+<body><div class="imp">
+<div class="page-title">Activer la connexion chiffrée sur ce poste</div>
+<div class="page-sub">{tenant} — à faire une seule fois par poste</div>
+
+<div class="cluster-card"><h2>1. Télécharger le certificat</h2>
+<a class="btn btn-p" href="/amane/autorite.crt">Télécharger autorite-amane.crt</a></div>
+
+<div class="cluster-card"><h2>2. Vérifier son empreinte — ne sautez pas cette étape</h2>
+<p>Demandez l'empreinte à votre administrateur, qui la lit dans sa console ou sur le serveur
+  (<span class="mono">docker exec ss-node ss-node autorite</span>). Elle doit être identique à :</p>
+<pre class="mono">{empreinte}</pre>
+<p>Sous Windows, celle du fichier téléchargé s'affiche avec :</p>
+<pre class="mono">certutil -hashfile autorite-amane.crt SHA256</pre>
+<p><strong>Si elles diffèrent, n'installez pas le certificat</strong> et prévenez l'administrateur.</p></div>
+
+<div class="cluster-card"><h2>3. L'installer</h2><ul>
+<li><strong>Windows</strong> (Edge, Chrome, Firefox), dans une invite de commandes administrateur :
+  <pre class="mono">certutil -addstore Root autorite-amane.crt</pre></li>
+<li><strong>Parc avec un domaine Windows</strong> : stratégie de groupe, Configuration ordinateur › Paramètres Windows ›
+  Paramètres de sécurité › Stratégies de clé publique › Autorités de certification racines de confiance.</li>
+<li><strong>macOS</strong> : ouvrir le fichier, l'ajouter au trousseau Système, puis le régler sur « Toujours approuver ».</li>
+<li><strong>Linux</strong> : dans le navigateur, Paramètres › Certificats › Autorités › Importer.</li>
+<li><strong>Android</strong> : Paramètres › Sécurité › Installer un certificat › Certificat CA.</li>
+<li><strong>iPhone, iPad</strong> : installer le profil, puis Réglages › Général › Informations ›
+  Réglages de confiance des certificats.</li>
+</ul></div>
+
+<div class="cluster-card"><h2>4. Changer ses favoris</h2>
+<p>Rouvrez le navigateur et remplacez <span class="mono">http://</span> par <span class="mono">https://</span> dans l'adresse
+  de l'application. Aucune alerte ne doit s'afficher.</p>
+<p style="margin-top:8px;color:var(--mu);font-size:.83rem">Utilisez l'adresse IP du serveur ou
+  <span class="mono">nom-du-serveur.local</span>. Ce certificat ne vaut que pour le réseau local : il ne permet
+  d'imiter aucun site d'Internet.</p></div>
+</div></body></html>"#
+    ))
+    .into_response()
+}
+
+/// Certificat public au format DER : son empreinte SHA-256 est celle du fichier.
+pub async fn certificat_telecharger(State(state): State<Arc<AppState>>) -> Response {
+    match state.https.autorite() {
+        Some(autorite) => (
+            [
+                (header::CONTENT_TYPE, "application/x-x509-ca-cert"),
+                (header::CONTENT_DISPOSITION, "attachment; filename=\"autorite-amane.crt\""),
+            ],
+            autorite,
+        )
+            .into_response(),
+        None => autorite_indisponible(),
+    }
+}
+
+fn autorite_indisponible() -> Response {
+    (
+        axum::http::StatusCode::SERVICE_UNAVAILABLE,
+        Html(
+            "<!DOCTYPE html><meta charset=\"UTF-8\"><p>Certificat indisponible sur ce serveur : \
+             ouvrez cette page sur un serveur enrôlé.</p>",
+        ),
+    )
+        .into_response()
+}
+
+async fn page_https(state: &AppState, erreur: Option<&str>) -> String {
+    let erreur = erreur.map(|e| format!(r#"<div class="err-bar">{}</div>"#, esc(e))).unwrap_or_default();
+    let (adresse, empreinte) = adresse_et_empreinte(state);
+    let (statut, formulaire) = match crate::autorite::https_seul(&state.pool).await {
+        Err(_) => ("<p>Réglage illisible : la base ne répond pas.</p>".to_string(), ""),
+        Ok(Some((par, le))) => (
+            format!(
+                r#"<p style="color:#065F46;font-weight:700">✓ HTTPS seul, activé le {} par {}</p>
+<p style="margin-top:8px">Une adresse en <span class="mono">http://</span> est renvoyée vers <span class="mono">https://</span>.
+  Un serveur non enrôlé n'affiche que « Serveur à enrôler ».</p>"#,
+                le.format("%d/%m/%Y"),
+                esc(&par)
+            ),
+            r#"<form method="post" action="/amane/admin/https" style="margin-top:14px">
+  <input type="hidden" name="seul" value="non">
+  <button type="submit" class="btn btn-d">Accepter de nouveau HTTP</button></form>"#,
+        ),
+        Ok(None) => (
+            r#"<p style="color:#92400E;font-weight:700">⚠ L'application répond encore en HTTP</p>
+<p style="margin-top:8px">Les données et les mots de passe des employés qui l'utilisent en <span class="mono">http://</span>
+  sont lisibles sur le réseau. Activez « HTTPS seul » quand <strong>tous les postes</strong> ont importé le certificat :
+  les autres verraient une alerte de sécurité.</p>"#
+                .to_string(),
+            r#"<form method="post" action="/amane/admin/https" style="margin-top:14px">
+  <input type="hidden" name="seul" value="oui">
+  <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px;font-weight:400">
+    <input type="checkbox" required style="width:auto"> Tous les postes ont importé le certificat, et tous les serveurs sont enrôlés</label>
+  <button type="submit" class="btn btn-p">Activer HTTPS seul</button></form>"#,
+        ),
+    };
+    format!(
+        r#"<div class="page-title">HTTPS</div>
+<div class="page-sub">Connexion chiffrée entre les postes et les serveurs de la PME</div>
+{erreur}<div class="cluster-card">{statut}{formulaire}</div>
+<div class="cluster-card"><div class="pt" style="margin-bottom:8px">Importer le certificat sur les postes</div>
+<p>À ouvrir sur chaque poste :</p>
+<p class="mono" style="margin:8px 0">http://{adresse}:{port}/amane/certificat</p>
+<p>Empreinte à donner aux employés par un autre moyen que cette page (de vive voix, sur papier) :</p>
+<pre class="mono" style="background:#F3F4F6;padding:12px;border-radius:8px;margin-top:8px;white-space:pre-wrap;word-break:break-all">{empreinte}</pre></div>"#,
+        port = state.ports.de_la_console(),
+    )
+}
+
+/// Adresse de ce serveur et empreinte de l'autorité, à recopier ailleurs.
+fn adresse_et_empreinte(state: &AppState) -> (String, String) {
+    (
+        esc(&state.https.adresse().unwrap_or_else(|| "ADRESSE-DE-CE-SERVEUR".into())),
+        state.https.autorite().map(|a| crate::autorite::empreinte(&a)).unwrap_or_default(),
+    )
+}
+
+pub async fn https_page(State(state): State<Arc<AppState>>, Extension(user): Extension<User>) -> Html<String> {
+    let content = page_https(&state, None).await;
+    Html(layout("HTTPS", "https", &user, &state.tenant_name, &content))
+}
+
+#[derive(Deserialize)]
+pub struct HttpsForm {
+    pub seul: String,
+}
+
+pub async fn https_regler(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<User>,
+    Form(f): Form<HttpsForm>,
+) -> Response {
+    let seul = match f.seul.as_str() {
+        "oui" => true,
+        "non" => false,
+        _ => return Redirect::to("/amane/admin/https").into_response(),
+    };
+    let erreur = if seul && !state.https.pret() {
+        Some("Ce serveur n'a pas de certificat : l'application deviendrait injoignable.".to_string())
+    } else {
+        crate::autorite::regler_https_seul(&state.pool, seul.then_some(user.username.as_str()))
+            .await
+            .err()
+            .map(|e| format!("Réglage non enregistré : {e}"))
+    };
+    if let Some(e) = erreur {
+        let content = page_https(&state, Some(&e)).await;
+        return Html(layout("HTTPS", "https", &user, &state.tenant_name, &content)).into_response();
+    }
+    // Tout de suite ici ; en une minute au plus sur les autres serveurs.
+    state.https.definir_seul(seul);
+    println!("  HTTPS    : HTTPS seul {} par {}", if seul { "activé" } else { "désactivé" }, user.username);
+    Redirect::to("/amane/admin/https").into_response()
+}
+
 // ── Enrôlement d'un serveur (étape 4) ─────────────────────────────────────────
 
 fn page_enrolement(state: &AppState, code: Option<&str>) -> String {
+    let (adresse, empreinte) = adresse_et_empreinte(state);
     let corps = match (&state.dek, code) {
         (None, _) => r#"<div class="empty">Cette machine ne détient pas la DEK du cluster : elle ne peut pas
   en enrôler une autre. Ouvrez cette page sur le premier serveur, ou sur un serveur déjà enrôlé.</div>"#
@@ -469,12 +653,14 @@ fn page_enrolement(state: &AppState, code: Option<&str>) -> String {
             r#"<p>Code à usage unique, valable 15 minutes :</p>
 <p class="mono" style="font-size:1.6rem;font-weight:800;letter-spacing:.08em;margin:12px 0">{code}</p>
 <p>Sur le nouveau serveur, en administrateur :</p>
-<pre class="mono" style="background:#F3F4F6;padding:12px;border-radius:8px;margin-top:8px;white-space:pre-wrap">docker exec ss-node ss-node enroler --depuis http://ADRESSE-DE-CE-SERVEUR:{port} --code {code}
+<pre class="mono" style="background:#F3F4F6;padding:12px;border-radius:8px;margin-top:8px;white-space:pre-wrap">docker exec ss-node ss-node enroler --depuis https://{adresse}:{port} --empreinte {empreinte} --code {code}
 docker restart ss-node</pre>
+<p style="margin-top:12px;color:var(--mu);font-size:.83rem">L'empreinte prouve au nouveau serveur qu'il parle bien à
+  celui-ci. S'il la refuse, n'insistez pas : le code n'a pas été envoyé.</p>
 <p style="margin-top:12px;color:var(--mu);font-size:.83rem">La DEK est scellée pour la clé publique du nouveau serveur :
   elle ne circule jamais en clair et lui seul peut l'ouvrir.</p>"#,
             code = esc(c),
-            port = state.web_port,
+            port = state.ports.de_la_console(),
         ),
     };
     format!(

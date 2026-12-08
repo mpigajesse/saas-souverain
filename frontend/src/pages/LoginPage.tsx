@@ -32,7 +32,7 @@ export default function LoginPage() {
     <div
       style={{
         minHeight: '100vh',
-        background: 'linear-gradient(135deg, #2D1419 0%, #17090C 100%)',
+        background: 'linear-gradient(135deg, #14507A 0%, #0A1B2A 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -50,10 +50,10 @@ export default function LoginPage() {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <img src="/logoentreprise.png" alt="EL BARAA CONSULT" style={{ height: '48px', marginBottom: '12px' }} />
-          <h1 style={{ fontSize: '22px', fontWeight: 700, color: '#17090C' }}>Connexion</h1>
+          <img src="/amane-logo-sombre.svg" alt="AMANE — Vos données restent chez vous" style={{ height: '64px', marginBottom: '12px' }} />
+          <h1 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink)' }}>Connexion</h1>
           <p style={{ fontSize: '13px', color: '#666666', marginTop: '4px' }}>
-            Accédez à votre espace SaaS Souverain
+            Accédez à votre espace AMANE
           </p>
         </div>
 
@@ -125,7 +125,7 @@ export default function LoginPage() {
             style={{
               width: '100%',
               padding: '14px',
-              background: submitting ? '#A64B5B' : '#800020',
+              background: submitting ? 'var(--brand-disabled)' : 'var(--brand)',
               color: '#FFFFFF',
               border: 'none',
               borderRadius: '8px',
@@ -146,7 +146,7 @@ export default function LoginPage() {
 
         <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '13px', color: '#666' }}>
           Vous n'avez pas encore de compte ?{' '}
-          <Link to="/register" style={{ color: '#800020', fontWeight: 600, textDecoration: 'none' }}>
+          <Link to="/register" style={{ color: 'var(--brand)', fontWeight: 600, textDecoration: 'none' }}>
             Créer un compte
           </Link>
         </div>

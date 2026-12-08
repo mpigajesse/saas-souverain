@@ -1,0 +1,10 @@
+{"level":"warn","ts":"2026-12-04T20:38:16.373151Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3e8b93ca2000/10.77.0.11:2379","peer":"Peer{Addr: '10.77.0.31:2379', LocalAddr: '10.77.0.13:50794', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = etcdserver: leader changed"}
+{"time":"2026-12-04T20:38:16.679766412Z","level":"WARN","msg":"garde anti partition","leader":"pg-m2","reason":"partition suspecte : heartbeat primary frais mais REST down — pas de forçage"}
+{"time":"2026-12-04T20:38:16.994318348Z","level":"WARN","msg":"garde anti partition","leader":"pg-m2","reason":"partition suspecte : heartbeat primary frais mais REST down — pas de forçage"}
+{"time":"2026-12-04T20:38:17.685556682Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-04T20:38:20.745696024Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"pg-m2","candidate":"pg-m1","detection_ms":687,"total_ms":3060,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-04T20:38:20.750227925Z","level":"INFO","msg":"heartbeat : lease expirée, nouvelle session","node":"pg-m1"}
+{"time":"2026-12-04T20:38:37.880126031Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-04T20:38:46.377594733Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-04T20:38:47.421465933Z","level":"INFO","msg":"leadership acquis","node_id":"pg-m1","leader":"pg-m1","acquisition_ms":237045}
+{"time":"2026-12-04T20:38:50.879464857Z","level":"INFO","msg":"droit de forcer rendu"}

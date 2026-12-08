@@ -1,0 +1,40 @@
+{
+ "version": "1ef7735",
+ "graine": 1,
+ "suite": [
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire",
+  "coupure_primaire"
+ ],
+ "seuils": {
+  "coupure_primaire": 5.0,
+  "isolement_primaire": 8.0,
+  "veille_primaire": 8.0,
+  "redemarrage_temoin": 2.0,
+  "rest_fige": 2.0,
+  "calme": 2.0
+ },
+ "arguments": [
+  "-i",
+  "tools/campagne/inventaire.maillage-coupure.json",
+  "lancer",
+  "coupure_primaire",
+  "--passages",
+  "10",
+  "--attente",
+  "25",
+  "--observation",
+  "60",
+  "--version",
+  "1ef7735",
+  "--sortie",
+  "resultats/banc/doute1"
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "machines": {
+  "m1": {
+   "role": "serveur",
+   "acces": "",
+   "etcd": "etcd-m1",
+   "membre": "pg-m1",
+   "pg": "pg-m1",
+   "orchestrateur": "orch-m1",
+   "cible": "10.77.0.12:5432,10.77.0.22:5432",
+   "couper": "docker kill -s KILL etcd-m1 pg-m1 orch-m1",
+   "allumer": "docker start etcd-m1 pg-m1 orch-m1",
+   "isoler": "docker network disconnect amane-ha-lab_lan etcd-m1; docker network disconnect amane-ha-lab_lan pg-m1; docker network disconnect amane-ha-lab_lan orch-m1",
+   "reconnecter": "docker network connect --ip 10.77.0.11 amane-ha-lab_lan etcd-m1; docker network connect --ip 10.77.0.12 amane-ha-lab_lan pg-m1; docker network connect --ip 10.77.0.13 amane-ha-lab_lan orch-m1",
+   "figer": "docker pause etcd-m1 pg-m1 orch-m1",
+   "reprendre": "docker unpause etcd-m1 pg-m1 orch-m1"
+  },
+  "m2": {
+   "role": "serveur",
+   "acces": "",
+   "etcd": "etcd-m2",
+   "membre": "pg-m2",
+   "pg": "pg-m2",
+   "orchestrateur": "orch-m2",
+   "cible": "10.77.0.12:5432,10.77.0.22:5432",
+   "couper": "docker kill -s KILL etcd-m2 pg-m2 orch-m2",
+   "allumer": "docker start etcd-m2 pg-m2 orch-m2",
+   "isoler": "docker network disconnect amane-ha-lab_lan etcd-m2; docker network disconnect amane-ha-lab_lan pg-m2; docker network disconnect amane-ha-lab_lan orch-m2",
+   "reconnecter": "docker network connect --ip 10.77.0.21 amane-ha-lab_lan etcd-m2; docker network connect --ip 10.77.0.22 amane-ha-lab_lan pg-m2; docker network connect --ip 10.77.0.23 amane-ha-lab_lan orch-m2",
+   "figer": "docker pause etcd-m2 pg-m2 orch-m2",
+   "reprendre": "docker unpause etcd-m2 pg-m2 orch-m2"
+  },
+  "m3": {
+   "role": "temoin",
+   "acces": "",
+   "etcd": "etcd-m3",
+   "couper": "docker kill -s KILL etcd-m3",
+   "allumer": "docker start etcd-m3",
+   "isoler": "docker network disconnect amane-ha-lab_lan etcd-m3",
+   "reconnecter": "docker network connect --ip 10.77.0.31 amane-ha-lab_lan etcd-m3",
+   "figer": "docker pause etcd-m3",
+   "reprendre": "docker unpause etcd-m3"
+  }
+ }
+}

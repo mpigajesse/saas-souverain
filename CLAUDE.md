@@ -18,12 +18,13 @@ La langue du dépôt est le **français** : commentaires, messages de log, docum
 | **SaaS éditeur (Django)** | `config/`, `tenants/`, `licenses/`, `devices/`, `applications/`, `dashboard/`, `api/` | API REST seule (plus `/admin/`) : tenants, licences, catalogue des applications hébergées (`applications/`), parc installé, annonce de nœud (`devices/api_register.py`), génération de la pile (`tenants/services.py`, `tenants/pile.py`, `tenants/manifeste.py`) |
 | **Pile PME générée** | `templates/tenants/` | Gabarits compose serveur et témoin, installeurs Linux et Windows |
 | **Console web (React/TS)** | `frontend/` | Vite + React 19 + react-router, consomme l'API DRF |
-| **Orchestrateur cluster (Go)** | `orchestrator-go/` | Sous-commandes `init` (amorçage etcd, secrets), `temoin`, `lancer` (lanceur de l'application) ; superviseur, HAProxy, mode synchrone, provision de la base de l'application ; consensus etcd, réplication CRDT, mesh WireGuard, gRPC mTLS |
+| **Orchestrateur cluster (Go)** | `orchestrator-go/` | Sous-commandes `init` (amorçage etcd, secrets), `temoin`, `lancer` (lanceur de l'application), `maillage` (tunnel WireGuard entre machines, ADR-015) ; superviseur, HAProxy, mode synchrone, provision de la base de l'application ; consensus etcd, réplication CRDT, gRPC mTLS |
 | **Socle crypto & journal (Rust)** | `spike/crates/ss-crypto`, `spike/crates/ss-journal`, `spike/crates/ss-consensus` | AK/DEK, CRL, Shamir, journal CBOR append-only, époque/fencing |
 | **SDK client métier (Rust)** | `core-rust/ss-client/` | Invariants métier, mode hors-ligne SQLite, appairage, licence, client gRPC généré |
 | **Nœud & relais PME (Rust)** | `spike/node/`, `spike/relay/` | Nœud `ss-node` (reverse proxy de l'application, console sous `/amane/`, enrôlement, sauvegardes chiffrées, garde de quorum) et relais zero-knowledge (axum **0.7**) |
 | **Contrat d'autorité** | `proto/amane/framework/v1/framework.proto` | Interface gRPC unique B ↔ C, source des bindings Go et Rust |
 | **Déploiement** | `docker-compose.yml` (dev complet), `relay-deploy/`, `scripts/publier-pile.sh` | Stack de développement, relais, publication des images de la pile par digest |
+| **Campagne de viabilité** | `tools/campagne/`, `docs/tests/viabilite/` | Pilote qui répète des pannes sur des VM ou sur `ha-lab` et recompte les écritures confirmées ; procédures V1 à V14 |
 | **Laboratoire HA** | `ha-lab/` | Trois machines simulées, scénarios de chaos (`chaos.sh`), application d'exemple |
 | **CI & mesures** | `.github/workflows/`, `.ci/`, `scripts/`, `tests/` | Build/couverture, chaos, contrats, benchmarks, mesures failover |
 
@@ -75,7 +76,7 @@ go test ./supervisor/ -run TestSupervisorAgainstEtcd -v -count=1     # un seul t
 go run ./cmd/orchestrator -etcd-endpoints localhost:2379 -supervisor
 ```
 
-Les tests d'intégration (`consensus`, `supervisor`, `mesh`) ne s'exécutent que si `AMANE_TEST_ETCD` pointe sur un etcd réel. Sans etcd déjà démarré, le harnais `.ci/testcontainers` en lance un et fixe la variable :
+Les tests d'intégration (`consensus`, `supervisor`) ne s'exécutent que si `AMANE_TEST_ETCD` pointe sur un etcd réel. Sans etcd déjà démarré, le harnais `.ci/testcontainers` en lance un et fixe la variable :
 
 ```bash
 cd .ci/testcontainers && go run . -workdir ../../orchestrator-go -- go test ./supervisor/ -count=1
@@ -110,6 +111,7 @@ cd tests && go test ./contracts/ -run TestProtoContract -v
 ```bash
 bash ha-lab/chaos.sh            # les deux topologies (2 PG + témoin, 3 PG)
 bash ha-lab/chaos.sh temoin     # une seule
+python3 tools/campagne/campagne.py -i tools/campagne/inventaire.ha-lab.json lancer tout --passages 2   # labo déjà démarré
 ```
 
 ### Mesures HA (nécessitent la stack compose démarrée)
@@ -144,7 +146,7 @@ SaaS éditeur (voit comptes, licences, manifestes) · Relais zero-knowledge (ne 
 
 ### L'application hébergée (ADR-007, ADR-009)
 
-Décrite par un **manifeste** validé (`tenants/manifeste.py`), créée et validée dans le catalogue `applications/` (image présente dans le registre, manifeste alors figé), rattachée à `License.application`. La pile la lance en service `amane-application` ; le lanceur Go (`orchestrator lancer`) injecte les identifiants de sa base (rôle `application`, joint par HAProxy) sans modifier l'image ; `ss-node` relaie son interface à la racine et sert sa propre console sous `/amane/`.
+Décrite par un **manifeste** validé (`tenants/manifeste.py`), créée et validée dans le catalogue `applications/` (image présente dans le registre, manifeste alors figé), rattachée à `License.application`. La pile la lance en service `amane-application` ; le lanceur Go (`orchestrator lancer`) injecte les identifiants de sa base (rôle `application`, joint par HAProxy) sans modifier l'image ; `ss-node` relaie son interface à la racine (9001) et sert sa propre console sous `/amane/`, sur un autre port (`CONSOLE_PORT`, 9002) : une autre origine que l'application tierce (APP-01). HTTP et HTTPS partagent chaque port ; l'autorité de certification est propre à la PME (ADR-014, `spike/node/src/autorite.rs`, `ecoute.rs`).
 
 ### Les trois interfaces
 
@@ -189,6 +191,7 @@ La licence est liée à un **UUID d'installation authentifié** (`installation_i
 
 ## Pièges connus
 
+- **Niveau de la pile** (ADR-013) : un gabarit de `templates/tenants/` qui emploie une option nouvelle de l'orchestrateur doit la conditionner au niveau de l'image (`LABEL fr.amane.niveau` du Dockerfile, `tenants/pile.py`) : une option inconnue arrête l'amorçage, donc toute la pile.
 - **`pme-deploy/` n'existe plus** (pile V2) : la pile PME est générée par le portail depuis `templates/tenants/`. Les pages HTML Django aussi ont été retirées : seule la console React sert d'interface.
 - **Relais en axum 0.7** : les paramètres de route s'écrivent `:nom`, pas `{nom}` (syntaxe 0.8, prise au pied de la lettre en 0.7 — les routes de blobs n'ont jamais répondu jusqu'à l'étape 4).
 - **Un seul fichier proto** : `proto/amane/framework/v1/framework.proto` fait autorité (généré, testé, utilisé par Go et Rust). Le vestige V1 `proto/framework.proto` a été supprimé en V3 ; vérifier `buf lint` avant d'ajouter des fichiers sous `proto/`.

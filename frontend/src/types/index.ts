@@ -60,6 +60,10 @@ export interface Device {
   chiffrement_disque: 'oui' | 'non' | 'inconnu' | ''
   /** Récupération de la DEK après perte totale (ADR-010), commune au cluster. */
   recuperation: EtatRecuperation | ''
+  /** HTTPS de ce serveur (ADR-014) ; vide pour un témoin ou un nœud ancien. */
+  etat_https: 'transition' | 'seul' | 'a_enroler' | 'erreur' | ''
+  /** Port de la console du nœud ; null pour un nœud ancien. */
+  console_port: number | null
   /** IP:port annoncée par le nœud (ex : 192.168.200.130:9001). */
   node_addr: string
   /** IP:port de l'interface web PME (ex : 192.168.200.130:3000). */
@@ -68,6 +72,27 @@ export interface Device {
   last_seen: string
   is_active: boolean
   is_within_license: boolean
+}
+
+/**
+ * Adresses d'un serveur de la PME, d'après ce que son nœud annonce (ADR-014).
+ * `application` ne passe en https que sous « HTTPS seul » : avant, un poste qui
+ * n'a pas importé le certificat verrait une alerte.
+ */
+export function adressesNoeud(
+  device: Pick<Device, 'web_addr' | 'etat_https' | 'console_port'>,
+): { application: string; console?: string; certificat?: string } | null {
+  if (!device.web_addr) return null
+  const application = `${device.etat_https === 'seul' ? 'https' : 'http'}://${device.web_addr}/`
+  const chiffre = device.etat_https === 'seul' || device.etat_https === 'transition'
+  if (!chiffre || !device.console_port) return { application }
+  const hote = device.web_addr.replace(/:\d+$/, '')
+  return {
+    application,
+    console: `https://${hote}:${device.console_port}/amane`,
+    // En http : la page sert aux postes qui n'ont pas encore le certificat.
+    certificat: `http://${hote}:${device.console_port}/amane/certificat`,
+  }
 }
 
 /** Libellés d'affichage des plans de licence. */

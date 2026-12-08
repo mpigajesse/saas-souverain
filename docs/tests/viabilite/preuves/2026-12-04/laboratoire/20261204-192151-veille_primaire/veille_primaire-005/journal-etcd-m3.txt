@@ -1,0 +1,2 @@
+{"level":"warn","ts":"2026-12-04T19:30:49.551Z","caller":"etcdserver/util.go:123","msg":"failed to apply request","took":"23.515µs","request":"header:<ID:17515803257235872147 > lease_revoke:<id:4114a2428106826d>","response":"size:29","error":"lease not found"}
+{"level":"warn","ts":"2026-12-04T19:33:20.813Z","caller":"etcdserver/util.go:123","msg":"failed to apply request","took":"155.813µs","request":"header:<ID:13912923555370536164 > lease_revoke:<id:4114a242810685d3>","response":"size:29","error":"lease not found"}

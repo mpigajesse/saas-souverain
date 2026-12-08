@@ -1,0 +1,9 @@
+{"level":"warn","ts":"2026-12-05T08:30:20.904998Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x1e918b6b2200/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.6:21001', LocalAddr: '172.18.0.4:53394', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = error reading from server: EOF"}
+{"time":"2026-12-05T08:30:20.988426252Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-05T08:30:22.043952158Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"amane-m1","candidate":"amane-m2","detection_ms":53,"total_ms":1055,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-05T08:30:38.266826592Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-05T08:30:38.760065654Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":1}
+{"time":"2026-12-05T08:30:40.782199293Z","level":"INFO","msg":"leadership acquis","node_id":"amane-m2","leader":"amane-m2","acquisition_ms":192034}
+{"time":"2026-12-05T08:30:52.256531657Z","level":"INFO","msg":"droit de forcer rendu"}
+{"time":"2026-12-05T08:31:01.257035114Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-05T08:31:02.756913467Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":2}

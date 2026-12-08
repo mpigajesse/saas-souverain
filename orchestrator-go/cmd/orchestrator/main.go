@@ -31,13 +31,15 @@ import (
 
 func main() {
 	// Sous-commandes de la pile PME (ADR-005) : amorçage d'une machine avant
-	// etcd, et présence d'un témoin auprès du portail.
+	// etcd, présence d'un témoin auprès du portail, tunnel entre machines (F2b).
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "init":
 			os.Exit(cmdInit(os.Args[2:]))
 		case "temoin":
 			os.Exit(cmdTemoin(os.Args[2:]))
+		case "maillage":
+			os.Exit(cmdMaillage(os.Args[2:]))
 		case "lancer":
 			os.Exit(cmdLancer(os.Args[2:]))
 		}

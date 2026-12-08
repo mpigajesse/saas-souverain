@@ -18,6 +18,9 @@ RUN apt-get update \
  && apt-get purge -y curl gnupg && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /workspace/target/release/ss-node /usr/local/bin/ss-node
+# Ce que cette image sait faire (voir orchestrator-go/Dockerfile). 2 = autorité de
+# l'éditeur par AMANE_CA_PEM_B64, restauration aux propriétaires d'origine.
+LABEL fr.amane.niveau="2"
 ENV SS_NODE_DIR=/data
 VOLUME ["/data"]
 EXPOSE 9001

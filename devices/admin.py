@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Device, ReservationAmorcage
+from .models import AnnonceMaillage, Device, ReservationAmorcage
 
 
 @admin.register(Device)
@@ -18,6 +18,21 @@ class ReservationAmorcageAdmin(admin.ModelAdmin):
     list_display = ['adresse', 'hostname', 'tenant', 'node_kind', 'premier_serveur', 'creee_le', 'vue_le']
     list_filter = ['premier_serveur', 'node_kind']
     search_fields = ['adresse', 'hostname', 'tenant__name']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AnnonceMaillage)
+class AnnonceMaillageAdmin(admin.ModelAdmin):
+    """Consultation et suppression seulement : une annonce ne se fabrique pas
+    sans le code de cluster. Les supprimer toutes permet à une PME qui a tout
+    perdu de réinstaller une première machine ; les autres se réannoncent."""
+    list_display = ['cle', 'tenant', 'publiee_le']
+    search_fields = ['tenant__name']
 
     def has_add_permission(self, request):
         return False

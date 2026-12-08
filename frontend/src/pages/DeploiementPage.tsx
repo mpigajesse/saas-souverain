@@ -100,7 +100,7 @@ function EmptyState({ onRetry }: { onRetry: () => void }) {
           style={{
             display: 'inline-block',
             marginTop: '10px',
-            background: '#F5EFE8',
+            background: 'var(--surface-alt)',
             border: '1px solid var(--border)',
             borderRadius: '6px',
             padding: '8px 14px',
@@ -315,8 +315,8 @@ export default function DeploiementPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                background: 'var(--gold)',
-                color: '#2D1419',
+                background: 'var(--accent)',
+                color: 'var(--ink)',
                 borderRadius: '8px',
                 padding: '10px 20px',
                 fontSize: '0.85rem',
@@ -355,7 +355,7 @@ export default function DeploiementPage() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                 <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Tags publiés :</span>
                 {data.registre.tags.map((tag) => (
-                  <span key={tag} style={{ fontFamily: 'monospace', fontSize: '12px', background: '#F5EFE8', border: '1px solid var(--border)', borderRadius: '6px', padding: '3px 9px' }}>
+                  <span key={tag} style={{ fontFamily: 'monospace', fontSize: '12px', background: 'var(--surface-alt)', border: '1px solid var(--border)', borderRadius: '6px', padding: '3px 9px' }}>
                     {tag}
                   </span>
                 ))}

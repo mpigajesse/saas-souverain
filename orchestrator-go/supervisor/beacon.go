@@ -21,7 +21,7 @@ const hbPrefix = "/amane/supervisor/hb/"
 // ~ HeartbeatTTL) : si le processus superviseur meurt, la clé disparaît vite.
 type heartbeat struct {
 	Role string `json:"role"` // primary / replica (vue locale)
-	TS   int64  `json:"ts"`   // unix milli, heure du dernier battement
+	TS   int64  `json:"ts"`   // unix milli, pour le diagnostic seulement (horloge du nœud)
 }
 
 // hbWriter maintient les leases etcd des heartbeats des nœuds dont ce
@@ -32,10 +32,18 @@ type hbWriter struct {
 	logger *slog.Logger
 	ttl    time.Duration
 	leases map[string]*concurrency.Session
+	vus    map[string]battementVu // derniers battements lus, par nœud
+}
+
+// battementVu : révision etcd du dernier battement lu et instant LOCAL où elle
+// a changé.
+type battementVu struct {
+	revision int64
+	depuis   time.Time
 }
 
 func newHBWriter(cli *clientv3.Client, logger *slog.Logger, ttl time.Duration) *hbWriter {
-	return &hbWriter{cli: cli, logger: logger, ttl: ttl, leases: make(map[string]*concurrency.Session)}
+	return &hbWriter{cli: cli, logger: logger, ttl: ttl, leases: make(map[string]*concurrency.Session), vus: make(map[string]battementVu)}
 }
 
 func hbKey(name string) string { return hbPrefix + name }
@@ -101,8 +109,10 @@ func (w *hbWriter) publish(name string, st patroniStatus, ok bool, now time.Time
 }
 
 // leaderAlive lit le heartbeat du leader suspecté : true si retrouvé avec role
-// primary et timestamp frais (dans ttl) — le nœud se déclare primary via son
-// agent local. false si absent ou stale (agent mort / crash) → autorise le
+// primary et réécrit depuis moins de ttl — le nœud se déclare primary via son
+// agent local. La fraîcheur se mesure au changement de révision etcd, à
+// l'horloge d'ici : comparer l'heure écrite par l'autre machine à la nôtre
+// rendait la garde inopérante dès 2 s d'écart entre deux PC. false si absent ou stale (agent mort / crash) → autorise le
 // forçage. C'est la garde anti partition : un primary ISOLÉ en REST mais
 // VIVANT côté etcd ne déclenche jamais de forçage.
 func (w *hbWriter) leaderAlive(name string, ttl time.Duration, now time.Time) bool {
@@ -119,7 +129,13 @@ func (w *hbWriter) leaderAlive(name string, ttl time.Duration, now time.Time) bo
 	if hb.Role != "primary" {
 		return false
 	}
-	return now.Sub(time.UnixMilli(hb.TS)) <= ttl
+	rev := resp.Kvs[0].ModRevision
+	vu, connu := w.vus[name]
+	if !connu || vu.revision != rev {
+		vu = battementVu{revision: rev, depuis: now}
+		w.vus[name] = vu
+	}
+	return now.Sub(vu.depuis) <= ttl
 }
 
 // close libère toutes les sessions (lease etcd → heartbeats révoqués à l'arrêt).

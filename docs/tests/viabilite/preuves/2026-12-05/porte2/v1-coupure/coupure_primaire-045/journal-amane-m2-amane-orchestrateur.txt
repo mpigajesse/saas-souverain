@@ -1,0 +1,10 @@
+{"level":"warn","ts":"2026-12-05T09:45:02.568207Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x368c04c5ec00/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.2:21001', LocalAddr: '172.18.0.5:37350', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = error reading from server: EOF"}
+{"level":"warn","ts":"2026-12-05T09:45:02.577111Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x368c04c5ea00/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.2:21001', LocalAddr: '172.18.0.5:37348', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = error reading from server: EOF"}
+{"time":"2026-12-05T09:45:02.650543843Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-05T09:45:03.689842128Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"amane-m1","candidate":"amane-m2","detection_ms":51,"total_ms":1039,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-05T09:45:18.050847709Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-05T09:45:19.543711998Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":1}
+{"time":"2026-12-05T09:45:22.427604592Z","level":"INFO","msg":"leadership acquis","node_id":"amane-m2","leader":"amane-m2","acquisition_ms":224898}
+{"time":"2026-12-05T09:45:34.041388428Z","level":"INFO","msg":"droit de forcer rendu"}
+{"time":"2026-12-05T09:45:42.542718367Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-05T09:45:43.53703793Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":2}

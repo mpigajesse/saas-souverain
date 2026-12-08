@@ -7,7 +7,7 @@ interface StatusBadgeProps {
 
 export default function StatusBadge({ active, label }: StatusBadgeProps) {
   const activeColor = '#2A7A3B'
-  const inactiveColor = '#9E8E80'
+  const inactiveColor = '#8494A4'
 
   const color = active ? activeColor : inactiveColor
 

@@ -1,0 +1,11 @@
+{"time":"2026-12-05T09:06:30.317160178Z","level":"WARN","msg":"état synchrone illisible — pas de décision ce tick","err":"context deadline exceeded"}
+{"level":"warn","ts":"2026-12-05T09:06:30.317050Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x228edee16600/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.7:21001', LocalAddr: '172.18.0.4:45922', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded"}
+{"level":"warn","ts":"2026-12-05T09:06:31.697526Z","logger":"etcd-client","caller":"v3@v3.7.1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x228edee16600/amane-etcd:2379","peer":"Peer{Addr: '172.18.0.7:21001', LocalAddr: '172.18.0.4:45922', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Unavailable desc = error reading from server: EOF"}
+{"time":"2026-12-05T09:06:31.774981284Z","level":"INFO","msg":"droit de forcer acquis (élection superviseur)"}
+{"time":"2026-12-05T09:06:32.854562877Z","level":"WARN","msg":"failover forcé déclenché — Patroni promeut","leader":"amane-m1","candidate":"amane-m2","detection_ms":55,"total_ms":1079,"reason":"leader mort (REST+heartbeat stale) — failover forcé"}
+{"time":"2026-12-05T09:06:48.312976731Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":1}
+{"time":"2026-12-05T09:06:48.318158939Z","level":"INFO","msg":"membres Patroni découverts","nodes":1}
+{"time":"2026-12-05T09:06:51.295445099Z","level":"INFO","msg":"leadership acquis","node_id":"amane-m2","leader":"amane-m2","acquisition_ms":206995}
+{"time":"2026-12-05T09:07:03.310929989Z","level":"INFO","msg":"droit de forcer rendu"}
+{"time":"2026-12-05T09:07:13.312130086Z","level":"INFO","msg":"membres Patroni découverts","nodes":2}
+{"time":"2026-12-05T09:07:14.308710972Z","level":"INFO","msg":"haproxy : configuration écrite","serveurs":2}
